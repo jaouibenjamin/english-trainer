@@ -436,6 +436,9 @@ async function opened(o,j,status){
 const pics=x=>Array.isArray(x)?x.map(Number):x;
 /* no token: 'signin' when there is no session to use (never signed in, signed out, or ended on the server: op.ended),
    'net' when another pupil's session took the device meanwhile */
+/* this week's points when the server sends them (0012), as {week}; nothing otherwise, so the board knows which it has.
+   A week below 0 (a correction this week larger than the week's points) is shown as 0, still a weekly row */
+const wk=x=>typeof x.week==='number'&&Number.isFinite(x.week)?{week:Math.max(0,Math.floor(x.week))}:{};
 const gone_=o=>({ok:false,e:o.ended||o.live()?'signin':'net'});
 async function supa(a,d){
  try{
@@ -468,9 +471,12 @@ async function supa(a,d){
    if(x&&x.updated_at)o.put(K.ses,{...get(K.ses),at:x.updated_at});
    return{ok:true,s}}
   if(a==='board'){const o=op();if(!(await o.token()))return gone_(o);
-   const r=await o.call('/rest/v1/class_board?select=display_name,points,words,streak,me&order=points.desc');
+   /* no select: from 0012 the view has a last column, week (this week's points), and before it has not (a select
+      naming week would fail there). Ordered by the all-time points, which every version has; js/boards.js ranks by
+      week when the rows carry it (docs/GRADES_V1.md "Weekly boards") */
+   const r=await o.call('/rest/v1/class_board?order=points.desc');
    if(r.aborted)return{ok:false,e:'net'};if(r.status===401)return{ok:false,e:'signin'};
-   if(r.status!==200||!Array.isArray(r.j))return{ok:false,e:'net'};return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),pts:num(x.points),words:num(x.words),streak:num(x.streak),me:x.me===true}))}}
+   if(r.status!==200||!Array.isArray(r.j))return{ok:false,e:'net'};return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),pts:num(x.points),words:num(x.words),streak:num(x.streak),me:x.me===true,...wk(x)}))}}
   /* the grade's board (docs/GRADES_V1.md 0010: grade_board(), a function, so read through /rpc): the pupils of the
      caller's grade, the name, the class's name, the points and me; [] for a class with no grade (the trial) */
   if(a==='grade'){const o=op();if(!(await o.token()))return gone_(o);
@@ -478,7 +484,8 @@ async function supa(a,d){
    const r=await o.call('/rest/v1/rpc/grade_board');
    if(r.aborted)return{ok:false,e:'net'};if(r.status===401)return{ok:false,e:'signin'};
    if(r.status!==200||!Array.isArray(r.j))return{ok:false,e:'net'};
-   return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),cls:String(x.class??''),pts:num(x.points),me:x.me===true,...(Number.isInteger(x.rank)&&x.rank>0?{rank:x.rank}:{})}))}}
+   // from 0012 the function sends week (this week's points) and no points; before it, points and no week
+   return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),cls:String(x.class??''),pts:num(x.points??x.week),me:x.me===true,...wk(x),...(Number.isInteger(x.rank)&&x.rank>0?{rank:x.rank}:{})}))}}
   return{ok:false,e:'teacher'}                           // the teacher signs in on teacher.html (Google); the game's teacher screen is the Sheet's
  }catch(e){return{ok:false,e:'net'}}}
 /* ?dual=0 (or ?new=0) on a device of the trial: the backend is off for it from now on, so what it kept is let go too (review of #73): the

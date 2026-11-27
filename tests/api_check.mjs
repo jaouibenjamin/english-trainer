@@ -993,7 +993,7 @@ locks(false);
     if (st.dead || !auth.startsWith('Bearer ' + st.tok)) return { status: 401, json: { message: 'JWT expired' } };
     if (u === '/rest/v1/pupils?select=id,class_id&limit=1') return st.noWho ? { status: 500, json: null } : { json: [PUPIL] };
     if (u === '/rest/v1/progress?select=state,updated_at&limit=1') return { json: st.record ? [st.record] : [] };
-    if (u.startsWith('/rest/v1/class_board?')) { st.boardQ = u; return { json: [{ display_name: 'נועה', points: 40, words: 3, streak: 2, me: true }, { display_name: 'Probe', points: 12, words: 1, streak: 1, me: false }] }; }
+    if (u.startsWith('/rest/v1/class_board?')) { st.boardQ = u; return { json: [{ display_name: 'נועה', points: 40, words: 3, streak: 2, me: true, week: 7 }, { display_name: 'Probe', points: 12, words: 1, streak: 1, me: false, week: '9' }] }; }
     if (u === '/rest/v1/rpc/save_progress') { st.saves.push(c.body); return { json: { ok: true, updated_at: 'u' + st.saves.length } }; }
     if (u === '/rest/v1/rpc/record_events') { st.batches.push(c.body); return { json: { ok: true, points: 30, flagged: 0 } }; }
     return { status: 404, json: null };
@@ -1014,7 +1014,8 @@ locks(false);
     await m.api('save', { c: CRED.c, n: CRED.n, s: { pts: 56 } }); await idle();
     eq('the next save is based on the record that was read (not taken for another device\'s)', st.saves[0].p_base, 'r1');
     const b = await m.api('board', { c: CRED.c, n: CRED.n });
-    eq('board: from class_board, with the pupil\'s own row marked', [b.ok, b.rows, st.boardQ], [true, [{ n: 'נועה', pts: 40, words: 3, streak: 2, me: true }, { n: 'Probe', pts: 12, words: 1, streak: 1, me: false }], '/rest/v1/class_board?select=display_name,points,words,streak,me&order=points.desc']);
+    // no select (0012 adds week, a select naming it would fail before); week kept only as a number (the second row's is a string)
+    eq('board: from class_board, with the pupil\'s own row marked and this week\'s points when the server sends them', [b.ok, b.rows, st.boardQ], [true, [{ n: 'נועה', pts: 40, words: 3, streak: 2, me: true, week: 7 }, { n: 'Probe', pts: 12, words: 1, streak: 1, me: false }], '/rest/v1/class_board?order=points.desc']);
     check('no request after the sign-in carries the code', calls.slice(1).every(c => !JSON.stringify(c.body || '').includes('4827') && !c.url.includes('4827')));
     const all = [...store.entries()].map(([k, v]) => k + v).join('|');
     check('nothing the adapter keeps on the device holds the code or the name', !all.includes('4827') && !all.includes('נועה'), all.slice(0, 200));

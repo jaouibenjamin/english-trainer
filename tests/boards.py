@@ -28,6 +28,15 @@ GRADE = [dict(display_name=n, **{'class': 'ה׳%d' % (i % 3 + 1)}, points=500 - 
 # grade_board from 0011 (#134): at most the top ten and the caller's own row, in place order, each with its rank (ties share it)
 RANKS = [1, 2, 2, 4, 5, 6, 7, 7, 9, 10]
 GRADE11 = [dict(display_name=n, **{'class': 'ה׳1'}, points=400 - k * 10, me=False, rank=RANKS[k]) for k, n in enumerate(NAMES[:10])] + [dict(display_name='Testa', **{'class': 'ה׳2'}, points=120, me=True, rank=37)]
+# 0012 (docs/GRADES_V1.md "Weekly boards"): class_board gains week (points stay); grade_board sends week instead of points
+CLS_W = [dict(display_name=n, points=p, words=0, streak=0, me=n == 'Testa', week=wk) for n, p, wk in
+         (('נועה כ.', 412, 30), ('יואב ו.', 388, 50), ('Testa', 351, 30), ('דנה ש.', 297, 0), ('<b>x</b> ק.', 120, 10))]
+GRADE_W = [dict(display_name=n, **{'class': 'ה׳1'}, week=90 - k * 5, me=False, rank=RANKS[k]) for k, n in enumerate(NAMES[:10])] + [dict(display_name='Testa', **{'class': 'ה׳2'}, week=0, me=True, rank=37)]
+# Sunday morning: nobody has points this week; the caller's own row still comes, with week 0
+CLS_SUN = [dict(r, week=0) for r in CLS_W]
+GRADE_SUN = [dict(display_name='Testa', **{'class': 'ה׳2'}, week=0, me=True, rank=1)]
+# the real 0012 grade shape with fewer than ten pupils with points, and my own week below 0 (a correction): shown as 0
+GRADE_NEG = [dict(display_name=n, **{'class': 'ה׳1'}, week=w, me=False, rank=k + 1) for k, (n, w) in enumerate((('נועה כ.', 40), ('יואב ו.', 12)))] + [dict(display_name='Testa', **{'class': 'ה׳2'}, week=-3, me=True, rank=3)]
 
 
 async def shot(pg, name):
@@ -100,7 +109,52 @@ async def main():
             reads = [l['path'] + '?' + l['query'] for l in prj.log if 'grade_board' in l['path']]
             check('the grade read names no columns (works before and after 0011)', reads == ['/rest/v1/rpc/grade_board?'], reads)
             await c.close()
-            # 4. today's class (the Sheet), a pupil signed in: the old board, js/boards.js never fetched
+            # 4. 0012, weekly: both tabs rank this week's points and say so; the class tab adds the next place and my total
+            prj = Project(); prj.boards['class'] = CLS_W; prj.boards['grade'] = GRADE_W
+            c, pg, errs = await open_board(b, prj, 360, 740)
+            r = await rows(pg); more = await pg.evaluate("[...document.querySelectorAll('.bd-more')].map(p=>p.textContent)")
+            check('0012 class tab: ranked by this week (ties share the place, name order within), only pupils with points this week, the weekly line',
+                  r == [['1', 'יואב\u00a0ו.', '', '50', False], ['2', 'נועה\u00a0כ.', '', '30', False], ['2', 'Testa', '', '30', True], ['4', '<b>x</b>\u00a0ק.', '', '10', False]]
+                  and await pg.inner_text('.bd-note') == 'נקודות השבוע. מתחילים מחדש בכל יום ראשון.', r)
+            check('0012 class tab: the points to the next place by week, and my own all-time total', more == ['עוד 21 נקודות למקום הבא', 'סך הכול שלכם: 351 נקודות'], more)
+            reads = [l['path'] + '?' + l['query'] for l in prj.log if 'board' in l['path']]
+            check('the class read names no columns and orders by the all-time points (works before and after 0012)', '/rest/v1/class_board?order=points.desc' in reads, reads)
+            await shot(pg, 'b3-week-class-360')
+            await pg.click('.bd-tab[data-bt="grade"]'); await pg.wait_for_selector('.bd-cl')
+            r = await rows(pg)
+            check('0012 grade tab: this week\'s points and the server\'s rank, then my row (week 0, rank 37) under the line; the weekly line',
+                  [x[0] for x in r] == ['1', '2', '2', '4', '5', '6', '7', '7', '9', '10', '37'] and r[0][3] == '90' and r[-1][3] == '0' and r[-1][4]
+                  and await pg.locator('.bd-note').count() == 1 and await pg.locator('.bd-more').count() == 0, r)
+            await shot(pg, 'b3-week-grade-360')
+            check('0012: no page error', not errs, errs)
+            await c.close()
+            # 5. Sunday morning: nobody has points this week
+            prj = Project(); prj.boards['class'] = CLS_SUN; prj.boards['grade'] = GRADE_SUN
+            c, pg, errs = await open_board(b, prj, 360, 740)
+            m = await pg.evaluate("[document.querySelectorAll('.bd-list li').length,document.querySelector('.bd-mid .bd-msg')?.textContent,[...document.querySelectorAll('.bd-more')].map(p=>p.textContent)]")
+            check('the empty week, class tab: "השבוע רק התחיל", no list, no next place, my all-time total', m == [0, 'השבוע רק התחיל. כל שלב מוסיף נקודות!', ['סך הכול שלכם: 351 נקודות']], m)
+            await pg.click('.bd-tab[data-bt="grade"]'); await pg.wait_for_function("document.querySelector('.bd-h').textContent==='כל השכבה'")
+            m = await pg.evaluate("[document.querySelectorAll('.bd-list li').length,document.querySelector('.bd-mid .bd-msg')?.textContent]")
+            check('the empty week, grade tab: "השבוע רק התחיל", no list (no place 1 with 0 points)', m == [0, 'השבוע רק התחיל. כל שלב מוסיף נקודות!'], m)
+            await c.close()
+            # 5b. fewer than ten with points this week, and my own week below 0
+            prj = Project(); prj.boards['class'] = CLS_W; prj.boards['grade'] = GRADE_NEG
+            c, pg, errs = await open_board(b, prj, 360, 740)
+            await pg.click('.bd-tab[data-bt="grade"]'); await pg.wait_for_selector('.bd-cl')
+            r = await rows(pg)
+            check('0012 grade tab, two with points, my week below 0: their two rows, then mine as 0 with rank 3 under the line; still the weekly board',
+                  r == [['1', 'נועה\u00a0כ.', 'ה׳1', '40', False], ['2', 'יואב\u00a0ו.', 'ה׳1', '12', False], ['3', 'Testa', 'ה׳2', '0', True]] and await pg.locator('.bd-note').count() == 1, r)
+            await c.close()
+            # 6. a server before 0012 (no week): today's all-time board and today's title, no weekly line (sections 1-3 too)
+            prj = Project(); prj.boards['class'] = CLS[:2] + [dict(CLS[2], week=5)] + CLS[3:]; prj.boards['grade'] = GRADE11
+            c, pg, errs = await open_board(b, prj)
+            r = await rows(pg)
+            check('rows without week (one row with it is not enough): the all-time board, no weekly line, no weekly extras',
+                  [x[3] for x in r] == ['412', '388', '351', '297', '120'] and await pg.locator('.bd-note').count() == 0 and await pg.locator('.bd-more').count() == 0, r)
+            await pg.click('.bd-tab[data-bt="grade"]'); await pg.wait_for_selector('.bd-cl')
+            check('grade_board at 0011 (points, no week): no weekly line', await pg.locator('.bd-note').count() == 0)
+            await c.close()
+            # 7. today's class (the Sheet), a pupil signed in: the old board, js/boards.js never fetched
             from sb_standin import SHEET_CFG, SHEET_ERA
             prj = Project(); c, pg, errs = await device(b, prj, cfg=SHEET_CFG, seed=SHEET_ERA)
             check('the Sheet pupil is signed in', await pg.evaluate("(async()=>{const m=await import('./js/state.js');return !!m.S.u&&!m.NEW})()"))
