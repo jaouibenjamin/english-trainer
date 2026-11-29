@@ -26,21 +26,20 @@ const isH=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 function hLoad(){if(H||hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
 function hReady(){
  if(gone)return;const before=sig(S);
- for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
- if(HON&&typeof H.migrateHist==='function')H.migrateHist(S);
+ try{for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
+ if(HON&&typeof H.migrateHist==='function')H.migrateHist(S)}catch(e){}
  hTrim();
  if(sig(S)!==before){saveLocal();touch()}}
 const hJoin=rh=>{if(!isH(rh))return;
  if(!isH(S.h)){S.h=JSON.parse(JSON.stringify(rh));hLoad();return}
- if(H&&typeof H.mergeHist==='function'){S.h=H.mergeHist(S.h,rh)||S.h;hTrim()}else{hPend.push({s:S,h:rh});hLoad()}};
-function hTrim(){if(isH(S.h)&&H&&typeof H.pruneHist==='function')S.h=H.pruneHist(S.h)||S.h}
+ if(H&&typeof H.mergeHist==='function'){try{S.h=H.mergeHist(S.h,rh)||S.h}catch(e){}hTrim()}else{hPend.push({s:S,h:rh});hLoad()}};
+function hTrim(){try{if(isH(S.h)&&H&&typeof H.pruneHist==='function')S.h=H.pruneHist(S.h)||S.h}catch(e){}}
 const HMAX=28000;
 function hPack(room){
- if(H&&typeof H.fitHist==='function'){const p=H.fitHist(S.h,room);if(p)S.h=p;return p}
+ try{if(H&&typeof H.fitHist==='function'){const p=H.fitHist(S.h,room);if(p)S.h=p;return p}}catch(e){return null}
  return JSON.stringify(S.h).length<=room?S.h:null}
-export function recordAnswer(key,o){
- if(!HON||gone||!H||typeof H.recordHist!=='function'||typeof H.migrateHist!=='function')return;
- H.migrateHist(S);H.recordHist(S.h,key,o);hTrim()}
+export function recordAnswer(key,o){if(!HON||gone)return;if(!H)return hLoad();
+ try{if(typeof H.recordHist==='function'&&typeof H.migrateHist==='function'){H.migrateHist(S);H.recordHist(S.h,key,o);hTrim()}}catch(e){}}
 function fix(){if('h'in S&&!isH(S.h))delete S.h;
  if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
  for(const k of['w','read','st'])if(!S[k]||typeof S[k]!=='object')S[k]={};S.pts=+S.pts||0;

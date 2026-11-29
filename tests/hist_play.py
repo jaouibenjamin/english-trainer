@@ -9,7 +9,8 @@ history update, under a content key (never a name):
     known slip adds its tag (mx), the balloon's own tag; a wrong answer that is no known slip adds none;
   - the mock exam: one per question of the paper under x:<item>, the wrong ones counted.
   (Beach Run: tests/run.py, its new-look run has the switch on.)
-Without the switch a level writes no history and the address keeps nothing of it. Each check compares the history
+Without the switch a level writes no history and the address keeps nothing of it. A js/hist.js that throws at every
+call never stops a level (the answer, the points, the save go on), and one that failed to load is asked for again. Each check compares the history
 before and after the level, so the levels' own rules (stars, points) are not what is measured here."""
 import asyncio, importlib.util, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +30,8 @@ MS = suite('math_suite', 'math.py')
 MK = suite('mock_suite', 'mock.py')
 
 # what the history holds, by subject: items, answers (n) and wrong answers, and the mistake tags' counts
+THROWS = ("window.__histThrew=0;const t=()=>{window.__histThrew++;throw new Error('hist test: throws')};"
+          "export const recordHist=t,migrateHist=t,pruneHist=t,fitHist=t,mergeHist=t,dayNo=t;")
 SUMS = """(()=>{const h=__game.S().h,o={};if(!h)return null;for(const [k,e] of Object.entries(h.i||{})){const s=k.split(':')[0];o[s]=o[s]||{items:0,n:0,wrong:0};
  o[s].items++;o[s].n+=e[5];o[s].wrong+=e[6]}o.mx=Object.values(h.mx||{}).reduce((a,t)=>a+t[0],0);
  const st=__game.S().st;o.st=Object.values(st).reduce((a,t)=>[a[0]+(+t[0]||0),a[1]+(+t[1]||0)],[0,0]);return o})()"""
@@ -82,6 +85,34 @@ async def main():
             z = await pg.evaluate(SUMS)
             miss = len(await pg.evaluate("__game.S().x.tries.at(-1).miss"))
             check(f'the mock exam: one history update per question, under x: ({n} questions, {miss} wrong)', n == 20 and diff(a, z, 'x', 'n') == 20 and diff(a, z, 'x', 'wrong') == miss and miss >= 1, [a.get('x'), z.get('x'), miss])
+            await c.close()
+            # ---- a js/hist.js that throws at every call: the levels play on (review of #199, S2) ----
+            c, pg = await new_page(b, 390, 844, errs=errs)
+            await pg.route('**/js/hist.js', lambda r: r.fulfill(content_type='text/javascript', body=THROWS))
+            await pg.goto(P.BASE + '?hist=1'); await pg.wait_for_selector('.title .btn')
+            await pg.wait_for_function('__histThrew>0', timeout=10000)
+            await pg.click('.title .btn', force=True); await pg.wait_for_selector('.map .isl')
+            await play_level(pg, 1, 'sling')
+            await MS.level(pg, 1, 'sheet', None)
+            await pg.evaluate("location.hash='mockrun'"); await pg.wait_for_selector('.xstation')
+            n = await MK.exam(pg)
+            got = await pg.evaluate("({threw:__histThrew,h:'h' in __game.S(),saved:!!localStorage.getItem('aam-unit1-v1')})")
+            check('a history module that throws at every call: a word level, an exam sheet and a mock paper play to the end, the record is saved',
+                  n == 20 and got['threw'] > 20 and got['saved'], [n, got])
+            await c.close()
+            # ---- js/hist.js failed to load at the start: the next answer asks for it again ----
+            c, pg = await new_page(b, 390, 844, errs=(own := []))
+            tries = []
+            async def once(r):
+                tries.append(1)
+                await (r.abort() if len(tries) == 1 else r.continue_())
+            await pg.route('**/js/hist.js', once)
+            await pg.goto(P.BASE + '?hist=1'); await pg.wait_for_selector('.title .btn'); await pg.wait_for_timeout(500)
+            await pg.click('.title .btn', force=True); await pg.wait_for_selector('.map .isl')
+            await play_level(pg, 1, 'sling')
+            late = await pg.evaluate("!!__game.S().h")
+            check(f'js/hist.js failed at the start: the answers ask for it again ({len(tries)} requests), the level plays on', len(tries) >= 2, [len(tries), late])
+            errs.extend(e for e in own if 'hist.js' not in e)
             await c.close()
             # ---- without the switch ----
             c, pg = await new_page(b, 390, 844, errs=errs)

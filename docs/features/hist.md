@@ -49,6 +49,8 @@ model, its settings (intervals `[0,1,3,7,14,30]` days, a wrong answer 2 boxes do
   (28,000) by `hPack()` / `fitHist()` (S1). Without `js/hist.js` loaded yet, a carried history goes as it is if it fits.
 - `recordAnswer(key, o)`: `key` a content key (`w:goal`, `x:pic:guitar`, `m:<skill>`), never a name; `o {ok, first,
   tag}`; nothing without the switch; the caller saves, as before.
+- Every call into `js/hist.js` is inside `try`: an error there never blocks an answer, a save or a join (review of
+  #199, S2). If `js/hist.js` did not load, the next answer asks for it again.
 - `hSig()`: the history's part of `sig()` (items, answers, boxes, days), only for a record that has one.
 - `fix()` drops a history that is not an object (an edited record).
 
