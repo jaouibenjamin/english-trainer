@@ -16,6 +16,9 @@ In Chrome, on this checkout's own server, with every other address refused:
     every tap target at least 44 px;
   - a phone that still holds the last ship's js/avatar.js (no hubInfo): the hub still draws, Pitzi and the stars;
   - js/hub.js cannot be loaded: the subjects screen instead;
+  - the hero's loop: fetched only after the poster arrived and the page is idle, muted, inline, looping, over the
+    poster; paused while the tab is hidden; gone when the hub is left; never with reduced motion, the game's calm mode,
+    data saver or a slow connection (3g or less), nor for a character without hero art;
   - the trial question (?new=1, js/trial.js) opens on top of the hub and takes the tap;
   - what the hub adds before any tap (the first-load weight), printed."""
 import asyncio, json, os, re, sys
@@ -37,8 +40,10 @@ def world(av, en=130):
     return json.dumps({'v': 1, 'p': {'local': {'av': av, 'en': en}}} if av else {'v': 1, 'p': {}})
 
 
-async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI, route=None, wait='.scr.hub .hub__fig img'):
-    c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True)
+async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI, route=None, wait='.scr.hub .hub__fig img', motion='no-preference', init=''):
+    c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True, reduced_motion=motion)
+    if init:
+        await c.add_init_script(init)
     hits = []
 
     async def local(r):
@@ -179,11 +184,41 @@ async def main():
             c, pg, hits, errs = await page(b)
             await pg.wait_for_timeout(800)
             got = await pg.evaluate("performance.getEntriesByType('resource').map(e=>[e.name,e.encodedBodySize||e.transferSize||0])")
+            loop = sum(s for n, s in got if n.endswith('.mp4'))
             for n, s in got:
-                if HUBFILES.search(n) or '/bg/sea.' in n or '/map/island-' in n:
+                if (HUBFILES.search(n) or '/bg/sea.' in n or '/map/island-' in n) and not n.endswith('.mp4'):
                     sizes[n.split('/')[-1][:40]] = s
-            print('first load, the hub\'s own files: ' + ', '.join(f'{k} {v // 1024} KB' for k, v in sizes.items()) + f'; total {sum(sizes.values()) // 1024} KB')
-            check('the first load asks for no hero loop (the poster only)', not [n for n, _ in got if n.endswith('.mp4')])
+            print('first load, the hub\'s own files: ' + ', '.join(f'{k} {v // 1024} KB' for k, v in sizes.items()) + f'; total {sum(sizes.values()) // 1024} KB'
+                  + f'; then, once idle, the loop {loop // 1024} KB (not with reduced motion, calm, data saver or a slow line)')
+            await c.close()
+
+            # ---- the hero's loop: after the poster is drawn and the page idle; muted, inline, looping; paused while hidden
+            c, pg, hits, errs = await page(b)
+            await pg.wait_for_selector('.hub__loop.on', timeout=15000)
+            m = await pg.evaluate("""(()=>{const v=document.querySelector('.hub__loop'),t=performance.getEntriesByType('resource'),
+              p=t.find(e=>/\/hero\/girl-braids\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\/hero\/girl-braids-loop\..*mp4$/.test(e.name));
+              return {src:v.currentSrc,muted:v.muted,inline:v.playsInline,loop:v.loop,playing:!v.paused&&v.currentTime>0,after:!!(p&&l&&l.startTime>=p.responseEnd),poster:!!document.querySelector('.hub__hero')}})()""")
+            check('the loop: fetched only after the poster arrived, muted, inline and looping; it plays over the poster (which stays under it)',
+                  '/hero/girl-braids-loop.' in m['src'] and m['muted'] and m['inline'] and m['loop'] and m['playing'] and m['after'] and m['poster'], m)
+            await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
+            p1 = await pg.evaluate("document.querySelector('.hub__loop').paused")
+            await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))")
+            await pg.wait_for_timeout(300)
+            p2 = await pg.evaluate("document.querySelector('.hub__loop').paused")
+            check('the tab hidden: the loop pauses; back in front: it plays again', p1 is True and p2 is False, (p1, p2))
+            await pg.goto(PAGE + '#map'); await pg.wait_for_selector('.scr.map', timeout=8000)
+            check('leaving the hub: the loop is gone with it; no page error', await pg.locator('video').count() == 0 and not errs, errs[:2])
+            await c.close()
+            for label, kw in (('reduced motion', {'motion': 'reduce'}),
+                              ('the game\'s calm mode', {'init': "localStorage.setItem('word-islands-settings-v1',JSON.stringify({music:true,sfx:true,calm:true}))"}),
+                              ('data saver', {'init': "Object.defineProperty(navigator,'connection',{configurable:true,get:()=>({saveData:true,effectiveType:'4g'})})"}),
+                              ('a slow connection (3g)', {'init': "Object.defineProperty(navigator,'connection',{configurable:true,get:()=>({saveData:false,effectiveType:'3g'})})"})):
+                c, pg, hits, errs = await page(b, **kw)
+                await pg.wait_for_timeout(3500)
+                check(f'{label}: the poster only, the loop never asked for', await pg.locator('.hub__hero').count() == 1 and await pg.locator('video').count() == 0 and not [h for h in hits if h.endswith('.mp4')] and not errs, errs[:2])
+                await c.close()
+            c, pg, hits, errs = await page(b, av='turtle'); await pg.wait_for_timeout(3000)
+            check('a character without hero art: no loop', await pg.locator('video').count() == 0 and not [h for h in hits if h.endswith('.mp4')])
             await c.close()
             await b.close()
     finally:

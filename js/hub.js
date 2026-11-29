@@ -40,7 +40,7 @@ function css(){if(document.querySelector('link[href="css/hub.css"]'))return;cons
    are put in their own left-to-right runs here */
 export async function draw(view,c){
  css();
- const sec=el('section','scr hub');sec.dataset.hub='1';sec.style.backgroundImage=`url(${SEA})`;
+ const sec=el('section','scr hub');sec.dataset.hub='1';sec.setAttribute('aria-label','מסך הבית');sec.style.backgroundImage=`url(${SEA})`;
  const bd=el('div','hub__bd');bd.setAttribute('aria-hidden','true');for(let k=0;k<6;k++)bd.appendChild(el('i'));sec.appendChild(bd);
  const fig=el('div','hub__fig');sec.appendChild(fig);
  const top=el('div','hub__top');sec.appendChild(top);   // js/main.js whoChip puts the "who is playing" pill in here
@@ -74,6 +74,7 @@ export async function draw(view,c){
  if(!c.live()||!sec.isConnected)return;
  if(info){lvl.replaceChildren('רמה ',ltr(info.level));fill.style.inlineSize=Math.round(100*info.frac)+'%';en.setAttribute('aria-label',`אנרגיה: ${Math.round(100*info.frac)}% עד הרמה הבאה`);lvl.hidden=en.hidden=false}
  hero(fig,info,c);
+ if(fig.dataset.loop)later(fig,sec);
  /* no character yet: the invitation (docs/mock/hub.html), and under it a quiet way to go on learning (the designer, 29.11) */
  if(info&&info.key&&!info.av){const on=el('button','hub__on','או ממשיכים ללמוד');on.type='button';on.dataset.hubTo=goB.dataset.hubTo;
   goB.dataset.hubTo='avatar';goB.textContent='✦ בוחרים דמות';goB.after(on);sec.classList.add('hub--invite')}
@@ -87,3 +88,25 @@ function hero(fig,info,c){fig.replaceChildren();
  if(av&&info.art){fig.className='hub__fig hub__fig--still';const i=img(info.art.replace('/al/av/','/al/avhero/'),'hub__still','הדמות שלי');
   i.addEventListener('error',()=>{if(i.src.includes('/al/avhero/'))i.src=info.art},{once:true});fig.appendChild(i);return}
  fig.className='hub__fig hub__fig--pitzi';fig.appendChild(img(PIC.pitzi,'hub__pz','פיצי'))}
+
+/* the hero's loop (4.5 s, muted, seamless, about 3 MB): only after the hub is drawn and the page is idle, and never with
+   reduced motion, the game's calm mode, data saver or a connection the browser reports as slow; those keep the poster.
+   It goes over the poster only once it plays, and pauses while the tab is hidden */
+export function still(){
+ try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return'motion'}catch(e){}
+ if(document.documentElement.classList.contains('calm'))return'calm';
+ const n=navigator.connection;if(n&&(n.saveData||/(^|-)2g$|^3g$/.test(n.effectiveType||'')))return'data';
+ return''}
+function later(fig,sec){if(still())return;
+ const poster=fig.querySelector('.hub__hero');
+ const start=()=>{if(!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
+  const v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
+  v.addEventListener('playing',()=>v.classList.add('on'),{once:true});
+  v.addEventListener('error',()=>v.remove(),{once:true});   // a loop that cannot play: the poster stays
+  v.src=fig.dataset.loop;fig.appendChild(v);
+  const vis=()=>{if(!v.isConnected){document.removeEventListener('visibilitychange',vis);return}if(document.hidden)v.pause();else v.play().catch(()=>{})};
+  document.addEventListener('visibilitychange',vis);
+  if(!document.hidden)v.play().catch(()=>{})};
+ const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:3000});else setTimeout(start,1200)};
+ if(poster&&!poster.complete)poster.addEventListener('load',idle,{once:true});else idle()}

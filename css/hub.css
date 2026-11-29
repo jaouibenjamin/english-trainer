@@ -13,6 +13,7 @@ html.calm .hub__bd i{animation:none;opacity:.5}
 .hub__hero,.hub__loop{position:absolute;bottom:70px;block-size:76%;inline-size:auto;max-inline-size:none;left:50%;transform:translateX(-50%);
  mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%);-webkit-mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%)}
 /* the designer (29.11): 200 css px, a round soft edge, in the same glow */
+.hub__loop{opacity:0;transition:opacity .4s}.hub__loop.on{opacity:1}
 .hub__still{position:absolute;bottom:calc(30% + 30px);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
  mask-image:radial-gradient(circle,#000 62%,transparent 72%);-webkit-mask-image:radial-gradient(circle,#000 62%,transparent 72%)}
 .hub__pz{position:absolute;bottom:30%;block-size:34%;inline-size:auto;left:50%;transform:translateX(-50%)}
