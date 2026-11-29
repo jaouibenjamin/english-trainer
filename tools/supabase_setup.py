@@ -31,7 +31,7 @@ so):
         needs SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD in the environment
     --dry-run --api http://127.0.0.1:PORT --project-url http://127.0.0.1:PORT --cli tests/setup_fake_cli.py
         what tests/setup_check.py runs against its stand-in of the Management API and a local database"""
-import argparse, glob, hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
+import argparse, glob, hashlib, json, os, re, signal, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF_FILE = os.path.join(ROOT, 'supabase', 'project_ref')   # the one place the project's ref is written (tools/project_ref.py)
@@ -535,7 +535,12 @@ class Setup:
         t0 = self.one('select now()::text as t')
         name = 'roundtrip ' + os.urandom(3).hex()
         code, cid = self.admin_class({'action': 'create', 'name': name, 'grade': self.RT_GRADE})
-        failed, pw_ok, err, gid = None, None, None, None
+        failed, pw_ok, err, gid, cut = None, None, None, None, None
+        # a cancelled workflow (SIGINT, then SIGTERM) must still clean up: SIGTERM is turned into KeyboardInterrupt while
+        # the class exists, and every exception, KeyboardInterrupt and SystemExit included, goes through the cleanup
+        def _term(*_):
+            raise KeyboardInterrupt
+        old_term = signal.signal(signal.SIGTERM, _term)
         try:
             self.sql(f"update public.classes set roster_only = false, name_form = 'first' where id = '{cid}' and name = {lit(name)}")
             gid = self.one(f"select grade_id::text as g from public.classes where id = '{cid}' and name = {lit(name)}")
@@ -558,11 +563,13 @@ class Setup:
                     break
                 if fn == 'pupil-register':
                     # 0013: the password Auth made for the new user is gone once it is linked (yes or no, nothing else)
-                    pw_ok = self.one(f"""select coalesce(bool_and(u.encrypted_password is null), false) as v from public.pupils p
+                    pw_ok = self.one(f"""select coalesce(bool_and(coalesce(u.encrypted_password, '') = ''), false) as v from public.pupils p
                         join auth.users u on u.id = p.auth_user_id where p.class_id = '{cid}'""") is True
                     self.say(f'  the sign-in user holds no password: {"yes" if pw_ok else "no"}')
-        except Exception as e:                       # a stop or an unexpected error: the cleanup below still runs
+        except BaseException as e:                   # a stop, an error, or a cancel: the cleanup below still runs
             err = str(e) if isinstance(e, Stop) else type(e).__name__
+            if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                cut = e
         # the cleanup deletes only this run's class: it checks first that cid is the class made just now (its name,
         # a real class, no teacher), else nothing is deleted at all
         cleanup_err = None
@@ -589,7 +596,12 @@ commit;""")
             self.say('  the throwaway class, its pupil, the pupil\'s sign-in user and the attempts are deleted')
         except Exception as e:
             cleanup_err = (str(e) if isinstance(e, Stop) else type(e).__name__)[:200]
+        finally:
+            signal.signal(signal.SIGTERM, old_term)
         del code
+        if cut is not None:                          # cancelled: cleaned up, then the cancel goes on
+            self.say('  cancelled: the throwaway class was ' + ('NOT deleted (see "Round-trip leftovers" in docs/owner/DAY0.md)' if cleanup_err else 'deleted'))
+            raise cut
         # a sign-in user Auth made that never got linked (a failure after the user was made) is not reached by the
         # cleanup; it is counted, not deleted (a pupil signing in at this very moment could own it)
         stray = self.one(f"""select count(*) as n from auth.users u where u.email like 'p-%@pupils.invalid' and u.created_at >= '{t0}'::timestamptz
