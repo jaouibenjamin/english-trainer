@@ -374,7 +374,10 @@ async def main():
             await pg.goto(PAGE + '?ds=1&hub=1#title'); await pg.wait_for_selector('.scr.hub .hub__top .si-who .si-av', timeout=8000)
             m = await pg.evaluate("(()=>{const p=document.querySelector('.hub__top .si-titletop'),s=document.querySelector('.hub__strip');return {n:document.querySelectorAll('.si-who').length,first:p&&p.parentNode.firstElementChild===p,above:p&&s&&p.getBoundingClientRect().bottom<=s.getBoundingClientRect().top+1,board:!!document.querySelector('.hub__tab[data-hub-to=\"board\"]'),hero:(document.querySelector('.hub__hero')||{}).src||''}})()")
             check('the hub: one pill with the character, on top of the status strip; the class board in the bar; the fox as the backdrop', m['n'] == 1 and m['first'] and m['above'] and m['board'] and '/hero/fox.' in m['hero'], m)
-            await pg.locator('.hub__tab[data-hub-to="board"]').click(); await pg.wait_for_function("location.hash==='#board'", timeout=5000)
+            await pg.locator('.hub__tab[data-hub-to="board"]').click()
+            for _ in range(50):   # the hub opens the tapped tile for 120 ms first; a polled evaluate (the page's CSP refuses wait_for_function's string)
+                if await pg.evaluate("location.hash==='#board'"): break
+                await pg.wait_for_timeout(100)
             check('the hub\'s טבלה tab: the class board', await pg.evaluate('location.hash') == '#board')
             await pg.wait_for_selector('.bd-back', timeout=8000); await pg.locator('.bd-back').click(); await pg.wait_for_selector('.scr.hub', timeout=8000)
             check('the board\'s "חזרה" (js/boards.js) with the hub: back on the hub', await pg.locator('.scr.hub').count() == 1)

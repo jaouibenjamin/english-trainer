@@ -38,6 +38,9 @@ async def page(b, query='?ds=1', motion='no-preference', init='', w=390, h=844):
     c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True, reduced_motion=motion)
     await c.route('**/*', lambda r: r.fallback() if r.request.url.startswith(LOCAL) else r.abort())
     await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=NOAPI))
+    # every time #view gets the move's class: its animation and direction at that moment (a 120 ms crossfade can be over
+    # before a check would read it)
+    await c.add_init_script("window.__mv=[];addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{const v=document.getElementById('view'),H=document.documentElement;if(v&&v.classList.contains('wi-mv'))__mv.push({anim:getComputedStyle(v).animationName,back:H.classList.contains('wi-mv-back'),calm:H.classList.contains('wi-mv-calm')})}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['class']}))")
     await c.add_init_script("try{if(!sessionStorage.getItem('__set')){sessionStorage.setItem('__set','1');localStorage.setItem('wi_world',JSON.stringify({v:1,p:{local:{av:'girl-braids',en:130}}}))}}catch(e){}" + init)
     pg = await c.new_page()
     errs = []
@@ -46,7 +49,7 @@ async def page(b, query='?ds=1', motion='no-preference', init='', w=390, h=844):
     return c, pg, errs
 
 
-MV = "({mv:document.getElementById('view').classList.contains('wi-mv'),back:document.documentElement.classList.contains('wi-mv-back'),calm:document.documentElement.classList.contains('wi-mv-calm'),anim:getComputedStyle(document.getElementById('view')).animationName})"
+MV = "(()=>{const l=window.__mv||[],x=l[l.length-1]||{};window.__mv=[];return {mv:!!l.length,back:!!x.back,calm:!!x.calm,anim:x.anim||'none'}})()"
 
 
 async def main():
@@ -85,7 +88,7 @@ async def main():
             await pg.locator('.scr.island header.top>.rb').click(timeout=1500); await pg.wait_for_selector('.scr.map', timeout=3000)
             check('a tap right after a move lands (nothing over the screen takes it)', await pg.evaluate('location.hash') == '#map')
             await pg.wait_for_timeout(500)
-            check('after the move the class goes (#view as before)', not (await pg.evaluate(MV))['mv'])
+            check('after the move the class goes (#view as before)', not await pg.evaluate("document.getElementById('view').classList.contains('wi-mv')"))
             check('the move: no page error', not errs, errs[:3])
             await c.close()
 
