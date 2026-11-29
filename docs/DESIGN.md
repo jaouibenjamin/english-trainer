@@ -90,6 +90,7 @@ Only self-hosted files in `assets/font`, declared in `ds.css` as `WI Hebrew` and
   - Its picture is the full-body still (`walk/<id>` in js/world_art.js, assets/al/walk/, 48 x 64; all 30 since #185
     and #186). If that file fails to load, the waist-up still stands in (56 x 56).
   - Calm or reduced motion: no walk; it is simply on its stone.
+  - On the English island diorama, six characters walk a leg as a real clip instead of the hop (docs/PATH_WALK.md, "As built").
 - Not allowed: shaking, flashing, red pulses, spinning on mistakes. Wrong answers get a soft fade and the explanation.
 - `html.calm` and `prefers-reduced-motion` turn off every animation and transition inside `.wi-root`.
 

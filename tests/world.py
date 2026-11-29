@@ -816,7 +816,14 @@ async def island_path(b, errs):
         check(f'[{tag}] the stones are the levels in order, with the names and sub-lines of today\'s list', [x['to'] for x in g['st']] == ['play/1/sling', 'play/1/listen', 'play/1/read', 'play/1/bridge'] and [x['name'] for x in g['st']] == NAMES and [x['sub'] for x in g['st']] == SUBS and not g['list'], g['st'])
         check(f'[{tag}] labels never below 15 px, and no two labels overlap', all(x['fs'] >= 15 for x in g['st']) and not g['clash'], [(x['fs'], x['plate']) for x in g['st']])
         check(f'[{tag}] a dotted line joins the stones: gold up to the glowing stone (3 stones), dim after it (2)', g['line'] == {'lit': 3, 'dim': 2}, g['line'])
-        check(f'[{tag}] the glowing stone pulses; the character is its small full-body figure (48 x 64)', g['glow'] == 'wglow' and g['wk'] == [48, 64], (g['glow'], g['wk']))
+        check(f'[{tag}] the glowing stone pulses', g['glow'] == 'wglow', g['glow'])
+        D = await pg.evaluate("""(()=>{const s=document.querySelector('.w-stage'),r=s.getBoundingClientRect(),w=document.querySelector('.w-walker').getBoundingClientRect();
+          const li=[...document.querySelectorAll('.w-path li')].map(l=>[parseFloat(l.style.left),parseFloat(l.style.top)]);
+          return {bg:getComputedStyle(s).backgroundImage.includes('/al/path/island-english.'),li,h:+(w.height/r.height*100).toFixed(2),
+            feet:+((w.bottom-w.height*8/256-r.top)/r.height*100).toFixed(1),cx:+((w.left+w.width/2-r.left)/r.width*100).toFixed(1)}})()""")
+        want_h = 10.8 * 0.76 / (238 / 256)   # the fox on stone 3: 10.8 % of the picture at scale 1, 0.76 there (docs/PATH_WALK.md)
+        check(f'[{tag}] the path is the island diorama, its stones on the diorama\'s platforms (docs/PATH_WALK.md: 44/66.9, 53.7/51.8, 60.2/38.3, 71.8/25.8)', D['bg'] and D['li'] == [[44, 66.9], [53.7, 51.8], [60.2, 38.3], [71.8, 25.8]], D)
+        check(f'[{tag}] the character stands with its feet on the current stone, as tall as in the clips (10.8 % x 0.76 for the fox on stone 3)', abs(D['h'] - want_h) < 0.4 and abs(D['feet'] - 38.3) < 0.8 and abs(D['cx'] - 60.2) < 0.8, [D['h'], round(want_h, 2), D['feet'], D['cx']])
         check(f'[{tag}] played stones lit, the first not played glowing, the rest open (no level is locked today)', [x['state'] for x in g['st']] == ['done', 'done', 'current', 'open'], [x['state'] for x in g['st']])
         check(f'[{tag}] every stone at least 48 px, every stone and its name on the screen', all(x['w'] >= 48 and x['h'] >= 48 and x['in'] for x in g['st']), g['st'])
         check(f'[{tag}] the character stands on the glowing stone', g['near'] is True, g['near'])
@@ -860,6 +867,73 @@ async def island_path(b, errs):
     a = await pg.evaluate(WK)
     check('a first visit (nothing remembered): the character is on the current stone, no walk, and the stone is remembered', a['k'] == 2 and not a['walking'] and await pg.evaluate("JSON.parse(localStorage.getItem('wi_walk'))") == {'local:1': 2}, a)
     await c.close()
+    # docs/PATH_WALK.md: one stone on, for a character with clips, the leg's clip plays over the picture, then the
+    # character stands on the new stone. Only that one clip is fetched. (The tests' stand-in for media fires 'playing'
+    # and 'ended' at once; the real playback is checked below without it.)
+    one = {'g': {'st': {'1-sling': 3}}}
+    walk0 = ";if(!sessionStorage.w){sessionStorage.w=1;localStorage.setItem('wi_walk',JSON.stringify({'local:1':0}))}"
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script(seed + walk0)
+    await to_path(pg, 1); await pg.wait_for_timeout(1200)
+    film = await pg.evaluate('window.__world.path.film')
+    mp4 = [u for u, _ in reqs if '/al/path/' in u and u.endswith('.mp4')]
+    a = await pg.evaluate(WK); kept = await pg.evaluate("JSON.parse(localStorage.getItem('wi_walk'))")
+    check('one stone on, the fox (it has clips): its leg 1 to 2 is the clip, and only that clip is fetched', film and 'english-fox-12.' in film and len(mp4) == 1 and 'english-fox-12.' in mp4[0], [film, mp4])
+    check('after the clip: no video left, the character on stone 2, visible; the device remembers stone 2', await pg.locator('.w-clip').count() == 0 and a['k'] == 1 and await pg.evaluate("document.querySelector('.w-walker').style.visibility") == '' and kept == {'local:1': 1}, [a, kept])
+    await c.close()
+    # a character without clips: the hop, nothing fetched
+    owl = json.dumps({'v': 1, 'p': {'local': {'av': 'owl', 'nm': [0, 0], 'en': 1500, 'at': 1}}})
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script("if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('wi_world',%s)}" % json.dumps(owl) + walk0)
+    await to_path(pg, 1); await pg.wait_for_timeout(450)
+    a1 = await pg.evaluate(WK); await pg.wait_for_timeout(900); a2 = await pg.evaluate(WK)
+    check('a character without clips (the owl): it hops to stone 2 on the same diorama, and no clip is fetched', a1['walking'] and a2['k'] == 1 and not a2['walking'] and not [u for u, _ in reqs if u.endswith('.mp4')], [a1, a2])
+    await c.close()
+    # data saving or a slow link: no clip, the hop
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script("Object.defineProperty(navigator,'connection',{get:()=>({saveData:true,effectiveType:'4g'})})")
+    await pg.add_init_script(seed + walk0)
+    await to_path(pg, 1); await pg.wait_for_timeout(1500)
+    a = await pg.evaluate(WK)
+    check('data saving on: no clip is fetched, the fox hops to stone 2', a['k'] == 1 and not [u for u, _ in reqs if u.endswith('.mp4')], a)
+    await c.close()
+    # the clip fails to load: the hop instead
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.route('**/al/path/*.mp4', lambda r: r.abort())
+    await pg.add_init_script(seed + walk0)
+    errs_before = len(errs)
+    await to_path(pg, 1); await pg.wait_for_timeout(2600)
+    a = await pg.evaluate(WK)
+    check('the clip cannot load: the fox hops to stone 2 instead, no video left', a['k'] == 1 and not a['walking'] and await pg.locator('.w-clip').count() == 0, a)
+    del errs[errs_before:]   # the aborted clip request is this test's own doing
+    await c.close()
+    # reduced motion: no clip, no walk
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.emulate_media(reduced_motion='reduce'); await pg.add_init_script(seed + walk0)
+    await to_path(pg, 1); await pg.wait_for_timeout(800)
+    a = await pg.evaluate(WK)
+    check('reduced motion: no clip fetched, the fox is simply on stone 2', a['k'] == 1 and not a['walking'] and not [u for u, _ in reqs if u.endswith('.mp4')], a)
+    await c.close()
+    # the real clip, in a page without the tests' media stand-in: it plays over the picture, the sprite hidden; a tap skips
+    # to the end (no level opens); leaving the screen during a clip leaves no video
+    for leave in (False, True):
+        cr = await b.new_context(viewport={'width': 390, 'height': 844})
+        await cr.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
+        pr = await cr.new_page(); perr = []
+        pr.on('pageerror', lambda e: perr.append(str(e)))
+        await pr.add_init_script("Object.defineProperty(window,'API_URL',{get:()=>'',set(){},configurable:true})")   # local mode, as tests/play.py new_page
+        await pr.add_init_script("if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('aam-unit1-v1',%s);localStorage.setItem('wi_world',%s)}" % (json.dumps(json.dumps(one)), json.dumps(rec)) + walk0)
+        await pr.goto(P.BASE + '?ds=1#island/1'); await pr.wait_for_selector('.w-walker', timeout=10000); await pr.wait_for_timeout(1500)
+        v = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip');return v?{on:v.classList.contains('is-on'),t:v.currentTime,muted:v.muted,inline:v.playsInline,hidden:document.querySelector('.w-walker').style.visibility}:null})()")
+        if not leave:
+            check('the real clip plays over the picture (muted, inline) and the sprite is hidden meanwhile', v and v['on'] and v['t'] > 0.3 and v['muted'] and v['inline'] and v['hidden'] == 'hidden', v)
+            await pr.locator('.w-clip').click(); await pr.wait_for_timeout(300)
+            a = await pr.evaluate(WK)
+            check('a tap on the clip skips to its end: no video, the fox on stone 2, and no level opens', await pr.locator('.w-clip').count() == 0 and a['k'] == 1 and await pr.evaluate('location.hash') == '#island/1', [a, await pr.evaluate('location.hash')])
+        else:
+            await pr.evaluate("location.hash='map'"); await pr.wait_for_selector('.map .isl'); await pr.wait_for_timeout(500)
+            check('leaving the island during the clip: no video left anywhere, no page error', await pr.locator('video.w-clip').count() == 0 and not perr, perr)
+        await cr.close()
     # a tap: the character walks (under 0.6 s), then the tapped level opens
     c, pg, reqs = await page(b, 390, 844, errs, st)
     await pg.add_init_script(seed)
@@ -945,7 +1019,7 @@ async def island_path(b, errs):
             async def h(r):
                 await asyncio.sleep(d / 1000); await r.continue_()
             return h
-        await pg.route('**/assets/al/bg/english.*', slow(delay))
+        await pg.route('**/assets/al/path/island-english.*', slow(delay))
         await pg.goto(P.BASE + '?ds=1#island/1'); await pg.wait_for_selector('.scr.island')
         seen = []
         for _ in range(45):
@@ -960,12 +1034,12 @@ async def island_path(b, errs):
     await pg.add_init_script(seed)
     async def slow8(r):
         await asyncio.sleep(0.8); await r.continue_()
-    await pg.route('**/assets/al/bg/english.*', slow8)
+    await pg.route('**/assets/al/path/island-english.*', slow8)
     await pg.goto(P.BASE + '?ds=1#map'); await pg.wait_for_selector('.map .wd')
     own = await pg.evaluate("[...document.querySelectorAll('.map img')].map(i=>i.currentSrc||i.src)")
     ok = await pg.evaluate('window.__world.pathArt')
     urls = [u for u, _ in reqs]
-    art = [k for k, u in enumerate(urls) if '/assets/al/bg/english.' in u or '/assets/al/ui/stone-' in u]
+    art = [k for k, u in enumerate(urls) if '/assets/al/path/island-english.' in u or '/assets/al/ui/stone-' in u]
     mine = [urls.index(u) for u in own if u in urls]
     check('the map fetches the path\'s pictures (backdrop and the two stones), after its own pictures, and says when they are in', ok is True and len(art) >= 3 and (not mine or max(mine) < min(art)), (ok, len(art), max(mine) if mine else None, min(art) if art else None))
     await pg.evaluate("location.hash='island/1'"); await pg.wait_for_selector('.scr.island')
@@ -1014,7 +1088,7 @@ async def island_path(b, errs):
     ok = await pg.wait_for_function('window.__world&&window.__world.pathArt', timeout=150000)
     ok = await pg.evaluate('window.__world.pathArt')
     shown = set(await pg.evaluate("[...document.querySelectorAll('.scr.map img')].map(i=>i.currentSrc||i.src).filter(u=>u&&!u.startsWith('data:'))"))
-    path = [r for r in log.values() if '/assets/al/bg/english.' in r['url'] or '/assets/al/ui/stone-' in r['url']]
+    path = [r for r in log.values() if '/assets/al/path/island-english.' in r['url'] or '/assets/al/ui/stone-' in r['url']]
     own = [r for r in log.values() if r['url'] in shown]
     first = min((r['sent'] for r in path), default=None)
     last = max((r['done'] or 1e18 for r in own), default=None)
@@ -1025,19 +1099,19 @@ async def island_path(b, errs):
     await pg.add_init_script(seed)
     async def slow3(r):
         await asyncio.sleep(3); await r.continue_()
-    await pg.route('**/assets/al/bg/english.*', slow3)
+    await pg.route('**/assets/al/path/island-english.*', slow3)
     await pg.goto(P.BASE + '?ds=1#map'); await pg.wait_for_selector('.map .wd')
     await pg.wait_for_function("performance.getEntriesByType('resource').length>0"); await pg.wait_for_timeout(300)
     await pg.evaluate("window.__p1=window.__world.pathArt;location.hash='settings'"); await pg.wait_for_selector('.scr.settings')
     first = await pg.evaluate('window.__p1')
-    await pg.unroute('**/assets/al/bg/english.*')
+    await pg.unroute('**/assets/al/path/island-english.*')
     await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.map .wd')
     second = await pg.evaluate('window.__world.pathArt')
     check('leaving the map for settings drops the preload under way; the next map fetches it again', first is False and second is True, (first, second))
     await c.close()
     c, pg, reqs = await page(b, 390, 844, errs, st)
     await pg.goto(P.BASE + '#map'); await pg.wait_for_selector('.map .isl'); await pg.wait_for_timeout(3000)
-    check('flag off: the map fetches nothing of the path', not [u for u, _ in reqs if '/assets/al/bg/english.' in u or '/assets/al/ui/stone-' in u])
+    check('flag off: the map fetches nothing of the path', not [u for u, _ in reqs if '/assets/al/path/island-english.' in u or '/assets/al/ui/stone-' in u])
     await c.close()
     # Pitzi's hint: the list screen's words, one line under the path
     for w, h in ((390, 844), (360, 740), (320, 568), (768, 1024), (1366, 768)):
@@ -1072,7 +1146,7 @@ async def island_path(b, errs):
     await c.close()
     # the path's art fails to load: today's list, never a blank screen (the failed loads are expected here, so their
     # console lines go to a list of their own)
-    for what, pat in (('the backdrop', '**/assets/al/bg/english.*'), ('a stone picture', '**/assets/al/ui/stone-current.*')):
+    for what, pat in (('the backdrop', '**/assets/al/path/island-english.*'), ('a stone picture', '**/assets/al/ui/stone-current.*')):
         c, pg, reqs = await page(b, 390, 844, [], st)
         await pg.add_init_script(seed)
         await pg.route(pat, lambda r: r.abort())

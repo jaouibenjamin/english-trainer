@@ -17,10 +17,8 @@
      Fraction Bay stars) and kept
      as the highest value seen, so a word that is forgotten again never takes energy away.
    DOM is built with createElement and textContent only. */
-import {S,API,totalStars,wordsKnown,isOpen,starsOf} from './state.js';
-import {ISLANDS,WORDS,MAX_STARS,TEXTS,LEVEL_INFO} from './data.js';
-import {stars as starRow} from './ui.js';
-import {pathPoints,stone} from './worldpath.js';
+import {S,API,totalStars,wordsKnown,isOpen} from './state.js';
+import {ISLANDS,WORDS,MAX_STARS,TEXTS} from './data.js';
 import {ART} from './world_art.js';
 import {AVATARS,NAME_A,NAME_B,NAME_V} from './world_data.js';
 import * as WD from './world_data.js';   // ENERGY and SOON are newer than the last ship: read through the namespace, so a phone
@@ -174,7 +172,7 @@ export async function decorateMap(view,go,live=()=>true){
    page and the map's own pictures are in (so they never hold up the map or a first tap), at low priority, and are
    decoded before they count as ready. If the child goes anywhere but an island before they are in, they are dropped
    (and fetched again on the next map). window.__world.pathArt is the promise of it, for the tests. */
-const PATH_ART=['bg/english','ui/stone-done','ui/stone-current'];
+const PATH_ART=[ART['path/island-english']?'path/island-english':'bg/english','ui/stone-done','ui/stone-current'];   // the path's picture: the diorama (docs/PATH_WALK.md) where it is there
 let pre=null;   // {imgs, ok, done}
 function preload(sec){
  if(!pre){
@@ -186,7 +184,7 @@ function preload(sec){
   const after=document.readyState==='complete'?Promise.resolve():new Promise(r=>addEventListener('load',r,{once:true}));
   const own=()=>Promise.all([...sec.querySelectorAll('img')].map(i=>i.complete?0:i.decode().catch(()=>0)));
   after.then(own).then(()=>stop?false:Promise.all(PATH_ART.map(k=>{const im=new Image();im.decoding='async';im.fetchPriority='low';
-    im.src=ART[k];P.imgs[k]=im;return im.decode().then(()=>true,()=>false)})).then(a=>a.every(Boolean)&&!stop)).catch(()=>false).then(end)}
+    im.src=ART[k];P.imgs[k]=im;return im.decode().then(()=>true,()=>false)}).concat(import('./islandpath.js').then(()=>true,()=>false))).then(a=>a.every(Boolean)&&!stop)).catch(()=>false).then(end)}   // and the path's own code (js/islandpath.js), so the island opens on its path at once
  window.__world.pathArt=pre.done}
 
 /* the new-character notice never covers the character on the map (or Pitzi's "?" badge): it sits above the dock, and
@@ -275,24 +273,6 @@ function token(sec,id,me,go){
    once, and the back button is never held up. Same routes, same order, same labels as the list it replaces
    (docs/DESIGN.md "the island as a path"). */
 /* the dotted line that joins the stones: gold up to the glowing stone, dim after it (drawn in the stage's percent) */
-const SVGNS='http://www.w3.org/2000/svg';
-function line(pts,here){const s=document.createElementNS(SVGNS,'svg');s.setAttribute('class','w-line');s.setAttribute('viewBox','0 0 100 100');
- s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');
- const part=(a,b,c)=>{if(b<=a)return;const p=document.createElementNS(SVGNS,'polyline');p.setAttribute('class','w-line__'+c);
-  p.setAttribute('points',pts.slice(a,b+1).map(q=>q[0]+','+q[1]).join(' '));s.appendChild(p)};
- part(0,here,'lit');part(here,pts.length-1,'dim');return s}
-const STARS_HE=['עוד לא שיחקתם','כוכב אחד','שני כוכבים','שלושה כוכבים'];
-const WALK_MS=450;          // a tap: the whole walk to the tapped stone, however many stones (the level opens when it ends)
-const STEP_MS=560;          // arriving: one hop per stone, when the current stone moved on since the last visit
-const HOP=16;               // px: how high a hop goes
-/* The character walks only on the path (the owner's wish: you see it travel from stone to stone when a level is
-   finished and the next one opens). Its picture: the full-body still ('walk/<id>' in
-   js/world_art.js, assets/al/walk/), or the waist-up still if that file fails. The device remembers, per pupil and island, the stone
-   it last showed (localStorage wi_walk; nothing else, never sent): coming back with the current stone further on, the
-   character starts on the old stone and hops along the path to the new one. Calm or reduced motion: it is simply there. */
-const WALK_KEY='wi_walk';
-const shownAt=k=>{try{const o=JSON.parse(localStorage.getItem(WALK_KEY));return o&&typeof o==='object'&&Number.isInteger(o[k])?o[k]:null}catch(e){return null}};
-const keepAt=(k,v)=>{try{const o=JSON.parse(localStorage.getItem(WALK_KEY));const m=o&&typeof o==='object'&&!Array.isArray(o)?o:{};m[k]=v;localStorage.setItem(WALK_KEY,JSON.stringify(m))}catch(e){}};
 /* The path replaces today's list only when its pictures are here: already loaded (the map fetches them when idle), or
    arriving within ART_WAIT. Otherwise the list stays for this visit. The list is never hidden while we wait, so the
    island area is never empty, and the island never flips from list to path late. */
@@ -310,65 +290,10 @@ export async function islandPath(view,i,go,live=()=>true){
  if(!live()||!list||!same(id))return;
  style();
  if(!await ready()||!live()||!list.isConnected||!same(id))return false;   // not here yet, or failed: today's list for this visit
- const me=id.key?mine(id):{av:null},lv=i.levels.map(([t])=>({t,s:starsOf(i.id,t),L:LEVEL_INFO[t]}));
- const next=lv.findIndex(x=>!x.s),here=next<0?lv.length-1:next,pts=pathPoints('english',lv.length);
- const wrap=el('div','w-stagewrap wisl'),stage=el('div','w-stage');stage.style.backgroundImage='url("'+ART['bg/english']+'")';
- const ol=el('ol','w-path');ol.setAttribute('aria-label','השלבים של האי, לפי הסדר');
- let walker=null,timer=0,walk=null,run=0,where=here;
- const at=k=>({x:pts[k][0],y:pts[k][1]});
- const mem=id.key&&me.av?id.key+':'+i.id:null,was=mem?shownAt(mem):null;
- const put=k=>{where=k;walker.style.left=at(k).x+'%';walker.style.top=at(k).y+'%'};
- if(me.av){const full=ART['walk/'+me.av];
-  walker=el('span','w-walker'+(full?' w-walker--full':''));walker.setAttribute('aria-hidden','true');
-  const im=pic(me.av,'w-walker__pic');if(full){im.src=full;im.addEventListener('error',()=>{walker.classList.remove('w-walker--full');im.src=ART['av/'+me.av]},{once:true})}   // its walker file fails: the waist-up still
-  walker.appendChild(im);
-  put(was!=null&&was<here&&was>=0&&canMove()?was:here)}
- if(mem)keepAt(mem,here);
- /* walk along the stones (each straight stretch of the dotted line is one hop), seq the stones in order; per ms a hop */
- async function stroll(seq,per){
-  const me_=++run,r=stage.getBoundingClientRect(),P=k=>({x:at(k).x*r.width/100,y:at(k).y*r.height/100}),end=P(seq[seq.length-1]);
-  const T=(p,extra)=>`translate(calc(-50% + ${(p.x-end.x).toFixed(1)}px),calc(-50% + ${(p.y-end.y).toFixed(1)}px))`+(extra||'');
-  put(seq[seq.length-1]);walker.classList.add('is-walking');
-  for(let j=1;j<seq.length;j++){
-   const a=P(seq[j-1]),b=P(seq[j]),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2-HOP},last=j===seq.length-1;
-   walker.classList.toggle('w-walker--left',b.x<a.x-1);
-   walk=walker.animate([{transform:T(a)},{transform:T(mid,' scale(.95,1.05)'),offset:.5},{transform:T(b,last?'':' scale(1.06,.94)'),offset:.88},{transform:T(b)}],
-    {duration:per,easing:'ease-in-out',fill:'forwards'});
-   try{await walk.finished}catch(e){}
-   if(me_!==run)return false}
-  if(walk)walk.cancel();walk=null;walker.classList.remove('is-walking');return true}
- const steps=(a,b)=>{const d=b>a?1:-1,q=[];for(let k=a;k!==b+d;k+=d)q.push(k);return q};
- const stop=()=>{run++;if(walk)walk.cancel();walk=null;if(walker)walker.classList.remove('is-walking')};
- function open(k){const route='play/'+i.id+'/'+lv[k].t,busy=!!timer||(walker&&walker.classList.contains('is-walking'));clearTimeout(timer);timer=0;
-  /* no walk, or a second tap during one (or during the arrival): it ends there and the level opens at once */
-  if(busy||!walker||!canMove()){stop();if(walker)put(k);return go(route)}
-  /* along the stones to the tapped one, all of it in WALK_MS; the level opens when it arrives */
-  const q=k===where?[k,k]:steps(where,k);stroll(q,WALK_MS/(q.length-1));   // its own stone: a hop on the spot
-  timer=setTimeout(()=>{timer=0;if(live())go(route)},WALK_MS)}
- lv.forEach((x,k)=>{
-  const state=x.s?'done':k===next?'current':'open',li=el('li');li.style.left=pts[k][0]+'%';li.style.top=pts[k][1]+'%';
-  const b=stone(state,'שלב '+(k+1)+': '+x.L.name+', '+STARS_HE[x.s]+(k===next?', כאן אתם עכשיו':''),state==='open'?'current':state);
-  b.dataset.to='play/'+i.id+'/'+x.t;
-  b.appendChild(el('span','w-st__mark',String(k+1)));
-  if(x.s){const st=el('span','w-st__stars');st.insertAdjacentHTML('beforeend',starRow(x.s));b.appendChild(st)}   // the game's own star row (ui.js), no outside text
-  /* the label: the level's name and sub-line exactly as in the list, toward the middle, never off the picture; it is
-     inside the button, so stone and label are one target */
-  const lab=el('span','w-st__name '+(pts[k][0]<50?'w-st__name--r':'w-st__name--l'));
-  lab.append(el('b',null,x.L.name),el('small',null,x.L.sub));b.appendChild(lab);
-  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open(k)});
-  li.appendChild(b);ol.appendChild(li)});
- stage.appendChild(line(pts,here));stage.appendChild(ol);if(walker)stage.appendChild(walker);wrap.appendChild(stage);
- /* a stone picture that fails: back to today's list (the stones are buttons over a picture that is not there) */
- let back=false;const undo=()=>{if(back||!wrap.isConnected)return;back=true;wrap.replaceWith(list);list.style.visibility='';sec.classList.remove('wpath');if(hint)hint.remove()};   // a glide already under way still opens its level
- for(const im of ol.querySelectorAll('img'))im.addEventListener('error',undo,{once:true});
- /* Pitzi's hint from the list screen (the same words), one line under the path */
- const g=sec.querySelector('.guide .label'),hint=g&&g.textContent.trim()?el('p','w-hint',g.textContent.trim()):null;
- list.replaceWith(wrap);if(hint)wrap.after(hint);sec.classList.add('wpath');
- /* arriving after a level: from the stone shown last time to the current one, one hop per stone, once the path is on
-    the screen (a moment, so the child sees where it starts) */
- if(walker&&where!==here)setTimeout(()=>{if(live()&&walker.isConnected&&where!==here&&!timer)stroll(steps(where,here),STEP_MS)},350);
- window.__world={...(window.__world||{}),path:{island:i.id,levels:lv.map(x=>x.t),here,next,walker:!!walker,from:where,key:id.key}};   // for the tests
- return true}
+ /* the path itself is in js/islandpath.js, loaded only here (not with the map) */
+ let m;try{m=await import('./islandpath.js')}catch(e){return false}
+ if(!live()||!list.isConnected||!same(id)||typeof m.draw!=='function')return false;
+ return m.draw({sec,list,i,go,live,id,me:id.key?mine(id):{av:null},el,pic})}
 
 /* ---------- the character picker: choose, then name ---------- */
 export async function picker(view,go,live=()=>true){
