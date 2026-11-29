@@ -42,6 +42,9 @@ calls (limit 300); per address, 10 classes, 1,050 registrations (limit 1,500) an
 headroom each. Wrong class codes stay counted per address (a wrong code has no class) plus the existing limit for
 all addresses. All are settings. The Auth token-check setting is the owner's
 (150 per 5 minutes; about 300 at 10 classes).
+The per-address limit (`ip_hour` 3,000, `register_ip_hour` 1,500; shipped in migration 0010) is high **on purpose**:
+one school address carries a whole grade. The per-(address, class) limits and the brakes against guessing (per name,
+per class, wrong class codes) are what hold. It is not a brake that was forgotten (ship review, 2026-11-27).
 
 **0014 room for about 10 classes.** `raw_days` is already 30. New settings: `daily_days` (120): `answer_daily` older
 than that is folded into a per-pupil `pupil_carry` row (points and tries) that `totals_check` and the totals add, then
