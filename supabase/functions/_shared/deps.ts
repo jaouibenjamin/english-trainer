@@ -20,7 +20,8 @@ export function prodDeps(): Deps {
   if (pepper.length < 32) throw new Error("pepper too short");
   const sql = postgres(need("SUPABASE_DB_URL"), { max: 2, idle_timeout: 20, prepare: false, onnotice: () => {} });
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? need("SUPABASE_SECRET_KEY");
-  cached = { sql: sql as unknown as Sql, sessions: gotrueSessions(need("SUPABASE_URL"), key), pepper, now: () => new Date(), serverKey: key };
+  // the step timings of each sign-in go to the function's log (Supabase -> Edge Functions -> Logs): words and milliseconds only
+  cached = { sql: sql as unknown as Sql, sessions: gotrueSessions(need("SUPABASE_URL"), key), pepper, now: () => new Date(), serverKey: key, log: (line) => console.log(line) };
   return cached;
 }
 export const ORIGINS = Deno.env.get("ALLOWED_ORIGINS") ?? undefined;

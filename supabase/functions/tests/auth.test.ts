@@ -911,7 +911,7 @@ T("S10: Supabase Auth over plain fetch: the six calls and what they send", async
   }) as typeof fetch;
   const fakeKey = "sb_" + "secret_made_up_for_the_test"; // assembled, so the secret scan does not take it for a key
   const g = gotrueSessions("https://abc.supabase.co/", fakeKey, fake);
-  eq(await g.create(), "u-1", "create returns the new user");
+  eq((await g.create()).id, "u-1", "create returns the new user");
   ok(seen[0].body?.email_confirm === true && /^p-[0-9a-f-]{36}@pupils\.invalid$/.test(seen[0].body?.email), "a confirmed label address, no name, no password");
   eq(Object.keys(seen[0].body ?? {}).sort(), ["email", "email_confirm"], "nothing else is sent");
   ok(seen[0].h.apikey === fakeKey && !("authorization" in seen[0].h), "a non-JWT server key goes as apikey only");
@@ -987,6 +987,50 @@ T("the postgres.js guard drops exactly the stray null write, nothing else (S-h)"
   globalThis.removeEventListener("error", keep);
   eq([stray.defaultPrevented, seen], [true, [false, false]], "the stray write is dropped; another error is not touched by the guard");
 });
+
+T("sign-in timings: one log line per call, step names and milliseconds only, never a name, code or class code", async () => {
+  const lines: string[] = [];
+  deps.log = (l) => lines.push(l);
+  try {
+    const c = await newClass({ roster: ["Timer", "Clockie"] });
+    const r1 = await reg(c, "Timer", "4827", [3, 11]);
+    const r2 = await reg(c, "Timer", "4827", [3, 11]); // taken
+    const r3 = await log(c, "Timer", "4827");
+    const r4 = await recPic(c, "Timer", [3, 11], "5938", [7, 2]);
+    eq([e(r1), e(r2), e(r3), e(r4)], ["ok", "taken", "ok", "ok"], "the four calls");
+    eq(lines.map((l) => l.split(" ").slice(0, 2).join(" ")), ["timing register", "timing register", "timing login", "timing recover"], "one line each");
+    const parsed = lines.map((l) => JSON.parse(l.slice(l.indexOf("{"))));
+    eq(parsed.map((p) => p.outcome), ["ok", "taken", "ok", "ok"], "the outcome word");
+    ok(parsed.every((p) => Object.entries(p).every(([k, v]) => k === "outcome" ? typeof v === "string" : typeof v === "number" && v >= 0)), "numbers only, besides the outcome");
+    eq(Object.keys(parsed[0]).sort(), ["auth_user", "begin", "hash", "link", "outcome", "session", "total", "write"], "register's steps");
+    eq(Object.keys(parsed[1]).sort(), ["begin", "hash", "outcome", "total", "write"], "a taken name stops after the write");
+    const all = lines.join("\n");
+    ok(![c.code, "Timer", "4827", "5938", "[3,11]", "[7,2]", c.id].some((x) => all.includes(x)), "no name, code, pictures, class code or id in the log");
+  } finally {
+    deps.log = undefined;
+  }
+});
+
+T("a new auth user's session needs one Auth call fewer (its label address is known)", async () => {
+  const seen: string[] = [];
+  const fake = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    seen.push((init?.method ?? "GET") + " " + u.replace("https://abc.supabase.co", ""));
+    const j = u.endsWith("/admin/users") ? { id: "u-9", email: JSON.parse(String(init?.body)).email } : u.endsWith("/admin/generate_link") ? { hashed_token: "h-9" }
+      : u.endsWith("/verify") ? { access_token: "a", refresh_token: "r" } : { id: "u-9", email: "p-old@pupils.invalid" };
+    return new Response(JSON.stringify(j), { status: 200 });
+  }) as typeof fetch;
+  const g = gotrueSessions("https://abc.supabase.co", "sb_" + "secret_made_up", fake);
+  const made = await g.create();
+  ok(/^p-[0-9a-f-]{36}@pupils\.invalid$/.test(made.email), "create gives back the label it made");
+  seen.length = 0;
+  await g.issue(made.id, made.email);
+  eq(seen, ["POST /auth/v1/admin/generate_link", "POST /auth/v1/verify"], "with the address: link and verify only");
+  seen.length = 0;
+  await g.issue("u-9");
+  eq(seen, ["GET /auth/v1/admin/users/u-9", "POST /auth/v1/admin/generate_link", "POST /auth/v1/verify"], "without it (a user made earlier): read first");
+});
+
 
 T("teardown", async () => {
   eq((await sql`select count(*)::int as n from private.auth_attempts where outcome = 'pending'`)[0].n <= 60, true, "pending tries are only the reserved ones of refused bursts");

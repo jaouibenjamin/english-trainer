@@ -27,14 +27,18 @@ export function gotrueSessions(url: string, serverKey: string, fetchFn: typeof f
   return {
     async create() {
       // a label, not an address: .invalid can never receive mail, and it holds no name
-      const r = await call("POST", "/admin/users", { email: `p-${crypto.randomUUID()}@pupils.invalid`, email_confirm: true });
+      const label = `p-${crypto.randomUUID()}@pupils.invalid`;
+      const r = await call("POST", "/admin/users", { email: label, email_confirm: true });
       if (!ok(r.status) || typeof r.j?.id !== "string") throw new Error("auth: create user");
-      return r.j.id;
+      return { id: r.j.id, email: typeof r.j.email === "string" ? r.j.email : label };
     },
-    async issue(userId: string): Promise<Session> {
-      const u = await call("GET", `/admin/users/${encodeURIComponent(userId)}`);
-      const email = u.j?.email;
-      if (!ok(u.status) || typeof email !== "string") throw new Error("auth: user");
+    async issue(userId: string, known?: string): Promise<Session> {
+      let email = known;
+      if (email === undefined) { // a user made earlier: its label address is read first
+        const u = await call("GET", `/admin/users/${encodeURIComponent(userId)}`);
+        email = typeof u.j?.email === "string" ? u.j.email : undefined;
+        if (!ok(u.status) || email === undefined) throw new Error("auth: user");
+      }
       // a one-use sign-in token for that user; nothing is sent anywhere, it is redeemed here and now
       const link = await call("POST", "/admin/generate_link", { type: "magiclink", email });
       const token_hash = link.j?.hashed_token ?? (link.j?.properties as Record<string, unknown> | undefined)?.hashed_token;

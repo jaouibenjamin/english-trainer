@@ -17,10 +17,10 @@ export interface Session {
 }
 /** the only part that needs Supabase Auth; see gotrue.ts for the real one */
 export interface Sessions {
-  /** a new auth user for a pupil (no email of anyone, no password); returns its id */
-  create(): Promise<string>;
-  /** a fresh session for that auth user */
-  issue(userId: string): Promise<Session>;
+  /** a new auth user for a pupil (no email of anyone, no password); its id and its made-up label address */
+  create(): Promise<{ id: string; email: string }>;
+  /** a fresh session for that auth user; with its label address when known (a new user), one Auth call fewer */
+  issue(userId: string, email?: string): Promise<Session>;
   /** delete the auth user; best effort, never throws */
   remove(userId: string): Promise<void>;
   /** the auth user a bearer token belongs to, or null */
@@ -33,6 +33,8 @@ export interface Deps {
   now: () => Date;
   /** only for admin-wrap-legacy: the caller must present exactly this key */
   serverKey?: string;
+  /** one line per sign-in with how long each step took (milliseconds and an outcome word, never a value) */
+  log?: (line: string) => void;
 }
 export interface Ctx {
   ip: string;
@@ -54,6 +56,43 @@ export const locked = (b: { wait?: number; by?: unknown; help?: unknown }): Repl
 /** loose shape before the class's own settings are known: a short list of small whole numbers */
 const picsLike = (x: unknown): x is number[] => isPictures(x, Array.isArray(x) ? x.length : 0, 99) && (x as number[]).length <= 4;
 
+/** Step timings of one sign-in, for the function's log (review of the first sign-in on the project, 2026-11-29): the
+    names of the steps, milliseconds, and the outcome word of the answer. Nothing the caller sent, nothing secret. */
+export interface Clock {
+  mark(step: string): void;
+  done(outcome: string): void;
+}
+export function clock(d: Deps, fn: string): Clock {
+  const t0 = performance.now();
+  let last = t0;
+  const steps: Record<string, number> = {};
+  return {
+    mark(step) {
+      const now = performance.now();
+      steps[step] = (steps[step] ?? 0) + Math.round(now - last);
+      last = now;
+    },
+    done(outcome) {
+      d.log?.(`timing ${fn} ${JSON.stringify({ ...steps, total: Math.round(performance.now() - t0), outcome: /^[a-z]{1,12}$/.test(outcome) ? outcome : "other" })}`);
+    },
+  };
+}
+const NOCLOCK: Clock = { mark() {}, done() {} };
+/** runs a sign-in with its clock; the outcome is "ok", the answer's error word, or "throw" */
+function timed(fn: string, impl: (d: Deps, body: Body, ctx: Ctx, c: Clock) => Promise<Reply>) {
+  return async (d: Deps, body: Body, ctx: Ctx): Promise<Reply> => {
+    const c = d.log ? clock(d, fn) : NOCLOCK;
+    try {
+      const r = await impl(d, body, ctx, c);
+      c.done(r.ok ? "ok" : r.e);
+      return r;
+    } catch (err) {
+      c.done("throw");
+      throw err;
+    }
+  };
+}
+
 async function buckets(d: Deps, body: Body, ctx: Ctx) {
   const now = d.now();
   // no readable address: a bucket of its own for this request, so no two callers ever share one (review S5); the
@@ -62,16 +101,18 @@ async function buckets(d: Deps, body: Body, ctx: Ctx) {
   if (!ctx.ip) await d.sql`select private.note_unreadable(${now.toISOString()}::timestamptz)`; // counted for the teacher's health row
   // the address is hashed with a random salt that lives two days; the raw address is never stored or logged
   const day = (t: Date) => t.toISOString().slice(0, 10);
-  const salt = (await d.sql`select private.ip_salt(${day(now)}::date, ${hex(randomBytes(16))}) as v`)[0].v as string;
-  // the same address under yesterday's salt, so a per-address limit does not start again at midnight
-  const prev = (await d.sql`select private.ip_salt(${day(new Date(now.getTime() - 86_400_000))}::date, ${hex(randomBytes(16))}) as v`)[0].v as string;
-  return {
-    now: now.toISOString(),
-    ipPrev: await tag(unhex(prev), "ip", ip, 8),
-    dev: isDeviceToken(body.device_token) ? await tag(d.pepper, "dev", body.device_token) : "",
-    ip: await tag(unhex(salt), "ip", ip, 8),
-    lookup: await tag(d.pepper, "class", normClassCode(body.class_code)),
-  };
+  // today's salt and, for the same address, yesterday's (so a per-address limit does not start again at midnight)
+  const [salt, prev] = await Promise.all([
+    d.sql`select private.ip_salt(${day(now)}::date, ${hex(randomBytes(16))}) as v`,
+    d.sql`select private.ip_salt(${day(new Date(now.getTime() - 86_400_000))}::date, ${hex(randomBytes(16))}) as v`,
+  ]).then(([a, b]) => [a[0].v as string, b[0].v as string]);
+  const [ipPrev, dev, ipNow, lookup] = await Promise.all([
+    tag(unhex(prev), "ip", ip, 8),
+    isDeviceToken(body.device_token) ? tag(d.pepper, "dev", body.device_token) : Promise.resolve(""),
+    tag(unhex(salt), "ip", ip, 8),
+    tag(d.pepper, "class", normClassCode(body.class_code)),
+  ]);
+  return { now: now.toISOString(), ipPrev, dev, ip: ipNow, lookup };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -84,13 +125,12 @@ async function begin(d: Deps, kind: string, body: Body, ctx: Ctx): Promise<{ b: 
 /** the new code and pictures, hashed for this pupil */
 async function secrets(d: Deps, pupil: string, code: string, pictures: number[], iter: number): Promise<string> {
   const cs = randomBytes(16), ps = randomBytes(16);
-  return JSON.stringify({
-    code_salt: hex(cs),
-    code_hash: await kdf(d.pepper, "code", pupil, code, cs, iter),
-    pic_salt: hex(ps),
-    pic_hash: await kdf(d.pepper, "pic", pupil, pictureSecret(pictures), ps, iter),
-    iter,
-  });
+  // the two slow hashes at once: the same work, about half the wait
+  const [code_hash, pic_hash] = await Promise.all([
+    kdf(d.pepper, "code", pupil, code, cs, iter),
+    kdf(d.pepper, "pic", pupil, pictureSecret(pictures), ps, iter),
+  ]);
+  return JSON.stringify({ code_salt: hex(cs), code_hash, pic_salt: hex(ps), pic_hash, iter });
 }
 
 /** a token for this device, handed out only after a correct sign-in; the database keeps its HMAC */
@@ -103,45 +143,57 @@ async function newDevice(d: Deps) {
     everywhere). null when the teacher took the pupil out of the class between the sign-in's steps: link_auth_user
     (0009) refuses a pupil in a hidden class, and also answers for a user that is already linked, so that case is
     checked again too (review of #94, B1) */
-async function sessionFor(d: Deps, pupil: string, authUser: string | null): Promise<Session | null> {
+async function sessionFor(d: Deps, pupil: string, authUser: string | null, c: Clock = NOCLOCK): Promise<Session | null> {
   const made = authUser ? null : await d.sessions.create();
-  const user = (await d.sql`select private.link_auth_user(${pupil}::uuid, ${authUser ?? made}::uuid) as v`)[0].v as string | null;
-  if (made && user !== made) await d.sessions.remove(made); // a parallel sign-in linked one first, or the pupil was removed
-  return user ? d.sessions.issue(user) : null;
+  c.mark("auth_user");
+  const user = (await d.sql`select private.link_auth_user(${pupil}::uuid, ${authUser ?? made?.id}::uuid) as v`)[0].v as string | null;
+  c.mark("link");
+  if (made && user !== made.id) await d.sessions.remove(made.id); // a parallel sign-in linked one first, or the pupil was removed
+  // a user made just now: its address is known, so the session needs one Auth call fewer
+  const s = user ? await d.sessions.issue(user, made && user === made.id ? made.email : undefined) : null;
+  c.mark("session");
+  return s;
 }
 
-async function opened(d: Deps, r: { pupil: string; auth_user: string | null; old_auth_user?: string | null; name: string }, device?: string): Promise<Reply> {
-  if (r.old_auth_user) await d.sessions.remove(r.old_auth_user); // already cut off in the database
-  const st = (await d.sql`select private.pupil_state(${r.pupil}::uuid) as v`)[0].v;
-  const session = await sessionFor(d, r.pupil, r.auth_user);
+async function opened(d: Deps, r: { pupil: string; auth_user: string | null; old_auth_user?: string | null; name: string }, device?: string, c: Clock = NOCLOCK): Promise<Reply> {
+  // three independent things at once: the old user (already cut off in the database) goes, the state is read, the session is made
+  const [, stRows, session] = await Promise.all([
+    r.old_auth_user ? d.sessions.remove(r.old_auth_user) : Promise.resolve(),
+    d.sql`select private.pupil_state(${r.pupil}::uuid) as v`,
+    sessionFor(d, r.pupil, r.auth_user, c),
+  ]);
+  const st = stRows[0].v;
   if (!session) return fail("pin");          // taken out of the class meanwhile: as for an unknown name
   return { ok: true, session, s: st.state ?? {}, updated_at: st.updated_at ?? null, name: r.name, ...(device ? { device_token: device } : {}) };
 }
 
-export async function register(d: Deps, body: Body, ctx: Ctx): Promise<Reply> {
+export const register = timed("register", async (d, body, ctx, c) => {
   if (!isClassCode(body.class_code) || !isName(body.name) || !isCode(body.code) || !picsLike(body.pictures)) return fail("input");
   if (isWeakCode(body.code)) return fail("weak");
   const { b, k } = await begin(d, "register", { ...body, device_token: undefined }, ctx);
+  c.mark("begin");
   if (b.s === "locked") return locked(b);
   if (b.s === "name") return wrongForm(b);
   if (b.s !== "go") return fail("class");
   if (!isPictures(body.pictures, b.pic_count, b.pic_choices)) return fail("input");
   const id = crypto.randomUUID();
-  const next = await secrets(d, id, body.code, body.pictures, b.iter_default);
-  const dev = await newDevice(d);
+  const [next, dev] = await Promise.all([secrets(d, id, body.code, body.pictures, b.iter_default), newDevice(d)]);
+  c.mark("hash");
   const r = (await d.sql`select private.register_pupil(${id}::uuid, ${b.class}::uuid, ${normName(body.name)}, ${next}::text::jsonb, ${dev.hash}, ${k.now}::timestamptz) as v`)[0].v;
+  c.mark("write");
   if (r.s !== "ok") return fail(r.s); // taken | roster | full
-  return opened(d, { pupil: id, auth_user: null, name: r.name }, dev.token);
-}
+  return opened(d, { pupil: id, auth_user: null, name: r.name }, dev.token, c);
+});
 
 /** Sign in with the code. A pupil who came from the Sheet must send `new_code` and `pictures` in the same request;
     without them a right old code answers `setup` and opens nothing. */
-export async function login(d: Deps, body: Body, ctx: Ctx): Promise<Reply> {
+export const login = timed("login", async (d, body, ctx, c) => {
   if (!isClassCode(body.class_code) || !isName(body.name) || !isCode(body.code)) return fail("input");
   const upgrade = body.new_code !== undefined || body.pictures !== undefined;
   if (upgrade && (!isCode(body.new_code) || !picsLike(body.pictures))) return fail("input");
   if (upgrade && isWeakCode(body.new_code)) return fail("weak");
   const { b, k } = await begin(d, "code", body, ctx);
+  c.mark("begin");
   if (b.s === "locked") return locked(b);
   if (b.s === "name") return wrongForm(b);
   if (b.s !== "go") return fail("class");
@@ -150,37 +202,47 @@ export async function login(d: Deps, body: Body, ctx: Ctx): Promise<Reply> {
   const pupil: string = b.pupil ?? ZERO;
   const salt = b.salt ? unhex(b.salt) : randomBytes(16);
   const iter: number = b.iter ?? b.iter_default;
-  const hash = b.algo === "legacy-sha256"
-    ? await kdf(d.pepper, "code-legacy", pupil, await legacySheetHash(String(b.legacy_salt ?? ""), body.code), salt, iter)
-    : await kdf(d.pepper, "code", pupil, body.code, salt, iter);
-  const next = upgrade ? await secrets(d, pupil, body.new_code, body.pictures, b.iter_default) : null;
-  const dev = k.dev ? null : await newDevice(d); // a device without a token gets one, if the code is right
+  const [hash, next, dev] = await Promise.all([
+    b.algo === "legacy-sha256"
+      ? legacySheetHash(String(b.legacy_salt ?? ""), body.code).then((h) => kdf(d.pepper, "code-legacy", pupil, h, salt, iter))
+      : kdf(d.pepper, "code", pupil, body.code, salt, iter),
+    upgrade ? secrets(d, pupil, body.new_code, body.pictures, b.iter_default) : Promise.resolve(null),
+    k.dev ? Promise.resolve(null) : newDevice(d), // a device without a token gets one, if the code is right
+  ]);
+  c.mark("hash");
   const r = (await d.sql`select private.auth_finish(${b.attempt}::bigint, ${hash}, ${next}::text::jsonb, ${dev?.hash ?? ""}, ${k.now}::timestamptz) as v`)[0].v;
+  c.mark("write");
   if (!r.ok) return fail(r.setup ? "setup" : "pin"); // pin: wrong code, no such pupil, code reset and not set yet: one answer
-  return opened(d, r, dev?.token);
-}
+  return opened(d, r, dev?.token, c);
+});
 
 /** "I forgot my code": the secret pictures, or the teacher's one-time code; plus the new code and new pictures. */
-export async function recover(d: Deps, body: Body, ctx: Ctx): Promise<Reply> {
+export const recover = timed("recover", async (d, body, ctx, c) => {
   const byOtc = body.otc !== undefined;
   if (!isClassCode(body.class_code) || !isName(body.name) || !isCode(body.new_code) || !picsLike(body.new_pictures)) return fail("input");
   if (byOtc ? !isOtc(body.otc) : !picsLike(body.pictures)) return fail("input");
   if (isWeakCode(body.new_code)) return fail("weak");
   const { b, k } = await begin(d, byOtc ? "otc" : "picture", body, ctx);
+  c.mark("begin");
   if (b.s === "locked") return locked(b);
   if (b.s === "name") return wrongForm(b);
   if (b.s !== "go") return fail("class");
   if (!isPictures(body.new_pictures, b.pic_count, b.pic_choices) || (!byOtc && !isPictures(body.pictures, b.pic_count, b.pic_choices))) return fail("input");
   const pupil: string = b.pupil ?? ZERO;
   const salt = b.salt ? unhex(b.salt) : randomBytes(16);
-  const proof = await kdf(d.pepper, byOtc ? "otc" : "pic", pupil, byOtc ? body.otc : pictureSecret(body.pictures), salt, b.iter ?? b.iter_default);
-  // the new code and pictures are hashed before the answer is known, so right and wrong cost the same
-  const next = await secrets(d, pupil, body.new_code, body.new_pictures, b.iter_default);
-  const dev = await newDevice(d); // every device the pupil had is forgotten; this one starts again
+  // the proof and the new code and pictures are hashed at once, before the answer is known, so right and wrong cost
+  // the same; every device the pupil had is forgotten, this one starts again
+  const [proof, next, dev] = await Promise.all([
+    kdf(d.pepper, byOtc ? "otc" : "pic", pupil, byOtc ? body.otc : pictureSecret(body.pictures), salt, b.iter ?? b.iter_default),
+    secrets(d, pupil, body.new_code, body.new_pictures, b.iter_default),
+    newDevice(d),
+  ]);
+  c.mark("hash");
   const r = (await d.sql`select private.auth_finish(${b.attempt}::bigint, ${proof}, ${next}::text::jsonb, ${dev.hash}, ${k.now}::timestamptz) as v`)[0].v;
+  c.mark("write");
   if (!r.ok) return fail(byOtc ? "otc" : "picture");
-  return opened(d, r, dev.token);
-}
+  return opened(d, r, dev.token, c);
+});
 
 /** The caller must be a signed-in teacher of that pupil's class. The token decides who she is; nothing in the body does. */
 export async function teacherReset(d: Deps, body: Body, ctx: Ctx): Promise<Reply> {
