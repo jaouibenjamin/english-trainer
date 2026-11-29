@@ -2,6 +2,7 @@
    A copy of the word slingshot (sling.js) with fractions drawn on the balloons. */
 import {T,starsFor} from './data.js';
 import {S,award,shuffle,esc,reduced,save} from './state.js';
+import * as ST from './state.js';
 import {expr,eqn,mtext} from './mui.js';
 import {SND} from './audio.js';
 import {img,SP,hud,stage,bgMap,toastAt} from './ui.js';
@@ -62,12 +63,14 @@ export async function start(host,cfg,api){
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
  function hitOK(b,by){b.pop=1;g.gone=1;g.lock=1;SND.pop();pose('h',1100);
-  const ok1=!g.wrongNow;if(ok1)g.first++;award(ok1?T.ptsFirst:T.ptsLater);g.results.push({p:ws[g.i],ok:ok1});
+  const ok1=!g.wrongNow;if(ok1)g.first++;
+  if(ws[g.i].skill&&typeof ST.recordAnswer==='function')ST.recordAnswer('m:'+ws[g.i].skill,{ok:ok1,tag:g.tag});g.tag=0;
+  award(ok1?T.ptsFirst:T.ptsLater);g.results.push({p:ws[g.i],ok:ok1});
   caption(eqn(ws[g.i]),false,1300);
   if(!reduced())for(let i=0;i<18;i++)g.fx.push({x:b.x,y:by,vx:(Math.random()-.5)*7,vy:-Math.random()*5-1,l:46,r:3+Math.random()*4,c:['#F7D774','#A9C58F','#EF8F7A','#D7C2E6','#9CCBE0'][i%5]});
   setTimeout(()=>{if(!alive)return;g.lock=0;g.i++;reset();g.last=[];
    if(g.i>=ws.length)finish();else round()},1350)}
- function hitBad(b){if(!b.bad){g.miss++;if(!g.wrongNow)g.bad++;g.wrongNow++;hudUp()}b.bad=1;b.cool=g.t+45;b.shake=g.t+26;g.vx*=-.45;g.vy=Math.abs(g.vy)*.35+1.2;SND.bad();pose('o',2000);
+ function hitBad(b){if(!b.bad){g.miss++;if(!g.wrongNow)g.bad++,g.tag=b.w.tag;g.wrongNow++;hudUp()}b.bad=1;b.cool=g.t+45;b.shake=g.t+26;g.vx*=-.45;g.vy=Math.abs(g.vy)*.35+1.2;SND.bad();pose('o',2000);
   caption(`לא זה. ${b.w.why?esc(b.w.why):mtext(ws[g.i].steps[0])}`,true,3000)}
  function finish(){alive=false;api.done({stars:starsFor(g.first,ws.length,g.hint),first:g.first,total:ws.length,hint:g.hint,review:g.results.filter(r=>!r.ok).map(r=>r.p)})}
 

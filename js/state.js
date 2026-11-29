@@ -16,49 +16,35 @@ const blankG=()=>({st:{},ball:0,ob:{},plays:0});
 export const blank=()=>({m:{st:{},plays:0},w:{},read:{},parts:[1,2,3,4,5],dir:'en-he',cnt:10,me:[],ct:3,ccnt:15,ctypes:['en-he','he-en','tobe'],pts:0,st:{},day:'',streak:0,u:null,lastC:'',g:blankG()});
 export let S=blank();
 function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}fix()}
-/* ---------- the learning history S.h (js/hist.js, docs/features/hist.md) ----------
-   Recorded only on a device given the switch: ?hist=1 once (remembered), ?hist=0 to remove it. Without it the device
-   loads nothing new and stores nothing new, and pack() is what it was, byte for byte; a record that already holds a
-   history (the same pupil's other device has the switch) is carried along as it is, so no save of this device erases it.
-   js/hist.js is loaded only then: with the switch, or once a record with a history is seen. */
+/* ---------- the learning history S.h: how and why, docs/features/hist.md "In js/state.js" ---------- */
 const HON=(()=>{let q=null,on=false;try{q=new URLSearchParams(location.search).get('hist')}catch(e){}
  try{if(q==='1')localStorage.setItem('wi_hist','1');else if(q==='0')localStorage.removeItem('wi_hist');on=localStorage.getItem('wi_hist')==='1'}catch(e){on=q==='1'}
- /* review of #194, S2: the switch leaves the address, so a copied link never switches another device on (as ?new=1) */
  if(q!==null)try{const sp=new URLSearchParams(location.search);sp.delete('hist');const r=sp.toString();history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash)}catch(e){}
  return on})();
-let H=null,hWait=null;const hPend=[];   // hPend: histories that came before js/hist.js did, each with the record (S) it is for
+let H=null,hWait=null;const hPend=[];
 const isH=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 function hLoad(){if(H||hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
 function hReady(){
  if(gone)return;const before=sig(S);
- for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
- if(HON&&typeof H.migrateHist==='function')H.migrateHist(S);
+ try{for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
+ if(HON&&typeof H.migrateHist==='function')H.migrateHist(S)}catch(e){}
  hTrim();
  if(sig(S)!==before){saveLocal();touch()}}
-const hJoin=rh=>{if(!isH(rh))return;   // a record without a history (an old device's save) is nothing: this one is kept
+const hJoin=rh=>{if(!isH(rh))return;
  if(!isH(S.h)){S.h=JSON.parse(JSON.stringify(rh));hLoad();return}
- if(H&&typeof H.mergeHist==='function'){S.h=H.mergeHist(S.h,rh)||S.h;hTrim()}else{hPend.push({s:S,h:rh});hLoad()}};
-/* review of #194, S4: the history kept on the device is the pruned one, the same that is saved; otherwise a device past
-   the kept items would differ from the server's copy at every pull and save again each time */
-function hTrim(){if(isH(S.h)&&H&&typeof H.pruneHist==='function')S.h=H.pruneHist(S.h)||S.h}
-/* what is saved of the history, in at most room characters (S1: the whole record stays under HMAX); the device keeps
-   what it saves. Without js/hist.js (not loaded yet) a carried history goes as it is if it fits. null: saved without. */
+ if(H&&typeof H.mergeHist==='function'){try{S.h=H.mergeHist(S.h,rh)||S.h}catch(e){}hTrim()}else{hPend.push({s:S,h:rh});hLoad()}};
+function hTrim(){try{if(isH(S.h)&&H&&typeof H.pruneHist==='function')S.h=H.pruneHist(S.h)||S.h}catch(e){}}
 const HMAX=28000;
 function hPack(room){
- if(H&&typeof H.fitHist==='function'){const p=H.fitHist(S.h,room);if(p)S.h=p;return p}
+ try{if(H&&typeof H.fitHist==='function'){const p=H.fitHist(S.h,room);if(p)S.h=p;return p}}catch(e){return null}
  return JSON.stringify(S.h).length<=room?S.h:null}
-/* one answer of one item (PR-B wires the answer sites): key a content key (w:goal, x:pic:guitar, m:<skill>), never a
-   name; o {ok, first, mode, tag}. Nothing without the switch. The caller saves, as it does today. */
-export function recordAnswer(key,o){
- if(!HON||gone||!H||typeof H.recordHist!=='function'||typeof H.migrateHist!=='function')return;
- H.migrateHist(S);H.recordHist(S.h,key,o);hTrim()}
-function fix(){if('h'in S&&!isH(S.h))delete S.h;   // a history that is not an object (an edited record) is not kept
+export function recordAnswer(key,o){if(!HON||gone)return;if(!H)return hLoad();
+ try{if(typeof H.recordHist==='function'&&typeof H.migrateHist==='function'){H.migrateHist(S);H.recordHist(S.h,key,o);hTrim()}}catch(e){}}
+function fix(){if('h'in S&&!isH(S.h))delete S.h;
  if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
  for(const k of['w','read','st'])if(!S[k]||typeof S[k]!=='object')S[k]={};S.pts=+S.pts||0;
  if(!S.m||typeof S.m!=='object')S.m={};if(!S.m.st||typeof S.m.st!=='object')S.m.st={};S.m.plays=+S.m.plays||0;capWrong(S.x)}   // m: the math world (Fraction Bay)
-/* a mock-exam answer given wrong is kept for the pupil's own review screen (js/mock.js), at most ANS_MAX characters:
-   a long typed answer could make the record bigger than the Sheet takes (30,000), and the Sheet then refuses every save
-   of that pupil for good. Answers already saved longer are cut here, on load and after every join. */
+/* wrong mock-exam answers kept at most ANS_MAX long: a longer record can pass the Sheet's 30,000 (PR #197) */
 const ANS_MAX=40;
 function capWrong(x){if(!x||typeof x!=='object'||!Array.isArray(x.tries))return;
  for(const t of x.tries)if(t&&Array.isArray(t.wrong)&&t.wrong.some(w=>Array.isArray(w)&&typeof w[1]==='string'&&w[1].length>ANS_MAX))
@@ -81,7 +67,6 @@ export const ERR={class:'קוד הכיתה לא נכון.',pin:'הקוד הסו�
 // 'supabase': the code is never kept, so it is never sent again; the session does the rest
 export const cred=()=>NEW?{c:S.u.c,n:S.u.n}:{c:S.u.c,n:S.u.n,p:S.u.p};
 export const wordsKnown=()=>WORDS.filter(w=>w.p<6&&(S.w[w.en]||0)>=2).length;
-/* the saved record. Without a history it is exactly what it always was; with one, h goes before k, in the room left */
 const pack=()=>{const b={w:S.w,read:S.read,st:S.st,pts:S.pts,day:S.day,streak:S.streak,me:S.me,g:S.g,m:S.m,x:S.x},k={words:wordsKnown(),reads:TEXTS.filter(t=>S.read[t.id]===t.qs.length).length};
  if(!S.h)return{...b,k};
  const h=hPack(HMAX-JSON.stringify({...b,k}).length-5);return h?{...b,h,k}:{...b,k}};
@@ -120,7 +105,6 @@ addEventListener('online',()=>{push()});
 const dnum=d=>{const p=String(d||'').split('-').map(Number);return p.length===3&&!p.some(isNaN)?p[0]*10000+p[1]*100+p[2]:0};
 const sum=o=>Object.values(o||{}).reduce((a,v)=>a+(+v||0),0);
 const sig=o=>[+o.pts||0,sum(o.g&&o.g.st),sum(o.m&&o.m.st),(o.x&&o.x.tries||[]).length,(o.x&&o.x.seen||[]).length,sum(o.w),sum(o.read),Object.keys(o.st||{}).length,o.day||''].join('|')+(isH(o.h)?'|h'+hSig(o.h):'');
-/* the history's part of sig: how many items, answers, boxes and days; only for a record that has one */
 const hSig=h=>{let c=0,t=0;for(const e of Object.values(isH(h.i)?h.i:{}))if(Array.isArray(e)){c++;t+=(+e[0]||0)+(+e[1]||0)*7+(+e[3]||0)*31+(+e[5]||0)*131}return c+':'+t};
 function merge(r){
  const mx=(a,b)=>{for(const k in b||{})if((+b[k]||0)>(+a[k]||0))a[k]=+b[k]};
@@ -238,7 +222,7 @@ function displacedScreen(ready){
 const dstr=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
 export function award(n){const t=dstr(new Date());if(S.day!==t){const y=new Date();y.setDate(y.getDate()-1);S.streak=S.day===dstr(y)?(S.streak||0)+1:1;S.day=t;S.pts+=T.ptsDay}S.pts+=Math.max(0,n|0);save()}
 /* same bookkeeping as the trainer: S.w = knowledge 0..3, S.st = [tries, wrong] feeds the teacher's "hardest words" */
-export function mark(w,ok){S.w[w.en]=ok?Math.min(3,(S.w[w.en]||0)+1):0;const t=S.st[w.en]||[0,0];S.st[w.en]=[t[0]+1,t[1]+(ok?0:1)];award(ok?T.ptsFirst:T.ptsLater)}
+export function mark(w,ok){S.w[w.en]=ok?Math.min(3,(S.w[w.en]||0)+1):0;const t=S.st[w.en]||[0,0];S.st[w.en]=[t[0]+1,t[1]+(ok?0:1)];recordAnswer('w:'+w.en,{ok});award(ok?T.ptsFirst:T.ptsLater)}
 
 /* ---------- stars and unlocks ---------- */
 export const starsOf=(isl,type)=>S.g.st[levelKey(isl,type)]||0;
