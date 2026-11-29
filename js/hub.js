@@ -135,9 +135,10 @@ function hero(fig,info,ghosts){fig.replaceChildren();ghosts.replaceChildren();
   i.addEventListener('error',()=>{if(i.src.includes('/al/avhero/'))i.src=info.art},{once:true});fig.style.backgroundImage=`url(${SEA})`;fig.appendChild(i);return}
  fig.className='hub__fig hub__fig--pitzi';fig.style.backgroundImage=`url(${SEA})`;fig.appendChild(img(PIC.pitzi,'hub__pz','פיצי'))}
 
-/* the hero's loop (4.5 s, muted, seamless, about 3 MB): only after the hub is drawn and the page is idle, and never with
-   reduced motion, the game's calm mode, data saver or a connection the browser reports as slow; those keep the poster.
-   It goes over the poster only once it plays, and pauses while the tab is hidden */
+/* the hero's clip (4.5 s, muted, about 3 MB): only after the hub is drawn and the page is idle, and never with reduced
+   motion, the game's calm mode, data saver or a connection the browser reports as slow; those keep the poster. It plays
+   ONCE when the hub is entered and rests on its last frame (an endless loop was tiring: the owner, 29.11); a tap on the
+   character plays it once more. It goes over the poster only once it plays, and pauses while the tab is hidden */
 export function still(){
  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return'motion'}catch(e){}
  if(document.documentElement.classList.contains('calm'))return'calm';
@@ -150,19 +151,23 @@ let off=()=>{};
    replaced with no change of address (review of #178) */
 export function leave(){off()}
 function later(fig,sec){if(still())return;
- let v=null,vis=null;
+ let v=null,vis=null,was=false;
  const end=()=>{removeEventListener('hashchange',end);if(vis)document.removeEventListener('visibilitychange',vis);vis=null;
   if(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();v=null}off=()=>{}};
  off=end;addEventListener('hashchange',end);
  const poster=fig.querySelector('.hub__hero');
  const start=()=>{if(!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
-  v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
+  v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=false;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
   const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')},{once:true});
   me.addEventListener('error',end,{once:true});   // a loop that cannot play: the poster stays
   v.src=fig.dataset.loop;fig.appendChild(v);
-  vis=()=>{if(!v)return;if(!sec.isConnected)return end();if(document.hidden)v.pause();else v.play().catch(()=>{})};
+  /* hidden: paused; back in front: on again only if it was playing (a clip that ended stays on its last frame) */
+  vis=()=>{if(!v)return;if(!sec.isConnected)return end();if(document.hidden){was=!v.paused&&!v.ended;v.pause()}else if(was){was=false;v.play().catch(()=>{})}};
   document.addEventListener('visibilitychange',vis);
   if(!document.hidden)v.play().catch(()=>{})};
+ /* a tap on the character: once more (from the start), or the first time if the page has not been idle yet */
+ const again=el('button','hub__again');again.type='button';again.setAttribute('aria-label','הדמות שלי: עוד פעם');sec.appendChild(again);
+ again.addEventListener('click',()=>{if(still()||!sec.isConnected)return;if(!v)return start();try{v.currentTime=0}catch(e){}if(!document.hidden)v.play().catch(()=>{})});
  const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:3000});else setTimeout(start,1200)};
  if(poster&&!poster.complete)poster.addEventListener('load',idle,{once:true});else idle()}
