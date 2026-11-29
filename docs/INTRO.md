@@ -58,9 +58,7 @@ reachable afterwards from the bottom bar's "מה זה?" (or the help screen), wh
   720 x 1280 (about 18 MB at CRF 24, less with a tighter encode) or 1080 x 1920 (about 24 MB at CRF 27, 5.4 Mbit/s);
   the title is re-rendered by `tools/intro_film.py`, the sound comes from the current film. Size cap and hosting are
   the lead's decision (git keeps every version).
-- The laughing shot: the generated clip's camera pans right and the girl leaves the frame; no re-crop brings her back.
-  Only a regenerated 5 s shot fixes it (about 16.5 credits with its 4K upscale, about 24 with one retake): the film is
-  locked, so that needs the owner's own number.
+- The laughing shot: fixed by one regenerated 10 s shot with the owner's approval (batch l6, 35 credits; see Files).
 
 ## Name
 
@@ -73,6 +71,19 @@ The platform is **ניצני אופק**. The closing title, "ברוכים הבא
 - `tools/intro_film.py MASTER OUTDIR [--l1 ... --l2 ...]` renders the title and writes the two played files:
   `intro.*.mp4` (540 x 982, about 1.8 Mbit/s, the default) and `intro-light.*.mp4` (390 x 710, about 3 MB).
   A rename is a re-run of this script: no credits.
+- Four tiers, chosen by the screen (client: `js/intro.js`, the rows are min(width, height x 540/982) x device pixel
+  ratio): `intro-fhd.*.mp4` 1080 x 1920 (about 3 Mbit/s, about 12 MB) for 900 px and up (every 3x phone, 2.6x
+  Android); `intro-hd.*.mp4` 720 x 1280 (about 2.2 Mbit/s, about 10 MB) for 600 px and up (2x); then `intro.*.mp4`
+  540 x 982 and `intro-light.*.mp4` 390 x 710 (a reported slow link or data saving gets the light one). The 1080 tier
+  was compared at real size on a 1170 px screen against 720: crisper eyes, fur and fabric, so it stays.
+- Every tier plays on the device floor (current Android, iPhone 14 and up) at the first attempt: H.264 High (light:
+  Main), yuv420p, level 3.1 (4.0 for 1080), no B-frame pyramid, constant 30 fps, AAC-LC stereo 48 kHz, +faststart.
+- Built once, from a 1080 x 1920 title-less master: the paid 4K master (batch k9) with 11.2 to 21.2 s replaced by the
+  new shot (batch l6, below), each tier by `tools/intro_film.py` (`--fhd`, `--hd`, then the 540 master for intro and
+  light). The sound is the current film's, unchanged.
+- The laughing shot (batch l6, 2026-11-29): the old clips lost the girl at the frame edge; one new 10 s shot keeps all
+  four children in frame while they laugh (small Pitzi peeks out behind them) and then turn as the island rises. Its
+  first 2.6 s are slowed and the rest sped up slightly so the turn lands on "ופתאום".
 - A share version for the teacher or a presentation (704 x 1280, the clips' native size, about 20 MB) is built the same
   way from a native-size master; it is not in the repo (too large, not played).
 - The player (`js/intro.js`) plays the light one by default, the full one only when the browser reports a 4G link with
