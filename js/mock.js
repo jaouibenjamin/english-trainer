@@ -110,7 +110,7 @@ export async function run(ctx){setBg('paper','center');await preload(['assets/x/
   const res=await answer(it,'exam',ctx);if(!alive)return;ans.push({k:it.k,skill:it.skill,ok:res.ok,v:res.v});
   await sleep(res.ok?650:900);i++;step()}
  async function finish(){const sc={};for(const k of XORDER){const a=ans.filter(r=>r.skill===k);sc[k]=[a.filter(r=>r.ok).length,a.length]}
-  const right=ans.filter(r=>r.ok).length,t={at:Date.now(),sc,total:[right,n],miss:ans.filter(r=>!r.ok).map(r=>r.k),wrong:ans.filter(r=>!r.ok).map(r=>[r.k,r.v])};
+  const right=ans.filter(r=>r.ok).length,t={at:Date.now(),sc,total:[right,n],miss:ans.filter(r=>!r.ok).map(r=>r.k),wrong:ans.filter(r=>!r.ok).map(r=>[r.k,String(r.v??'').slice(0,40)])};   // at most 40 characters, as js/state.js capWrong
   x.tries.push(t);x.seen=[...new Set([...x.seen,...items.map(it=>it.k)])].slice(-400);if(x.tries.length>20)x.tries=x.tries.slice(-20);
   award(right*5);save();delete window.__lv;report(t,items,ctx)}
  ctx.setLevel({destroy(){alive=false;waiter=null;pending=null;delete window.__lv},
@@ -190,7 +190,8 @@ function question(it,mode){
  let ans='';
  if(it.type==='choice'||it.type==='who'||it.type==='read')ans=`<div class="xopts ${it.o.length>3?'four':''} ${it.o.some(o=>o.length>14)?'long':''}">${it.o.map((o,j)=>`<button class="xo" data-a="mockpick" data-j="${j}" dir="${/[א-ת]/.test(o)?'rtl':'ltr'}">${esc(o)}</button>`).join('')}</div>`;
  else if(it.type==='order')ans=`<div class="xans" dir="ltr" id="xl"><span class="xph">לחצו על המילים לפי הסדר</span></div><div class="xtiles" dir="ltr">${shuf(it.tiles).map(w=>`<button class="xtile" data-a="mocktile" data-w="${esc(w)}">${esc(w)}</button>`).join('')}<span class="xq">?</span></div>${btn('mockcheck','בדיקה','green')}`;
- else ans=`<div class="xtype"><input id="xi" class="in en" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${it.type==='sentence'?'Write the sentence here':'Write here'}">${btn('mockcheck','בדיקה','green')}</div>`;
+ /* maxlength: twice the longest right answer typed in xdata.js (28, "Her favorite subject is art."), and more; tests/mock.py checks it */
+ else ans=`<div class="xtype"><input id="xi" class="in en" dir="ltr" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${it.type==='sentence'?'Write the sentence here':'Write here'}">${btn('mockcheck','בדיקה','green')}</div>`;
  return`<div class="xq label"${H?` data-hk="mock:${esc(it.k)}"`:''}><p class="xqt">${esc(it.q)}</p>${body}</div>${ans}<div class="xfb" id="xfb" role="status" aria-live="polite"></div>`}
 
 export function invite(){const d=INVITE;
