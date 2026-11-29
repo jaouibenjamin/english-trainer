@@ -538,7 +538,11 @@ async def soon_tiles(b, errs):
     W = await pg.evaluate("[window.__world.avatar,document.querySelector('.map .wd__pic').getAttribute('src')]")
     check('a character stored as "griffin" is the eagle: shown with its picture, not lost', W[0] == 'eagle' and '/av/eagle.' in (W[1] or ''), W)
     await c.close()
-    old_art = subprocess.run(['git', 'show', 'b1d5fad:js/world_art.js'], cwd=P.ROOT, capture_output=True).stdout   # before the waist-up set
+    # a character whose art has not landed yet (as the ten of levels 14 to 23 were before the sixth ship): today's art list
+    # without them. (It was the world_art.js of b1d5fad, whose pictures are gone since the sixth ship shipped the new set.)
+    new10 = ('hedgehog', 'koala', 'raccoon', 'capybara', 'otter', 'flamingo', 'zebra', 'badger', 'kangaroo', 'eagle')
+    old_art = re.sub(r"\n '(?:av|avanim)/(?:%s)':'[^']*',?" % '|'.join(new10), '', open(os.path.join(P.ROOT, 'js', 'world_art.js'), encoding='utf-8').read()).encode()
+    check('test setup: the art list without the ten newest characters still names the other 20', old_art.count(b"'av/") == 20 and not any(f"'av/{i}'".encode() in old_art for i in new10), old_art.count(b"'av/"))
     for w, h in ((390, 844), (320, 568), (1366, 768)):
         c, pg, reqs = await page(b, w, h, errs)
         await pg.route('**/js/world_art.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=old_art))
@@ -546,7 +550,7 @@ async def soon_tiles(b, errs):
         T = await pg.evaluate("""[...document.querySelectorAll('.wpick__soon-tile')].map(t=>{const r=t.getBoundingClientRect();return {tag:t.tagName,img:t.querySelectorAll('img').length,txt:t.textContent,
           label:t.getAttribute('aria-label'),tab:t.tabIndex,w:r.width,h:r.height}})""")
         ok = len(T) == 10 and all(t['tag'] != 'BUTTON' and t['img'] == 0 and t['txt'] == f'בקרוברמה {n}' and t['label'] == f'דמות חדשה בקרוב, ברמה {n}' and t['tab'] < 0 and t['w'] >= 44 for t, n in zip(T, range(14, 24)))
-        check(f'[{w}x{h}] the last ship\'s world_art.js: ten "בקרוב" tiles for levels 14 to 23: no picture, not buttons, named', ok, T[:2])
+        check(f'[{w}x{h}] ten characters without art yet: ten "בקרוב" tiles for levels 14 to 23: no picture, not buttons, named', ok, T[:2])
         G = await pg.evaluate("(()=>{const a=document.querySelector('.wpick__av').getBoundingClientRect(),t=document.querySelector('.wpick__soon-tile').getBoundingClientRect();return {av:[Math.round(a.width),Math.round(a.height)],soon:[Math.round(t.width),Math.round(t.height)],sx:document.documentElement.scrollWidth,W:innerWidth}})()")
         check(f'[{w}x{h}] the "בקרוב" tiles are the size of the character tiles, and nothing scrolls sideways', G['soon'] == G['av'] and G['sx'] <= G['W'], G)
         O = await pg.evaluate("[...new Set([...document.querySelectorAll('.wpick__av')].map(b=>(b.classList.contains('is-locked')?'locked ':'open ')+getComputedStyle(b.querySelector('.wpick__art')).opacity))]")
