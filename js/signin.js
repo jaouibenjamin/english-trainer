@@ -43,6 +43,7 @@ export const PICS=[
  ['scissors','מספריים','041323_04bbaf2a-1abe-45cc-837b-ccffb8d58a23','041520_bac811c6-d9c5-4946-a09f-361bc9daa58d'],
  ['mushroom','פטרייה','041323_04bbaf2a-1abe-45cc-837b-ccffb8d58a23','041820_c0c6aef4-ba22-4f70-9fc5-4b7dfa845a8c']
 ].map(([en,he,img,vox],i)=>({no:i+1,en,he,img:`assets/al/secret/${en}.hf_20261126_${img}.webp`,vox:`assets/al/voice/${en}.hf_20261126_${vox}.mp3`}));
+const SLOW=3000;   // ms before the busy button gets its "still on its way" line
 const LINE={order:'assets/al/voice/line-order.hf_20261126_041501_1b46e76f-b879-483e-bea7-15c82072397a.mp3'};
 
 /* Every string a child sees: docs/SIGNIN.md section 3, copied exactly. The ones marked NEW are not in the spec yet and
@@ -77,7 +78,7 @@ const T={
  eNet:'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.',
  // review of #117: the project answered 404 (its sign-in is not set up yet), and the way back from a trial device
  eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',   // the line of js/state.js ERR.server, for the new screens too
- eUnset:'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.',trial:'חזרה למשחק הרגיל',trialTag:'מצב ניסיון',eFull:'אי אפשר להירשם לכיתה הזאת כרגע. בקשו מהמורה.',busy:'רגע…',
+ eUnset:'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.',trial:'חזרה למשחק הרגיל',trialTag:'מצב ניסיון',eFull:'אי אפשר להירשם לכיתה הזאת כרגע. בקשו מהמורה.',busy:'רגע…',slow:'עוד רגע… לא צריך ללחוץ שוב.',
  slot:(k,w)=>w?`תמונה ${k===1?'ראשונה':'שנייה'}: ${w}. הקישו כדי להוריד`:`משבצת ${k}, ריקה`,picked:(w,k)=>`${w}, נבחרה ${k===1?'ראשונה':'שנייה'}`,
  dot:k=>`תמונה ${k===1?'ראשונה':'שנייה'} נבחרה. הקישו כדי להוריד`,del:'מחיקה',
  waitTeacher:'הכניסה עוצרת. בקשו מהמורה לשחרר אותה.',sysRec:'אי אפשר לשחזר את הקוד כרגע. נסו שוב מאוחר יותר, או בקשו מהמורה קוד חדש.',
@@ -185,7 +186,7 @@ function formOf(c){try{const o=JSON.parse(localStorage.getItem(FORM_KEY)||'null'
 function keepForm(c,f){try{if(f==='first_initial')localStorage.setItem(FORM_KEY,JSON.stringify({c,f}));else if(formOf(c))localStorage.removeItem(FORM_KEY)}catch(e){}}
 export function mount(root,o){
  // pics: the pair being chosen (A3); rec: the taps of the recall step (A5); proof: the old pair typed in recovery (E2)
- const st={flow:'',scr:'entry',c:o.lastC||'',n:'',l:'',needL:false,needLc:'',p:'',p2:'',pics:[],rec:[],proof:[],otc:'',err:'',hint:'',busy:false,
+ const st={flow:'',scr:'entry',c:o.lastC||'',n:'',l:'',needL:false,needLc:'',p:'',p2:'',pics:[],rec:[],proof:[],otc:'',err:'',hint:'',busy:false,slow:false,
   shown:{},order:null,misses:0,closed:false,saidOrder:false,names:false};
  const restoreForm=()=>{const c=normC(st.c);if(c&&formOf(c)==='first_initial'){st.needL=true;st.needLc=c}};
  restoreForm();   // the class code this device signed in to last, if its server asked for the letter before
@@ -198,7 +199,9 @@ export function mount(root,o){
   return`<div class="si-top"><button type="button" class="wi-btn wi-btn--quiet si-back" data-si="back" aria-label="${T.back}">→</button>${n?`<span class="si-prog">${T.step(n,STEPS[f])}</span>`:''}</div>`};
  const head=t=>`<h2 class="si-h" tabindex="-1">${t}</h2>`;
  const err=()=>st.err?`<p class="si-err" role="alert">${esc(st.err)}</p>`:'';
- const bar=(label,act,on=true,extra='')=>`<div class="si-bar">${extra}<button type="button" class="wi-btn wi-btn--block" data-si="${act}" ${on&&!st.busy?'':'disabled'}>${st.busy?T.busy:label}</button></div>`;
+ /* a sign-in may take up to 30 s (js/api.js FN_TIMEOUT): after 3 s a short line says it is still on its way, so a child
+    does not think it froze; the button stays busy (one request at a time) */
+ const bar=(label,act,on=true,extra='')=>`<div class="si-bar">${extra}${st.busy&&st.slow?`<p class="si-slow" role="status">${T.slow}</p>`:''}<button type="button" class="wi-btn wi-btn--block" data-si="${act}" ${on&&!st.busy?'':'disabled'}>${st.busy?T.busy:label}</button></div>`;
  /* the name: two fields side by side (first name; one letter of the surname), and on A1 the name as it will appear */
  /* the whole name is at most 20 characters on the server (app.name_ok), " כ." included: the first name 17 at most */
  /* the letter box shows only once the server said this class code takes first name + letter (st.needL): until then
@@ -276,8 +279,9 @@ export function mount(root,o){
   if(s==='a2')return f==='reg'?'a1':st.otc?'e3':'e2';if(s==='e2')return'e1';if(s==='e3')return'e2';
   return{a3:'a2',a4:'a3',a5:'a4'}[s]||'entry'}
  /* ---------- the requests: one per flow, at its end ---------- */
- async function send(kind,f){st.busy=true;draw();let r;try{r=await o.enter(kind,f)}catch(e){r={ok:false,e:'net'}}
-  if(!alive)return null;return r&&typeof r==='object'?r:{ok:false,e:'net'}}
+ async function send(kind,f){st.busy=true;st.slow=false;draw();const slowT=setTimeout(()=>{if(alive&&st.busy){st.slow=true;draw()}},SLOW);
+  let r;try{r=await o.enter(kind,f)}catch(e){r={ok:false,e:'net'}}
+  clearTimeout(slowT);st.slow=false;if(!alive)return null;return r&&typeof r==='object'?r:{ok:false,e:'net'}}
  async function register(){const r=await send('register',{c:normC(st.c),n:nm(),code:st.p,pics:st.pics.slice()});if(!r)return;
   if(r.ok){flowDone();return to('done')}
   if(r.e==='locked')return fail(waitText(r));
