@@ -244,10 +244,10 @@ html.ds.wi-mv-calm #view.wi-mv header.top .ribbon{animation:none}
    the calm setting allows (it stops movement, not a fade) */
 html.ds.calm #view.wi-mv{animation:wi-mv-fade 120ms linear!important}
 html.ds.calm #view.wi-mv header.top .ribbon{animation:none!important}
-/* a short screen (700 px or less, the old phones settings_fit checks): the header in 52 px, the back 44 px (still a
+/* a short screen (700 px or less, the old phones settings_fit checks): the header in 48 px, the back 44 px (still a
    full tap target), so every screen keeps the room it had */
 @media (max-height:700px){
- html.ds :is(header.top,.bd-top,.wpick__top){min-block-size:52px;padding:var(--wi-s1) var(--wi-s3)}
+ html.ds :is(header.top,.bd-top,.wpick__top){min-block-size:48px;padding:2px var(--wi-s3)}
  html.ds header.top>.rb:first-child,html.ds .bd-back,html.ds .wpick__back{inline-size:44px;block-size:44px;min-inline-size:44px;min-block-size:44px}
  html.ds header.top .rbsp,html.ds .wpick__top::after{inline-size:44px}
  html.ds header.top .ribbon,html.ds .wpick__h{padding:4px 14px}

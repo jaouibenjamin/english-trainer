@@ -26,7 +26,7 @@ import {extraGame,extraOn,initExtra,extraRow,partsOf} from './extra.js';
 const LEVELS={sling,listen,read,bridge};
 const BGFIT={sling:'bottom',listen:'bottom',read:'bottom',bridge:'bridge'};
 let level=null,V={name:''},navId=0;
-const go=h=>{byGo=true;if(location.hash==='#'+h)route();else location.hash=h};
+const go=h=>{byGo=true;if(location.hash==='#'+h){byGo=goBack=false;route()}else location.hash=h};   // the same address: drawn again at once, no move, so the next one starts clean (review of #192)
 /* the move between screens with the new look (docs/UI_AUDIT.md, step 1; css/ds.css .wi-mv): the screen slides in from
    the inline end going forward, from the other side going back (a back button, the subjects pill, the phone's Back),
    a 120 ms crossfade with reduced motion or the game's calm mode. A class on #view, not the View Transitions API: its
@@ -366,7 +366,7 @@ function teacher(){setBg('paper','center');const back=API&&!S.u?'login':'map';
 /* ---------- actions ---------- */
 const A={
  cardsave(){SND.tap();cardSave()},cardshare(){SND.tap();cardShare()},
- nav(d,el){SND.tap();if(el&&el.closest&&el.closest(BACKS))goBack=true;const to=up(d.to);if(d.force&&location.hash==='#'+to)route();else go(to)},
+ nav(d,el){SND.tap();if(el&&el.closest&&el.closest(BACKS))goBack=true;const to=up(d.to);if(d.force&&location.hash==='#'+to){byGo=goBack=false;route()}else go(to)},
  quit(){SND.tap();const m=location.hash.match(/(m?)play\/(\d+)/);go(m?(m[1]?'misland/':'island/')+m[2]:'map')},
  hint(){if(level&&level.hint){SND.tap();if(level.hint()===true)toast(HINT_NOTE,2800)}},   // the first hint in a level says what it costs
  locked(d,el){SND.bad();el.classList.remove('nope');void el.offsetWidth;el.classList.add('nope');const left=d.need-(d.m?M.mTotal():totalStars());toast(`עוד ${nst(left)} ${el.classList.contains('ball')?'והכדור שלכם':'והאי נפתח'}!<br>אוספים כוכבים בכל שלב שפתוח`,2600)},

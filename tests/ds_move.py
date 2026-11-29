@@ -89,6 +89,14 @@ async def main():
             check('a tap right after a move lands (nothing over the screen takes it)', await pg.evaluate('location.hash') == '#map')
             await pg.wait_for_timeout(500)
             check('after the move the class goes (#view as before)', not await pg.evaluate("document.getElementById('view').classList.contains('wi-mv')"))
+            # review of #192: going to the address that is already open draws it again at once; the phone's Back after it
+            # still goes back (the flags of the move are reset)
+            await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map', timeout=8000)
+            await pg.locator('.scr.map .isl.i1').click(); await pg.wait_for_selector('.scr.island', timeout=8000); await pg.wait_for_timeout(400)
+            await pg.evaluate("window.__game.go('island/1')"); await pg.wait_for_timeout(300); await pg.evaluate(MV)
+            await pg.go_back(); await pg.wait_for_selector('.scr.map', timeout=8000)
+            m = await pg.evaluate(MV)
+            check('the same address drawn again, then the phone\'s Back: still the back move', m['mv'] and m['back'], m)
             check('the move: no page error', not errs, errs[:3])
             await c.close()
 
