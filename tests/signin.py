@@ -379,10 +379,8 @@ async def letter_form(b):
     c, pg, errs = await page(b)
     await pg.evaluate("__form='first_initial'")
     await tap(pg, '[data-si="start"][data-f="reg"]')
-    check('A1: first name and the letter side by side; before the server asked, the hint says the letter only if it is on the list',
-          await pg.inner_text('label[for="si-n"]') == 'השם הפרטי' and await pg.inner_text('label[for="si-l"]') == 'אות משפחה'
-          and await pg.get_attribute('#si-l', 'aria-label') == 'האות הראשונה של שם המשפחה'
-          and await pg.inner_text('#si-n-h') == 'השם הפרטי, כמו ברשימה של המורה. אות משם המשפחה רק אם גם היא ברשימה.' and await pg.get_attribute('#si-l', 'maxlength') == '2' and await pg.get_attribute('#si-n', 'maxlength') == '17')
+    check('A1 before the server asked: the first name only, no letter box, the list\'s hint (a class of first names never sends a letter)',
+          await pg.inner_text('label[for="si-n"]') == 'השם הפרטי' and await pg.locator('#si-l').count() == 0 and await pg.inner_text('#si-n-h') == 'כמו שכתוב ברשימה של המורה')
     await typ(pg, 'c', CLASS); await typ(pg, 'n', 'נועה')
     check('the name as it will appear, while typing (no letter yet: the first name)', await pg.inner_text('.si-as') == 'כך יופיע במשחק: נועה')
     await main_btn(pg)
@@ -392,7 +390,9 @@ async def letter_form(b):
           await scr(pg) == 'a1' and await err(pg) == 'חסרה האות הראשונה של שם המשפחה. אות אחת, למשל כ.'
           and await pg.evaluate("document.activeElement&&document.activeElement.id") == 'si-l' and await pg.get_attribute('#si-l', 'aria-required') == 'true'
           and await pg.input_value('#si-n') == 'נועה' and await pg.input_value('#si-c') == CLASS)
-    check('once the server asked for the letter, the hint asks for it', await pg.inner_text('#si-n-h') == 'השם הפרטי והאות הראשונה של שם המשפחה, כמו ברשימה של המורה.')
+    check('once the server asked: the letter box, its label, its name for a screen reader, two characters at most, the spec\'s hint',
+          await pg.inner_text('label[for="si-l"]') == 'אות משפחה' and await pg.get_attribute('#si-l', 'aria-label') == 'האות הראשונה של שם המשפחה'
+          and await pg.get_attribute('#si-l', 'maxlength') == '2' and await pg.inner_text('#si-n-h') == 'השם הפרטי והאות הראשונה של שם המשפחה, כמו ברשימה של המורה.')
     await shot(pg, '40-a1-letter')
     await main_btn(pg)
     check('the letter asked for: going on without it is refused on the screen, no request', await scr(pg) == 'a1' and await err(pg) == 'חסרה האות הראשונה של שם המשפחה. אות אחת, למשל כ.' and len(await pg.evaluate('__calls')) == 1)
@@ -413,12 +413,13 @@ async def letter_form(b):
     check('registered; the request: "נועה כ.", the same code and pictures', await pg.inner_text('.si-h') != 'מי אתם?' and call == {'kind': 'register', 'f': {'c': CLASS, 'n': 'נועה כ.', 'code': '5831', 'pics': [1, 8]}}, call)
     # a two-word first name: a space becomes a hyphen, and the child sees it
     await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="reg"]')
-    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'בת אל'); await typ(pg, 'l', 'מ')
-    check('a two-word first name: shown with a hyphen before going on', await pg.inner_text('.si-as') == 'כך יופיע במשחק: בת-אל מ.')
-    await main_btn(pg)
-    await pg.locator('#si-p').wait_for()
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'בת אל'); await main_btn(pg)
     await typ(pg, 'p', '7302'); await typ(pg, 'p2', '7302'); await main_btn(pg)
     await pick(pg, 'hat', 'drum'); await main_btn(pg); await main_btn(pg); await pick(pg, 'hat', 'drum'); await main_btn(pg)
+    check('before the server asked, the first name went as typed ("בת אל")', (await pg.evaluate('__calls'))[-1]['f']['n'] == 'בת אל', (await pg.evaluate('__calls'))[-1])
+    await typ(pg, 'l', 'מ')
+    check('a two-word first name: shown with a hyphen before going on', await pg.inner_text('.si-as') == 'כך יופיע במשחק: בת-אל מ.')
+    await main_btn(pg); await main_btn(pg); await main_btn(pg); await main_btn(pg); await pick(pg, 'hat', 'drum'); await main_btn(pg)
     call = (await pg.evaluate('__calls'))[-1]
     check('the request: "בת-אל מ."', call['f']['n'] == 'בת-אל מ.', call)
     # sign in without the letter
@@ -431,7 +432,8 @@ async def letter_form(b):
     check('with the letter: in, the request "דנה כ."', await pg.evaluate('__done') == 1 and (await pg.evaluate('__calls'))[-1] == {'kind': 'login', 'f': {'c': CLASS, 'n': 'דנה כ.', 'code': '5831'}})
     # the letter typed with a wrong form of the first name (a dot in it): the general line, the first name in focus
     await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
-    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'ד.נה'); await typ(pg, 'l', 'כ'); await keys(pg, '5831'); await main_btn(pg)
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'ד.נה'); await keys(pg, '5831'); await main_btn(pg)
+    await typ(pg, 'l', 'כ'); await main_btn(pg)
     check('a letter typed, the name still not in the form: "כתבו את השם כמו ברשימה של המורה", the first name in focus',
           await err(pg) == 'כתבו את השם כמו ברשימה של המורה: השם הפרטי, ואות אחת משם המשפחה.' and await pg.evaluate("document.activeElement&&document.activeElement.id") == 'si-n')
     # forgot, no letter: back to E1
@@ -447,28 +449,33 @@ async def letter_form(b):
     call = (await pg.evaluate('__calls'))[-1]
     check('recovered; the request: "דנה כ.", the new code and pictures', await pg.inner_text('.si-h') == 'הקוד החדש מוכן!' and call['f']['n'] == 'דנה כ.' and call['f']['newPics'] == [10, 8], call)
     # the page is left: the name and the letter go too (the next child at a class computer)
-    await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]'); await typ(pg, 'n', 'דנה'); await typ(pg, 'l', 'כ')
+    await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg); await typ(pg, 'l', 'כ')
     await pg.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))"); await tap(pg, '[data-si="start"][data-f="in"]')
-    check('after pagehide: no name and no letter left in the fields', await pg.input_value('#si-n') == '' and await pg.input_value('#si-l') == '')
+    check('after pagehide: no name left, and no letter box (the next child starts as before any answer)', await pg.input_value('#si-n') == '' and await pg.locator('#si-l').count() == 0)
     # the letter asked for, then the class code changed: the letter is not asked for any more (the other class may be 'first')
     await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
     await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg)
     asked = await pg.get_attribute('#si-l', 'aria-required')
     # a character typed in the class code and deleted again: the same class, the letter still asked for, no request spent
     n0 = len(await pg.evaluate('__calls'))
-    await pg.type('#si-c', 'X'); await pg.press('#si-c', 'Backspace'); await main_btn(pg)
+    await pg.press('#si-c', 'End'); await pg.type('#si-c', 'X'); x1 = await pg.locator('#si-l').count(); await pg.press('#si-c', 'Backspace')
+    check('the class code typed into: the letter box goes; deleted back to the same code: it comes back, the caret at the end', x1 == 0 and await pg.locator('#si-l').count() == 1 and await pg.input_value('#si-c') == CLASS, [x1, await pg.input_value('#si-c')])
+    await main_btn(pg)
     check('the class code typed into and back to the same code: the letter still asked for, on the screen, no request',
           await err(pg) == 'חסרה האות הראשונה של שם המשפחה. אות אחת, למשל כ.' and len(await pg.evaluate('__calls')) == n0, [await err(pg), len(await pg.evaluate('__calls')) - n0])
-    await typ(pg, 'c', 'TRIAL01'); await main_btn(pg)
-    check('the letter asked for by one class, then another class code: no longer asked (no refusal on the screen, the request goes)',
-          asked == 'true' and (await pg.evaluate('__calls'))[-1]['f']['c'] == 'TRIAL01' and 'חסרה האות' not in await err(pg), await err(pg))
+    await typ(pg, 'l', 'כ'); await typ(pg, 'c', 'TRIAL01'); await main_btn(pg)
+    last = (await pg.evaluate('__calls'))[-1]
+    check('the letter asked for by one class (and typed), then another class code: the box goes, the request goes with the first name only',
+          asked == 'true' and last['f']['c'] == 'TRIAL01' and last['f']['n'] == 'דנה' and 'חסרה האות' not in await err(pg) and await pg.locator('#si-l').count() == 0, [await err(pg), last])
     # a class of first names answers e:name with form 'first' (a letter typed where the list has none): its own message
     await pg.evaluate("__form=''; __mount()"); await tap(pg, '[data-si="start"][data-f="in"]')
-    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await typ(pg, 'l', 'כ'); await keys(pg, '5831')
+    check('a class of first names, before any answer: no letter box', await pg.locator('#si-l').count() == 0)
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831')
     await pg.evaluate("__next.push({ok:false,e:'name',form:'first'})"); await main_btn(pg)
-    check('form "first": "כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.", the letter field in focus, the letter not asked for',
-          await err(pg) == 'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.' and await pg.evaluate("document.activeElement&&document.activeElement.id") == 'si-l'
-          and await pg.get_attribute('#si-l', 'aria-required') is None and await pg.inner_text('#si-n-h') == 'השם הפרטי, כמו ברשימה של המורה. אות משם המשפחה רק אם גם היא ברשימה.', await err(pg))
+    check('form "first": "כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.", the first name in focus, still no letter box',
+          await err(pg) == 'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.' and await pg.evaluate("document.activeElement&&document.activeElement.id") == 'si-n'
+          and await pg.locator('#si-l').count() == 0, await err(pg))
     # the trial class (form 'first'): the first name alone, as before
     await pg.evaluate("__form=''; __mount()"); await tap(pg, '[data-si="start"][data-f="in"]')
     await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg)

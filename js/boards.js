@@ -40,7 +40,7 @@ export function pickWeek(rows,cls){const R=rows.filter(r=>r&&typeof r==='object'
  const top=S.filter((r,k)=>r.week>0&&!(!cls&&k>=TOP&&r.me===true)).slice(0,TOP).map(r=>[r,place(r)]);
  const me=S.find(r=>r.me===true)||null,inTop=!!me&&top.some(([r])=>r===me);
  const above=me?R.filter(x=>x.week>me.week).map(x=>x.week):[];
- return{top,mine:me&&!inTop&&top.length?[me,place(me)]:null,me,next:cls&&me&&above.length&&top.length?Math.min(...above)-me.week+1:0}}
+ return{top,mine:me&&!inTop&&top.length?[me,place(me)]:null,me,next:cls&&me&&above.length&&top.length?Math.min(...above)-me.week:0}}   // a tie gives the place above
 const row=([r,k],grade,wk)=>`<li${r.me===true?' class="me" aria-current="true"':''}><span class="bd-rk">${k}</span><span class="bd-nmc">${nm(r.n)}${grade&&r.cls?`<span class="bd-cl">${esc(r.cls)}</span>`:''}</span><span class="bd-pt" dir="ltr">${pts(wk?r.week:r.pts)}</span></li>`;
 /* host: the game's view. o: {rows, grade, tab ('class'|'grade'), err, onTab(tab)}. rows null: still loading */
 export function show(host,o){

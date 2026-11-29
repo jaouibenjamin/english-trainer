@@ -485,7 +485,7 @@ async function supa(a,d){
    if(r.aborted)return{ok:false,e:'net'};if(r.status===401)return{ok:false,e:'signin'};
    if(r.status!==200||!Array.isArray(r.j))return{ok:false,e:'net'};
    // from 0012 the function sends week (this week's points) and no points; before it, points and no week
-   return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),cls:String(x.class??''),pts:num(x.points??x.week),me:x.me===true,...wk(x),...(Number.isInteger(x.rank)&&x.rank>0?{rank:x.rank}:{})}))}}
+   return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),cls:String(x.class??''),pts:num(x.points!==undefined?x.points:(wk(x).week??0)),me:x.me===true,...wk(x),...(Number.isInteger(x.rank)&&x.rank>0?{rank:x.rank}:{})}))}}
   return{ok:false,e:'teacher'}                           // the teacher signs in on teacher.html (Google); the game's teacher screen is the Sheet's
  }catch(e){return{ok:false,e:'net'}}}
 /* ?dual=0 (or ?new=0) on a device of the trial: the backend is off for it from now on, so what it kept is let go too (review of #73): the

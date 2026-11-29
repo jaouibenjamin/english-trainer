@@ -58,7 +58,7 @@ const T={
  eLetter:'חסרה האות הראשונה של שם המשפחה. אות אחת, למשל כ.',
  eForm:'כתבו את השם כמו ברשימה של המורה: השם הפרטי, ואות אחת משם המשפחה.',
  // until the server says the class takes the letter (a class of first names, the trial): the letter is optional
- nameHopt:'השם הפרטי, כמו ברשימה של המורה. אות משם המשפחה רק אם גם היא ברשימה.',eFirst:'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.',
+ nameH0:'כמו שכתוב ברשימה של המורה',eFirst:'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.',
  eClass:'קוד הכיתה לא נכון. בדקו שוב מול הלוח.',eRoster:'השם הזה לא ברשימת הכיתה. בדקו את השם ואת האות, או בקשו מהמורה.',
  eTaken:'מישהו כבר נרשם בשם הזה. אם זה אתם, הקישו "כבר נרשמתי". אם יש בכיתה שני ילדים בשם הזה, בקשו מהמורה.',
  a2h:'בוחרים קוד סודי',a2t:'4 ספרות שרק אתם יודעים. לא הקוד של הטלפון!',codeL:'הקוד הסודי שלי (4 ספרות)',code2L:'שוב את אותו הקוד',
@@ -191,8 +191,11 @@ export function mount(root,o){
  const bar=(label,act,on=true,extra='')=>`<div class="si-bar">${extra}<button type="button" class="wi-btn wi-btn--block" data-si="${act}" ${on&&!st.busy?'':'disabled'}>${st.busy?T.busy:label}</button></div>`;
  /* the name: two fields side by side (first name; one letter of the surname), and on A1 the name as it will appear */
  /* the whole name is at most 20 characters on the server (app.name_ok), " כ." included: the first name 17 at most */
- const nrow=as=>{const w=whoName(st.n,st.l,st.needL);
-  return`<div class="si-nrow"><div class="si-f si-fn"><label for="si-n">${T.firstL}</label><input id="si-n" data-sin="n" value="${esc(st.n)}" autocomplete="off" maxlength="17" aria-describedby="si-n-h"></div><div class="si-f si-lt"><label for="si-l">${T.letterL}</label><input id="si-l" data-sin="l" value="${esc(st.l)}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2" aria-label="${T.letterA}" ${st.needL?'aria-required="true"':''} aria-describedby="si-n-h"></div></div><span class="si-hint" id="si-n-h">${!sameScript(w.f,w.l)?T.eScript:st.needL?T.nameH:T.nameHopt}</span>${as?`<p class="si-as" ${w.f?'':'hidden'}>${T.asIs}<b><bdi>${esc(w.n)}</bdi></b></p>`:''}`};
+ /* the letter box shows only once the server said this class code takes first name + letter (st.needL): until then
+    nothing of it is sent (a class of first names, the trial: "דנה כ." passes the server's name check there and would
+    be answered "wrong code", counted toward the limits). One extra round for such a class on first use */
+ const nrow=as=>{const w=whoName(st.n,L(),st.needL);
+  return`<div class="si-nrow"><div class="si-f si-fn"><label for="si-n">${T.firstL}</label><input id="si-n" data-sin="n" value="${esc(st.n)}" autocomplete="off" maxlength="17" aria-describedby="si-n-h"></div>${st.needL?`<div class="si-f si-lt"><label for="si-l">${T.letterL}</label><input id="si-l" data-sin="l" value="${esc(st.l)}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2" aria-label="${T.letterA}" aria-required="true" aria-describedby="si-n-h"></div>`:''}</div><span class="si-hint" id="si-n-h">${!st.needL?T.nameH0:!sameScript(w.f,w.l)?T.eScript:T.nameH}</span>${as?`<p class="si-as" ${w.f?'':'hidden'}>${T.asIs}<b><bdi>${esc(w.n)}</bdi></b></p>`:''}`};
  const field=(id,label,hint,val,attrs='')=>`<div class="si-f"><label for="si-${id}">${label}</label>${hint?`<span class="si-hint" id="si-${id}-h">${hint}</span>`:''}<input id="si-${id}" data-sin="${id}" value="${esc(val)}" autocomplete="off" ${hint?`aria-describedby="si-${id}-h"`:''} ${attrs}></div>`;
  /* a code never goes into the screen's HTML (a string that may outlive the screen): the fields and boxes are drawn empty
     and filled through the DOM (fill) */
@@ -233,7 +236,9 @@ export function mount(root,o){
  function draw(){if(!alive)return;
   root.innerHTML=`<section class="si wi-root" dir="rtl" lang="he" data-scr="${st.scr}">${S[st.scr]()}</section>`;
   for(const id of['p','p2','otc'])fill(id);
-  const f=focusId&&root.querySelector('#si-'+focusId)||root.querySelector('.si-h,.si-logo');if(f)f.focus({preventScroll:true})}
+  const f=focusId&&root.querySelector('#si-'+focusId)||root.querySelector('.si-h,.si-logo');if(f)f.focus({preventScroll:true})
+  // the class code drawn again while typed into (the letter box appearing or going): the caret stays at its end
+  if(f&&focusId==='c'&&f.setSelectionRange)try{f.setSelectionRange(f.value.length,f.value.length)}catch(e){}}
  /* a picture screen gets a new order each time it is entered (and each recovery try) */
  function to(scr,keep,fid){if(!keep){st.err='';st.hint=''}focusId=fid||'';
   st.scr=scr;if(scr==='a3'||scr==='a5'||scr==='e2')st.order=shuffle();
@@ -244,10 +249,11 @@ export function mount(root,o){
  /* the class takes first name + letter and the name sent was not in that form: back to the name, the letter field asked
     for, everything else kept (the server says so only once the class code is right) */
  /* form 'first' (a class of first names): the name goes without the letter; the message says so */
+ const L=()=>st.needL?st.l:'';   // the letter goes only once the class asked for it
  const nameForm=(r,scr)=>{if(r.form==='first_initial'){st.needL=true;st.needLc=normC(st.c)}
   if(r.form==='first')return fail(T.eFirst,scr,st.l?'l':'n');
   return fail(st.needL&&!st.l?T.eLetter:T.eForm,scr,st.needL&&!st.l?'l':'n')};
- const nm=()=>whoName(st.n,st.l,st.needL).n;
+ const nm=()=>whoName(st.n,L(),st.needL).n;
  const flowDone=()=>{st.busy=false;wipe()};
  /* the back arrow: the screen before this one in its flow (what was typed is kept) */
  function prev(){const s=st.scr,f=st.flow;
@@ -287,7 +293,7 @@ export function mount(root,o){
   return fail(r.e==='unset'?T.eUnset:T.eNet)}
  /* ---------- what each button does ---------- */
  /* the fields are tidied to what will be sent (the hyphen, a letter moved to its field), so the child sees it */
- const nameOk=()=>{const c=normC(st.c),w=whoName(st.n,st.l,st.needL);if(!classOk(c)){st.err=T.eClass;focusId='c';return false}
+ const nameOk=()=>{const c=normC(st.c),w=whoName(st.n,L(),st.needL);if(!classOk(c)){st.err=T.eClass;focusId='c';return false}
   st.n=w.f;st.l=w.l;
   if([...w.f].length<2){st.err=T.eRoster;focusId='n';return false}
   if(st.needL&&!w.l){st.err=T.eLetter;focusId='l';return false}
@@ -330,10 +336,11 @@ export function mount(root,o){
   if(id==='l'){const v=letter(el.value);if(v!==el.value)el.value=v}
   // the letter is asked for while the class code is the one whose server answer asked for it: another code drops it,
   // and typing a character and deleting it again brings it back (no request spent on a name without the letter)
-  if(id==='c')st.needL=!!st.needLc&&normC(el.value)===st.needLc;
+  // (the box appears or goes with it: drawn again, the focus stays in the class code)
+  if(id==='c'){const was=st.needL;st.needL=!!st.needLc&&normC(el.value)===st.needLc;if(was!==st.needL){st.c=el.value;focusId='c';return draw()}}
   st[id]=el.value;
-  if(id==='n'||id==='l'){const w=whoName(st.n,st.l,st.needL),as=root.querySelector('.si-as'),h=root.querySelector('#si-n-h');
-   if(as){as.hidden=!w.f;as.querySelector('bdi').textContent=w.n}if(h)h.textContent=!sameScript(w.f,w.l)?T.eScript:st.needL?T.nameH:T.nameHopt}};
+  if(id==='n'||id==='l'){const w=whoName(st.n,L(),st.needL),as=root.querySelector('.si-as'),h=root.querySelector('#si-n-h');
+   if(as){as.hidden=!w.f;as.querySelector('bdi').textContent=w.n}if(h)h.textContent=!st.needL?T.nameH0:!sameScript(w.f,w.l)?T.eScript:T.nameH}};
  const onFocus=e=>{const id=e.target.dataset&&e.target.dataset.sin;if(id)focusId=id};
  const onKey=e=>{if(e.key!=='Enter'||!e.target.dataset||!e.target.dataset.sin)return;e.preventDefault();const b=root.querySelector('.si-bar .wi-btn--block:not([disabled])');if(b)b.click()};
  /* the page is left (a link, Back, closing the tab) or hidden for a minute: every secret is forgotten and the flow starts
