@@ -19,9 +19,8 @@ In Chrome, on this checkout's own server, with every other address refused:
     address (#mock, run.html); with SIDE turned back on (the file rewritten in the test) both are there again and come
     back to the hub, by their "חזרה" and the phone's Back;
   - the minimum devices (360x740, 360x800, 390x844, 412x915, 430x932, with and without a character): every button on
-    screen, none over another (the round button only over the banners' inner corners), every tap target at least 44 px,
-    and nothing of the banners or the round button higher than the round button's top with two banners (H - 258 px:
-    no more over the character's face than before);
+    screen, none over another (the round button only over the banners), every tap target at least 44 px, and nothing of
+    the banners or the round button in the screen's upper half (the character's face; the screenshots with --shots);
   - a phone that still holds the last ship's js/avatar.js (no hubInfo): the hub still draws, Pitzi and the stars;
   - js/hub.js cannot be loaded: the subjects screen instead;
   - the hero's loop: fetched only after the poster arrived and the page is idle, muted, inline, looping, over the
@@ -138,12 +137,14 @@ async def main():
             # the subjects still to come: locked, named, a friendly line, no move
             await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
             m = await pg.evaluate("[...document.querySelectorAll('.hub__big .hub__ban')].map(b=>[b.className.match(/hub__ban--(en|math|sci|lang)/)[1],b.tagName,b.getAttribute('aria-disabled'),b.getAttribute('aria-label')||b.textContent])")
-            check('four banners, from the right: English, Fraction Bay, then מדעים and שפה locked (buttons, aria-disabled, named "… · בקרוב")',
+            check('four banners, from the right: English, Fraction Bay, then under them מדעים and שפה locked (buttons, aria-disabled, named "… · בקרוב")',
                   [x[0] for x in m] == ['en', 'math', 'sci', 'lang'] and all(x[1] == 'BUTTON' for x in m) and m[2][2:] == ['true', 'מדעים · בקרוב'] and m[3][2:] == ['true', 'שפה · בקרוב'] and m[0][2] is None and m[1][2] is None, m)
             for k in ('sci', 'lang'):
-                await pg.locator(f'.hub__ban--{k}').tap(force=True); await pg.wait_for_timeout(400)   # aria-disabled: Playwright calls it not enabled; a finger taps it
+                await pg.locator(f'.hub__ban--{k}').tap(force=True); await pg.wait_for_timeout(100)
+                shake = await pg.evaluate(f"getComputedStyle(document.querySelector('.hub__ban--{k}')).animationName"); await pg.wait_for_timeout(300)   # aria-disabled: Playwright calls it not enabled; a finger taps it
                 t = await pg.evaluate("[document.querySelector('#toast').classList.contains('on'),document.querySelector('#toast').textContent,document.querySelector('#toast').getAttribute('aria-live'),location.hash,!!document.querySelector('.scr.hub')]")
                 check(f'tap the locked {k}: "בקרוב! עוד מעט נפתח כאן אי חדש" (the toast, aria-live), still on the hub', t == [True, 'בקרוב! עוד מעט נפתח כאן אי חדש', 'polite', '#title', True], t)
+                check(f'tap the locked {k}: a gentle shake', shake == 'hub-shake', shake)
             m = await pg.evaluate("[document.querySelectorAll('.hub__side,.hub__sd').length,[...document.querySelectorAll('.scr.hub [data-hub-to]')].map(b=>b.dataset.hubTo).filter(t=>t==='mock'||t==='run')]")
             check('the side column is off: no mock exam and no Beach Run on the hub', m == [0, []], m)
             await pg.goto(PAGE + '#mock'); await pg.wait_for_selector('.scr.mockhub', timeout=8000)
@@ -186,7 +187,8 @@ async def main():
                 clash += [(n, 'go') for n, x in parts if not n.startswith('ban') and over(x, m['go'], 1)]
                 check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over anything (the round button only between the banners), every target 44 px or more', inside and big and not clash, (inside, big, clash))
                 hi = min([x['t'] for x in m['ban']] + [m['go']['t']])
-                check(f'{w}x{h}{"" if av else ", no character yet"}: four banners; none of them nor the round button higher than H - 258 px (no more over the face than with two)', len(m['ban']) == 4 and hi >= m['H'] - 258 - 1, (len(m['ban']), round(hi), m['H'] - 258))
+                check(f'{w}x{h}{"" if av else ", no character yet"}: four banners, the two locked ones under the others; none of them nor the round button in the upper half (the face)',
+                      len(m['ban']) == 4 and min(m['ban'][2]['t'], m['ban'][3]['t']) >= max(m['ban'][0]['b'], m['ban'][1]['b']) and hi >= m['H'] / 2, (len(m['ban']), round(hi), m['H'] / 2))
                 if SHOTS:
                     os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}{"" if av else "-none"}.png'))
                 await c.close()

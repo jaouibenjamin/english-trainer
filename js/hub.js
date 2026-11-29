@@ -1,7 +1,7 @@
 /* The home hub, take 4 (the owner's pick of 29.11: docs/mock/hub2.html, the designer's notes in PR #179): the pupil's
    character fills the screen, and what can be played is laid over it: the status strip, today's focus, four slanted
-   banners, two by two (English and Fraction Bay; Science and Language locked, "בקרוב"), the round "ממשיכים" in their
-   middle, and a bar of slanted tiles. The side column (the mock exam, Beach Run) is off for now (SIDE below). Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
+   banners (English and Fraction Bay; under them, compact, Science and Language locked, "בקרוב"; docs/mock/hub4.html),
+   the round "ממשיכים" on their seam, and a bar of slanted tiles. The side column (the mock exam, Beach Run) is off for now (SIDE below). Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
    main.js loads this file only when both are on; with either off nothing of it is fetched.
 
    It draws only: every button leads to a screen the game already has, through main.js's go() (or run.html for Beach
@@ -86,13 +86,13 @@ export async function draw(view,c){
   const sr=btn('hub__sd hub__sd--run','run');sr.append(img(PIC.pitzi,'hub__sdi'),ol('ריצת החוף'));
   side.append(sm,sr);sec.appendChild(side)}
 
- /* the four banners, two by two from the right (English, Fraction Bay; Science, Language), the round "ממשיכים" in their
-    middle. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
+ /* the four banners, from the right: English, Fraction Bay; under them Science, Language (compact); the round
+    "ממשיכים" on the seam above. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
  const big=el('div','hub__big hub__big--4');
  const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
  const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
  const soon=(k,he)=>{const b=el('button','hub__ban hub__ban--soon hub__ban--'+k);b.type='button';b.dataset.hubSoon=k;b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',he+' · בקרוב');
-  if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));const pr=el('span','hub__pr');pr.append(img(LOCK,'hub__lk'),'בקרוב');b.append(pr,ol(he));return b};
+  if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(img(LOCK,'hub__lk'),el('span','hub__pr','בקרוב'),ol(he));return b};
  big.append(bE,bM,soon('sci','מדעים'),soon('lang','שפה'));sec.appendChild(big);
  const goB=btn('hub__go',c.cont?c.cont.to:'map','ממשיכים · '+(c.cont?c.cont.he:'אנגלית'));goB.append(el('i',null,'▶'),el('span',null,'ממשיכים'));sec.appendChild(goB);
 
@@ -106,7 +106,7 @@ export async function draw(view,c){
  /* the tapped piece "opens" (a little larger and brighter for 120 ms) before the move, so the tap is felt
     (docs/UI_AUDIT.md); at once with reduced motion or calm mode. One tap only: a second one in those 120 ms is ignored */
  let opening=false;
- sec.addEventListener('click',e=>{const s=e.target.closest('[data-hub-soon]');if(s&&sec.contains(s)){toast(SOON_LINE,2600);return}
+ sec.addEventListener('click',e=>{const s=e.target.closest('[data-hub-soon]');if(s&&sec.contains(s)){toast(SOON_LINE,2600);s.classList.remove('hub--shake');void s.offsetWidth;s.classList.add('hub--shake');return}
   const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b)||opening)return;const to=b.dataset.hubTo;
   const go=()=>{if(to==='run'){location.href='run.html';return}c.go(to)};
   if(still()==='motion'||still()==='calm')return go();
