@@ -48,7 +48,7 @@ async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI
 
     async def local(r):
         u = r.request.url
-        if not u.startswith(LOCAL):
+        if not u.startswith((LOCAL, f'http://127.0.0.1:{P.API_PORT}/')):   # this run's own server and mock backend only
             return await r.abort()
         hits.append(u)
         if route and await route(r):
@@ -81,7 +81,7 @@ def over(a, b, pad=0):
 
 
 async def main():
-    procs = P.start_servers()
+    procs = P.start_servers(mock=True)   # the mock Sheet backend, for the hub in the Sheet's class
     try:
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox'])
@@ -179,6 +179,25 @@ async def main():
                 check('"חזרה למשחק הרגיל": back on the hub, which takes taps again', await pg.locator('#wi-trial-ask').count() == 0 and await pg.evaluate("!document.querySelector('.scr.hub').closest('[inert]')"))
                 await c.close()
 
+            # ---- the Sheet's class (config.js with an Apps Script address): who is signed in and the points, on the hub
+            api = f'http://127.0.0.1:{P.API_PORT}'
+            c, pg, hits, errs = await page(b, cfg=f"window.API_URL='{api}';", wait='#lc')
+            await pg.fill('#lc', 'EN-1234'); await pg.fill('#ln', 'יובל'); await pg.fill('#lp', '4321'); await pg.click('.lcard .btn')
+            await pg.wait_for_selector('.scr.hub .hub__who', timeout=10000)
+            m = await pg.evaluate("[document.querySelector('.hub__who').textContent,!!document.querySelector('.hub__tab[data-hub-to=\"board\"]'),document.querySelectorAll('.si-who').length]")
+            check('the Sheet\'s class: the hub says who is signed in and the points ("יובל · 0 נקודות", as the subjects screen did), and has the class board', m == ['יובל · 0 נקודות', True, 0], m)
+            await c.close()
+
+            # ---- the welcome film (a real browser: the film skips navigator.webdriver) over the hub
+            c, pg, hits, errs = await page(b, init="Object.defineProperty(navigator,'webdriver',{get:()=>false})", wait='#wi-intro .wi-intro__skip')
+            await pg.wait_for_timeout(1200)
+            m = await pg.evaluate("(()=>{const i=document.getElementById('wi-intro'),s=i.querySelector('.wi-intro__skip').getBoundingClientRect(),h=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2),hub=document.querySelector('.scr.hub');return {hub:!!hub,inert:!!(hub&&hub.closest('[inert]')),skip:!!(h&&i.contains(h))}})()")
+            check('the welcome film over the hub: the hub behind it takes no tap (inert), the film\'s skip does', m['hub'] and m['inert'] and m['skip'], m)
+            await pg.locator('#wi-intro .wi-intro__skip').tap(); await pg.wait_for_selector('#wi-intro', state='detached', timeout=8000); await pg.wait_for_timeout(300)
+            m = await pg.evaluate("(()=>{const g=document.querySelector('.hub__go').getBoundingClientRect(),h=document.elementFromPoint(g.left+g.width/2,g.top+g.height/2);return {inert:!!document.querySelector('.scr.hub').closest('[inert]'),hit:!!(h&&h.closest('.hub__go'))}})()")
+            check('after the film: the hub takes taps ("ממשיכים" is on top where it is drawn); no page error', not m['inert'] and m['hit'] and not errs, (m, errs[:2]))
+            await c.close()
+
             # ---- the first-load weight: what the hub adds before any tap
             sizes = {}
             c, pg, hits, errs = await page(b)
@@ -206,8 +225,26 @@ async def main():
             await pg.wait_for_timeout(300)
             p2 = await pg.evaluate("document.querySelector('.hub__loop').paused")
             check('the tab hidden: the loop pauses; back in front: it plays again', p1 is True and p2 is False, (p1, p2))
-            await pg.goto(PAGE + '#map'); await pg.wait_for_selector('.scr.map', timeout=8000)
-            check('leaving the hub: the loop is gone with it; no page error', await pg.locator('video').count() == 0 and not errs, errs[:2])
+            await c.close()
+            # review of #178: leaving by a tile and coming back with Back, three times: every loop left behind is ended
+            # (paused, no source, so no download goes on), one visibility listener at most; after the last leave, none
+            # (the loop's own listener, told by its code: the game has visibility listeners of its own)
+            COUNT = """(()=>{window.__vids=[];window.__vis=0;const ce=Document.prototype.createElement;
+             Document.prototype.createElement=function(t,...a){const e=ce.call(this,t,...a);if(String(t).toLowerCase()==='video')__vids.push(e);return e};
+             const ad=EventTarget.prototype.addEventListener,rm=EventTarget.prototype.removeEventListener,L=new Set();
+             EventTarget.prototype.addEventListener=function(t,f,o){if(this===document&&t==='visibilitychange'&&!L.has(f)&&/v\.pause\(\)/.test(String(f))){L.add(f);__vis++}return ad.call(this,t,f,o)};
+             EventTarget.prototype.removeEventListener=function(t,f,o){if(this===document&&t==='visibilitychange'&&L.delete(f))__vis--;return rm.call(this,t,f,o)}})()"""
+            STATE = "({n:__vids.length,live:__vids.filter(v=>v.isConnected).length,left:__vids.filter(v=>!v.isConnected&&(v.hasAttribute('src')||!v.paused)).length,vis:__vis})"
+            c, pg, hits, errs = await page(b, init=COUNT)
+            await pg.wait_for_selector('.hub__loop.on', timeout=15000)
+            for k in range(3):
+                await pg.locator('.hub__isl--en').tap(); await pg.wait_for_selector('.scr.map', timeout=8000); await pg.wait_for_timeout(300)
+                await pg.go_back(); await pg.wait_for_selector('.hub__loop.on', timeout=15000)
+            m = await pg.evaluate(STATE)
+            check('hub, map by a tile, Back, three times: four loops made, one in the page, every other one ended (no source, paused), one visibility listener', m == {'n': 4, 'live': 1, 'left': 0, 'vis': 1}, m)
+            await pg.locator('.hub__tab[data-hub-to="settings"]').tap(); await pg.wait_for_selector('.scr.settings', timeout=8000); await pg.wait_for_timeout(300)
+            m = await pg.evaluate(STATE)
+            check('then away from the hub: no loop left in the page or playing or holding a source, no visibility listener; no page error', m['live'] == 0 and m['left'] == 0 and m['vis'] == 0 and not errs, (m, errs[:2]))
             await c.close()
             for label, kw in (('reduced motion', {'motion': 'reduce'}),
                               ('the game\'s calm mode', {'init': "localStorage.setItem('word-islands-settings-v1',JSON.stringify({music:true,sfx:true,calm:true}))"}),

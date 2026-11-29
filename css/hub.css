@@ -20,6 +20,7 @@ html.calm .hub__bd i{animation:none;opacity:.5}
 
 /* the top: the "who" pill (main.js whoChip), then the status strip */
 .hub__top{position:absolute;z-index:3;inset-inline:0;top:0;box-sizing:border-box;background:linear-gradient(rgba(5,14,34,.85),rgba(5,14,34,0));padding-block-start:env(safe-area-inset-top,0)}
+.hub__who{margin:0;padding:0 12px 6px;font-size:var(--wi-fs-sm,15px);font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .hub__strip{display:flex;align-items:center;gap:6px;padding:8px 10px}
 .hub__lvl{min-block-size:36px;padding:0 10px;display:inline-flex;align-items:center;gap:.3em;border-radius:12px;background:#FFD23F;color:#0B1E3F;font-weight:800;font-size:var(--wi-fs-sm,15px)}
 .hub__en{flex:1;display:flex;align-items:center;gap:6px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line,#2A4A7F)}

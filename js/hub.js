@@ -39,7 +39,7 @@ function css(){if(document.querySelector('link[href="css/hub.css"]'))return;cons
    English stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
    are put in their own left-to-right runs here */
 export async function draw(view,c){
- css();
+ off();css();
  const sec=el('section','scr hub');sec.dataset.hub='1';sec.setAttribute('aria-label','מסך הבית');sec.style.backgroundImage=`url(${SEA})`;
  const bd=el('div','hub__bd');bd.setAttribute('aria-hidden','true');for(let k=0;k<6;k++)bd.appendChild(el('i'));sec.appendChild(bd);
  const fig=el('div','hub__fig');sec.appendChild(fig);
@@ -48,6 +48,8 @@ export async function draw(view,c){
  const lvl=el('span','hub__lvl');const en=el('span','hub__en');en.appendChild(img(PIC.bolt,'hub__ico'));const bar=el('span','hub__bar'),fill=el('i');bar.appendChild(fill);en.appendChild(bar);
  const st=el('span','hub__chip');st.appendChild(img(PIC.star,'hub__ico'));const sb=el('b');sb.appendChild(ltr(c.stars));st.appendChild(sb);st.setAttribute('aria-label',`${c.stars} כוכבים`);
  strip.append(lvl,en,st);lvl.hidden=en.hidden=true;   // shown once avatar.js has answered
+ /* the Sheet's class: who is signed in and the points, as the subjects screen says it (the new backend has its pill) */
+ if(c.who){const w=el('p','hub__who');w.appendChild(el('span',null,c.who.n));w.appendChild(document.createTextNode(' · '));w.appendChild(ltr(c.who.pts));w.appendChild(document.createTextNode(' נקודות'));top.appendChild(w)}
 
  const tile=(k,cls,to,pic,he,small)=>{const b=el('button','hub__isl hub__isl--'+k+(cls?' '+cls:''));b.type='button';b.dataset.hubTo=to;
   b.appendChild(img(pic,'hub__pic'));const lb=el('span','hub__lb');lb.appendChild(el('b',null,he));if(small){const sm=el('small');for(const p of small.split(/(\d+(?:\/\d+)?)/))if(p)sm.appendChild(/^\d/.test(p)?ltr(p):document.createTextNode(p));lb.appendChild(sm)}b.appendChild(lb);sec.appendChild(b);return b};
@@ -82,7 +84,7 @@ export async function draw(view,c){
 
 /* the backdrop figure: the hero poster, else the character's still as large as it holds, else Pitzi */
 function hero(fig,info,c){fig.replaceChildren();
- const av=info&&info.av,h=av&&HERO[av];
+ const av=info&&info.av,h=av&&Object.hasOwn(HERO,av)&&HERO[av];
  if(h){fig.className='hub__fig hub__fig--hero';fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];return}
  /* the 640 px still (assets/al/avhero/, the same name as the 256 px one in assets/al/av/); the small one if it is missing */
  if(av&&info.art){fig.className='hub__fig hub__fig--still';const i=img(info.art.replace('/al/av/','/al/avhero/'),'hub__still','הדמות שלי');
@@ -97,15 +99,22 @@ export function still(){
  if(document.documentElement.classList.contains('calm'))return'calm';
  const n=navigator.connection;if(n&&(n.saveData||/(^|-)2g$|^3g$/.test(n.effectiveType||'')))return'data';
  return''}
+/* the hub's loop is ended (paused, its source dropped so the download stops and the player is freed, its listener
+   removed) when the hub is left: another address (a tile, the back button), or the hub drawn again. Review of #178 */
+let off=()=>{};
 function later(fig,sec){if(still())return;
+ let v=null,vis=null;
+ const end=()=>{removeEventListener('hashchange',end);if(vis)document.removeEventListener('visibilitychange',vis);vis=null;
+  if(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();v=null}off=()=>{}};
+ off=end;addEventListener('hashchange',end);
  const poster=fig.querySelector('.hub__hero');
  const start=()=>{if(!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
-  const v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
+  v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
-  v.addEventListener('playing',()=>v.classList.add('on'),{once:true});
-  v.addEventListener('error',()=>v.remove(),{once:true});   // a loop that cannot play: the poster stays
+  const me=v;me.addEventListener('playing',()=>me.classList.add('on'),{once:true});
+  me.addEventListener('error',end,{once:true});   // a loop that cannot play: the poster stays
   v.src=fig.dataset.loop;fig.appendChild(v);
-  const vis=()=>{if(!v.isConnected){document.removeEventListener('visibilitychange',vis);return}if(document.hidden)v.pause();else v.play().catch(()=>{})};
+  vis=()=>{if(!v)return;if(document.hidden)v.pause();else v.play().catch(()=>{})};
   document.addEventListener('visibilitychange',vis);
   if(!document.hidden)v.play().catch(()=>{})};
  const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:3000});else setTimeout(start,1200)};
