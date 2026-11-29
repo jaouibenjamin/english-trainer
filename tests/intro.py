@@ -51,21 +51,21 @@ def files_check():
     check('the film is H.264 at most 560 px wide with AAC at 44.1 or 48 kHz (a 96 kHz track crackled on phones, LESSONS 13), at most 40 s and under 9.5 MB', fmt_ok and size < 9.5 * 1024 * 1024, [size, list(st)])
     ls = os.path.getsize(os.path.join(ROOT, light))
     check('the light version is under 3.5 MB', ls < 3.5 * 1024 * 1024, ls)
-    # the 720 film (the default for 2x and 3x screens once the designer's art PR fills FILM_HD in): the same rules, and a cap
-    hd = re.search(r"FILM_HD='([^']*)'", js).group(1)
-    if hd:
-        p = os.path.join(ROOT, hd)
-        listed = os.path.isfile(p) and rows.get(hd, [None] * 6)[5] == hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    # every film tier in js/intro.js TIERS that has its file (the designer's 720 / 1080 films once they land): the same rules
+    for px, f in re.findall(r"\[(\d+),'([^']+)'\]", js[js.index('const TIERS='):js.index('];', js.index('const TIERS='))]):
+        if f == film or not f.startswith('assets/'):
+            continue
+        p = os.path.join(ROOT, f)
+        listed = os.path.isfile(p) and rows.get(f, [None] * 6)[5] == hashlib.sha256(open(p, 'rb').read()).hexdigest()
         try:
             pr = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,channels,sample_rate,width:format=duration', '-of', 'json', p], capture_output=True, text=True).stdout)
-            st = {s['codec_name']: s for s in pr['streams']}
-            hd_ok = 'h264' in st and st.get('aac', {}).get('sample_rate') in ('44100', '48000') and st['h264'].get('width', 0) <= 736 and float(pr['format']['duration']) <= 40
+            st = {x['codec_name']: x for x in pr['streams']}
+            ok_f = 'h264' in st and st.get('aac', {}).get('sample_rate') in ('44100', '48000') and st['h264'].get('width', 0) <= 1088 and float(pr['format']['duration']) <= 40
         except Exception as e:
-            hd_ok = False; st = str(e)
-        check('the 720 film exists, is listed with its sha256, is H.264 at most 736 px wide with AAC at 44.1 or 48 kHz, at most 40 s and under 12 MB',
-              listed and hd_ok and os.path.getsize(p) < 12 * 1024 * 1024, [hd, listed, os.path.getsize(p) if os.path.isfile(p) else None])
-    else:
-        print('INFO FILM_HD is empty until the designer\'s 720 film lands: 2x and 3x screens get the 540 film')
+            ok_f = False; st = str(e)
+        size = os.path.getsize(p) if os.path.isfile(p) else None
+        check(f'the film tier from {px} px ({f.split("/")[-1][:24]}...) exists, is listed with its sha256, H.264 at most 1088 px wide, AAC 44.1 or 48 kHz, at most 40 s, under 20 MB',
+              listed and ok_f and size and size < 20 * 1024 * 1024, [f, listed, size])
     return film
 
 
@@ -290,25 +290,31 @@ async def run(film):
             # reported slow or data saving is on (js/intro.js films(); 'HD' stands for the 720 file until the art PR lands)
             ctx, pg, seen, errs = await page()
             await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro')
+            # a sample table with three tiers (what the designer may settle on: 1080 for 3x, 720 for 2x, then 540) and the real
+            # table as it is now; the owner's devices (2026-11-29): current Android phones and iPhone 14 and up
             M = await pg.evaluate("""import('./js/intro.js').then(m=>{const out={};
-              const C={none:undefined,'4g':{effectiveType:'4g',saveData:false},'3g':{effectiveType:'3g',saveData:false},'2g':{effectiveType:'2g',saveData:false},
-                       save:{effectiveType:'4g',saveData:true},odd:{}};
-              for(const [k,c] of Object.entries(C))for(const d of [1,2,3])for(const hd of ['HD','']){
-                const l=m.films({conn:c,w:390,h:844,dpr:d,hd});out[k+'/'+d+'/'+(hd||'-')]=l.map(u=>u==='HD'?'720':/intro-light/.test(u)?'light':'540').join('>')}
-              out.laptop=m.films({w:1366,h:768,dpr:1,hd:'HD'}).map(u=>u==='HD'?'720':/intro-light/.test(u)?'light':'540').join('>');
-              out.tablet15=m.films({w:768,h:1024,dpr:1.5,hd:'HD'}).map(u=>u==='HD'?'720':/intro-light/.test(u)?'light':'540').join('>');
+              const T=[[900,'T1080'],[600,'T720'],[0,'assets/al/intro/intro.hf_x.mp4']];
+              const name=u=>u==='T1080'?'1080':u==='T720'?'720':/intro-light/.test(u)?'light':'540';
+              const C={none:undefined,'4g':{effectiveType:'4g',saveData:false},odd:{},'3g':{effectiveType:'3g',saveData:false},'2g':{effectiveType:'2g',saveData:false},save:{effectiveType:'4g',saveData:true}};
+              const S={'360x800@3':[360,800,3],'412x915@2.625':[412,915,2.625],'360x740@2':[360,740,2],'393x852@3':[393,852,3],'430x932@3':[430,932,3],
+                       '390x844@3':[390,844,3],'390x844@2':[390,844,2],'390x844@1':[390,844,1],'1366x768@1':[1366,768,1],'768x1024@1.5':[768,1024,1.5]};
+              for(const [k,c] of Object.entries(C))for(const [sn,[w,h,d]] of Object.entries(S)){
+                out[k+' '+sn]=m.films({conn:c,w,h,dpr:d,tiers:T}).map(name).join('>');
+                out['real '+k+' '+sn]=m.films({conn:c,w,h,dpr:d}).map(name).join('>')}
               return out})""")
             want = {}
+            sample = {'360x800@3': '1080>720>540>light', '412x915@2.625': '1080>720>540>light', '360x740@2': '720>540>light', '393x852@3': '1080>720>540>light',
+                      '430x932@3': '1080>720>540>light', '390x844@3': '1080>720>540>light', '390x844@2': '720>540>light', '390x844@1': '540>light',
+                      '1366x768@1': '540>light', '768x1024@1.5': '720>540>light'}
             for k in ('none', '4g', 'odd'):
-                for d in (1, 2, 3):
-                    want[f'{k}/{d}/HD'] = '540>light' if d == 1 else '720>540>light'
-                    want[f'{k}/{d}/-'] = '540>light'
+                for sn, v in sample.items():
+                    want[f'{k} {sn}'] = v
+                    want[f'real {k} {sn}'] = '540>light'   # the real table until the designer's files land (empty tiers are skipped)
             for k in ('3g', '2g', 'save'):
-                for d in (1, 2, 3):
-                    want[f'{k}/{d}/HD'] = want[f'{k}/{d}/-'] = 'light'
-            want['laptop'] = '540>light'; want['tablet15'] = '720>540>light'
+                for sn in sample:
+                    want[f'{k} {sn}'] = want[f'real {k} {sn}'] = 'light'
             bad = {k: (M.get(k), v) for k, v in want.items() if M.get(k) != v}
-            check('the choice: connection absent, 4g or unknown -> by the screen (2x and 3x: 720 then 540 then light; 1x: 540 then light); 2g, 3g or data saving -> light only; a 1x laptop 540, a 1.5x tablet 720', not bad, bad)
+            check(f'the choice on the owner\'s devices ({len(sample)} screens, Android and iPhone, x 6 connections, a 3-tier sample table and the real one): connection absent, 4g or unknown -> by the screen; 2g, 3g or data saving -> light only; a tier without its file is skipped', not bad, dict(list(bad.items())[:6]))
             await ctx.close()
 
             ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, has_touch=True)
@@ -317,9 +323,12 @@ async def run(film):
             await pg.add_init_script("Object.defineProperty(navigator,'connection',{get:()=>undefined})")
             await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro'); await pg.wait_for_timeout(900)
             await pg.locator('#wi-intro .wi-intro__play').tap(); await pg.wait_for_timeout(1200)
-            hd = re.search(r"FILM_HD='([^']*)'", open(os.path.join(ROOT, 'js', 'intro.js'), encoding='utf-8').read()).group(1)
+            js_ = open(os.path.join(ROOT, 'js', 'intro.js'), encoding='utf-8').read()
+            tiers = re.findall(r"\[(\d+),('[^']*'|FILM)\]", js_[js_.index('const TIERS='):js_.index('];', js_.index('const TIERS='))])
+            want1 = next((f.strip("'") for px, f in tiers if 1170 >= int(px) and f.strip("'")), 'FILM')
+            want1 = '/intro.hf_' if want1 == 'FILM' else want1.split('/')[-1]
             first = seen[0] if seen else ''
-            check(f'a 3x phone that reports no connection (an iPhone): the tap loads the {"720" if hd else "540"} film first, not the light one', first and ((hd and hd.split('/')[-1] in first) or (not hd and '/intro.hf_' in first)), seen[:3])
+            check(f'a 3x phone that reports no connection (an iPhone): the tap loads the best film its screen wants first ({want1}), not the light one', first and want1 in first, seen[:3])
             await ctx.close()
 
             ctx, pg, seen, errs = await page()

@@ -15,21 +15,24 @@
    DOM is built with createElement and textContent only. The narration text is flagged for the teacher (docs/INTRO.md). */
 const FILM='assets/al/intro/intro.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 540 x 982, about 8.4 MB
 const FILM_LIGHT='assets/al/intro/intro-light.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 390 x 710, about 2.6 MB
-const FILM_HD='';   // 720 x 1280, about 10 MB: the designer's art PR fills this in; while it is empty the tier is skipped
+/* The film tiers, best first: [the screen's pixels across the film at least, file]. The designer fixes the list
+   (docs/INTRO.md); adding or removing a tier is one line here, no change to the choice below. An empty file is skipped,
+   so a tier can be wired before its file lands. */
+const TIERS=[
+ [600,''],   // 720 x 1280, about 10 MB: the designer's art PR fills this in (2x and 3x phones)
+ [0,FILM]];  // 540 x 982, about 8.4 MB
 /* Which film, best first (review of the owner's iPhone test: Safari reports no connection, and the light film looked
    blurred on a 3x screen). The film fills the screen with object-fit: contain, so it needs (its drawn width) x (device
-   pixel ratio) pixels across. The screen decides: 600 or more (every phone at 2x or 3x, a wide 1.5x) wants the 720 film,
-   anything less the 540 one. The connection only lowers that when the browser actually says it is slow (2g, 3g) or
-   data saving is on; a browser that says nothing gets what its screen wants, never the light film by default.
-   The rest of the list is the way down if a file fails before it plays. */
+   pixel ratio) pixels across: the first tier whose minimum that reaches, then every smaller tier, then the light film.
+   The connection only lowers that when the browser actually says it is slow (2g, 3g) or data saving is on: then the
+   light film only. A browser that says nothing gets what its screen wants, never the light film by default.
+   The rest of the list is the way down if a file fails before it plays (same tap). */
 export function films(o){
- const env=o||{};const c=env.conn;
- const slow=!!c&&(c.saveData===true||['slow-2g','2g','3g'].includes(c.effectiveType));
- const w=+env.w||390,h=+env.h||844,dpr=+env.dpr||1;
- const need=Math.min(w,h*540/982)*dpr;
- const hd=env.hd!==undefined?env.hd:FILM_HD;
- if(slow)return[FILM_LIGHT];
- return(need>=600&&hd?[hd]:[]).concat(FILM,FILM_LIGHT);
+ const env=o||{};const c=env.conn,tiers=env.tiers||TIERS;
+ if(c&&(c.saveData===true||['slow-2g','2g','3g'].includes(c.effectiveType)))return[FILM_LIGHT];
+ const w=+env.w||390,h=+env.h||844,dpr=+env.dpr||1,need=Math.min(w,h*540/982)*dpr;
+ const i=tiers.findIndex(t=>need>=t[0]);
+ return tiers.slice(i<0?tiers.length-1:i).map(t=>t[1]).filter(Boolean).concat(FILM_LIGHT);
 }
 const pick=()=>{try{return films({conn:navigator.connection,w:innerWidth,h:innerHeight,dpr:devicePixelRatio})}catch(e){return[FILM,FILM_LIGHT]}};
 const LOGO='assets/al/intro/logo.webp';

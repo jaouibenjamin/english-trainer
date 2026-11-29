@@ -52,9 +52,10 @@ The platform is **ניצני אופק**. The closing title, "ברוכים הבא
   way from a native-size master; it is not in the repo (too large, not played).
 - The player (`js/intro.js`, `films()`) chooses by the screen. The film fills it with `object-fit: contain`, so it
   needs (drawn width) x (device pixel ratio) pixels across.
-  - 600 or more (every 2x or 3x phone, a 1.5x tablet): the 720 film (`FILM_HD`, from the designer's art PR; empty
-    until then), then 540, then light.
-  - Otherwise: 540, then light.
+  - The tiers are a small table in `js/intro.js`, `TIERS`, best first: [the screen's pixels at least, file]. Adding
+    or removing a tier is one line, and a tier whose file is empty is skipped. The designer fixes the list. Today it
+    is 600 → the 720 film (empty until the designer's art PR), 0 → 540.
+  - The choice is the first tier the screen reaches, then every smaller one, then light.
   - The connection lowers this only when the browser says it is slow (2g, 3g) or data saving is on: then light only.
     A browser that says nothing (Safari, so every iPhone) gets what its screen wants. Before the owner's iPhone test
     (2026-11-29), a browser that said nothing got the light film, which looked blurred on a 3x screen.

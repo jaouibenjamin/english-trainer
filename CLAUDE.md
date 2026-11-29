@@ -30,6 +30,7 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
 
 - Static site on GitHub Pages. Vanilla JS ES modules, no build step, relative URLs. Hebrew RTL with LTR English runs.
 - Portrait first (390x844, 360x740). Laptops show the portrait board centred.
+- Minimum devices (owner, 2026-11-29): current Android phones (Chrome) and iPhone 14 and up; test sizes 360x740, 360x800, 390x844, 412x915, 430x932.
 - Backend: Google Apps Script + Google Sheet (`backend/Code.gs`), URL in `config.js`. Actions register, login, save, board, teacher, reset. Salted SHA-256 PIN, lockouts, roster tab. The whole pupil state is stored as one JSON blob per pupil (`pack()` / `merge()` in `js/state.js`). Being replaced, see `docs/PLAN.md`.
 - Pages:
   - `index.html` + `js/main.js`: the island game (English), Fraction Bay (math, `js/math.js`, `mdata.js`, `msling.js`, `mui.js`), and the mock exam (`js/mock.js`, `js/xdata.js`).
