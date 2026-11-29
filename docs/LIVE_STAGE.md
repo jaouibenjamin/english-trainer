@@ -111,7 +111,7 @@ The import of the first plan (the Sheet's CSV, `tools/migrate_sheet.py`, `--wrap
 | # | When | Check | If not |
 |---|---|---|---|
 | G1 | after school | **Counted equals played, per pupil**: SQL "day 1" below. Every row's `diff` is 0. | Any row not 0: send the lead the row numbers (no names). Above a few rows: F1 rollback. |
-| G2 | during the lesson | **Sign-in headroom from the school's one address**: SQL "ip_hour" below. The highest count stays well under `ip_hour` (120). | Above 100: tell the lead the same day. |
+| G2 | during the lesson | **Sign-in headroom from the school's one address**: SQL "ip_hour" below. The highest count stays well under `ip_hour` (3,000 since 0010, on purpose: one address carries a grade, `docs/PHASE4.md`). | Above 100: tell the lead the same day. |
 | G3 | after school | **Free plan**: Supabase → Reports / Usage: database size under 350 MB (where the brake starts); Edge Function calls and monthly active users far below the free limits. Also `select * from public.backend_health` as the teacher: `warn` is false. | Above half of any limit after one day: tell the lead before day 2. |
 | G4 | after two weeks | The way back closes. The owner switches the Sheet off (his own step: this team never edits `backend/Code.gs` or the Sheet) and deletes the Sheet's copy of the class on the date given in the note for parents. | — |
 
