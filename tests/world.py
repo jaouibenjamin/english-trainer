@@ -71,6 +71,15 @@ async def to_path(pg, isl):
     await pg.evaluate(f"location.hash='island/{isl}'"); await pg.wait_for_selector('.w-path .w-st')
 
 
+def walkers():
+    """every character has its path walker (assets/al/walk/, the designer's 192 x 256 full-body still), named in js/world_art.js"""
+    art = open(os.path.join(P.ROOT, 'js', 'world_art.js'), encoding='utf-8').read()
+    ids = sorted(set(re.findall(r"'av/([a-z-]+)':", art)))
+    walk = dict(re.findall(r"'walk/([a-z-]+)':'([^']+)'", art))
+    bad = [i for i in ids if i not in walk or not os.path.isfile(os.path.join(P.ROOT, walk[i]))]
+    check('every character has its path walker (walk/<id> in world_art.js, the file in assets/al/walk/)', len(ids) == 30 and not bad and len(walk) == 30, bad)
+
+
 def thumbs():
     """every character in js/world_art.js has its thumbnail, made by tools/avthumb.py (credited in assets/credits_extra.tsv)"""
     art = open(os.path.join(P.ROOT, 'js', 'world_art.js'), encoding='utf-8').read()
@@ -90,7 +99,7 @@ async def flag_off(b, w, h, errs):
     got = [u for u, _ in reqs if any(u.endswith(f) for f in WORLD_FILES)]
     check(f'[{tag}] none of the new world is fetched', not got, got)
     ls = await pg.evaluate(LS)
-    check(f'[{tag}] nothing of it is stored', 'wi_world' not in ls, list(ls))
+    check(f'[{tag}] nothing of it is stored (no wi_world, no wi_walk)', 'wi_world' not in ls and 'wi_walk' not in ls, list(ls))
     await c.close()
 
 
@@ -807,7 +816,7 @@ async def island_path(b, errs):
         check(f'[{tag}] the stones are the levels in order, with the names and sub-lines of today\'s list', [x['to'] for x in g['st']] == ['play/1/sling', 'play/1/listen', 'play/1/read', 'play/1/bridge'] and [x['name'] for x in g['st']] == NAMES and [x['sub'] for x in g['st']] == SUBS and not g['list'], g['st'])
         check(f'[{tag}] labels never below 15 px, and no two labels overlap', all(x['fs'] >= 15 for x in g['st']) and not g['clash'], [(x['fs'], x['plate']) for x in g['st']])
         check(f'[{tag}] a dotted line joins the stones: gold up to the glowing stone (3 stones), dim after it (2)', g['line'] == {'lit': 3, 'dim': 2}, g['line'])
-        check(f'[{tag}] the glowing stone pulses; the character is a 52 px token', g['glow'] == 'wglow' and g['wk'] == [52, 52], (g['glow'], g['wk']))
+        check(f'[{tag}] the glowing stone pulses; the character is its small full-body figure (48 x 64)', g['glow'] == 'wglow' and g['wk'] == [48, 64], (g['glow'], g['wk']))
         check(f'[{tag}] played stones lit, the first not played glowing, the rest open (no level is locked today)', [x['state'] for x in g['st']] == ['done', 'done', 'current', 'open'], [x['state'] for x in g['st']])
         check(f'[{tag}] every stone at least 48 px, every stone and its name on the screen', all(x['w'] >= 48 and x['h'] >= 48 and x['in'] for x in g['st']), g['st'])
         check(f'[{tag}] the character stands on the glowing stone', g['near'] is True, g['near'])
@@ -816,6 +825,41 @@ async def island_path(b, errs):
         if w == 390:
             await P.shot(pg, 'world-path-390x844')
         await c.close()
+    # the owner's wish: after a level the character is seen travelling to the next stone. The device remembers the stone
+    # it showed last (wi_walk, per pupil and island); coming back with the current stone further on, it hops there
+    WK = """(()=>{const w=document.querySelector('.w-walker'),r=w.getBoundingClientRect(),c=[...document.querySelectorAll('.w-path .w-st')].map(b=>{const q=b.getBoundingClientRect();return q.left+q.width/2});
+      const x=r.left+r.width/2;let k=0,d=1e9;c.forEach((cx,i)=>{if(Math.abs(cx-x)<d){d=Math.abs(cx-x);k=i}});return {k,d:Math.round(d),walking:w.classList.contains('is-walking'),x:Math.round(x)}})()"""
+    c, pg, reqs = await page(b, 390, 844, errs, st)
+    await pg.add_init_script(seed + ";if(!sessionStorage.w){sessionStorage.w=1;localStorage.setItem('wi_walk',JSON.stringify({'local:1':0}))}")
+    await to_path(pg, 1)
+    a0 = await pg.evaluate(WK); w0 = await pg.evaluate('window.__world.path.from')
+    await pg.wait_for_timeout(350 + 560 + 150)
+    a1 = await pg.evaluate(WK)
+    await pg.wait_for_timeout(900)
+    a2 = await pg.evaluate(WK); kept = await pg.evaluate("JSON.parse(localStorage.getItem('wi_walk'))")
+    check('coming back after levels: the character starts on the stone it was on last time (stone 1)', w0 == 0 and a0['k'] == 0 and a0['d'] < 6, [w0, a0])
+    check('it hops along the path, stone by stone: on stone 2 after one hop, still walking', a1['k'] == 1 and a1['walking'], a1)
+    check('and stops on the current stone (3), standing still; the device now remembers stone 3', a2['k'] == 2 and a2['d'] < 6 and not a2['walking'] and kept == {'local:1': 2}, [a2, kept])
+    await c.close()
+    c, pg, reqs = await page(b, 390, 844, errs, st)
+    await pg.add_init_script(seed + ";if(!sessionStorage.w){sessionStorage.w=1;localStorage.setItem('wi_walk',JSON.stringify({'local:1':0}))}")
+    await to_path(pg, 1); await pg.wait_for_timeout(500)
+    dt = await tap_to_open(pg, '.w-st[data-to="play/1/sling"]', 'play/1/sling')
+    check('a tap while it is arriving: no wait, that level opens at once', dt < 400, round(dt))
+    await c.close()
+    c, pg, reqs = await page(b, 390, 844, errs, st)
+    await pg.emulate_media(reduced_motion='reduce')
+    await pg.add_init_script(seed + ";if(!sessionStorage.w){sessionStorage.w=1;localStorage.setItem('wi_walk',JSON.stringify({'local:1':0}))}")
+    await to_path(pg, 1); await pg.wait_for_timeout(200)
+    a = await pg.evaluate(WK)
+    check('reduced motion: no walk, the character is simply on the current stone', a['k'] == 2 and not a['walking'], a)
+    await c.close()
+    c, pg, reqs = await page(b, 390, 844, errs, st)
+    await pg.add_init_script(seed)
+    await to_path(pg, 1); await pg.wait_for_timeout(200)
+    a = await pg.evaluate(WK)
+    check('a first visit (nothing remembered): the character is on the current stone, no walk, and the stone is remembered', a['k'] == 2 and not a['walking'] and await pg.evaluate("JSON.parse(localStorage.getItem('wi_walk'))") == {'local:1': 2}, a)
+    await c.close()
     # a tap: the character walks (under 0.6 s), then the tapped level opens
     c, pg, reqs = await page(b, 390, 844, errs, st)
     await pg.add_init_script(seed)
@@ -1135,6 +1179,7 @@ async def finished(b, errs):
 
 async def main():
     thumbs()
+    walkers()
     procs = P.start_servers(mock=True)      # its own servers on free ports (tests/play.py)
     errs = []
     try:
