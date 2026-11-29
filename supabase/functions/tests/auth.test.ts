@@ -1,6 +1,6 @@
 // The four functions against a local PostgreSQL. Run with: python3 tests/functions.py (from the repo root).
 // Every name, code and address here is made up.
-import { asUser, clock, DAY, deps, e, eq, freshIp, HOUR, log, MIN, newClass, ok, pepper, pupilId, recOtc, recPic, reg, reset, saves, SCHOOL, settings, sql, user } from "./helpers.ts";
+import { asUser, clock, DAY, deps, e, eq, freshIp, HOUR, log, MIN, newClass, ok, pepper, pupilId, recOtc, recPic, reg, reset, saves, SCHOOL, sessions, settings, sql, user } from "./helpers.ts";
 import { kdf, legacySheetHash, stats, tag } from "../_shared/crypto.ts";
 import { adminClass, type Body, locked, login, register, type Reply, StepError, teacherReset, wrapLegacy } from "../_shared/core.ts";
 import { addressBucket, clientIp, errorWords, handler } from "../_shared/http.ts";
@@ -521,6 +521,44 @@ T("pupils from the Sheet: the old hash is wrapped, the old code is verified, and
   clock.ms += 31 * DAY;
   eq(e(await recPic(c, "Eden", [3, 11], "5839", [7, 2], freshIp())), "ok", "and the pictures chosen in that step recover the account");
   clock.ms += 2 * DAY;
+});
+
+T("0013 fallback: where the platform refuses to remove Auth's password, the user is linked, and replaced at each code sign-in", async () => {
+  const su = Deno.env.get("WI_PG_SUPER");
+  if (!su) return;
+  const { default: postgres } = await import("npm:postgres@3.4.7");
+  const admin = postgres({ path: Deno.env.get("WI_PG_SOCKET")!, user: su, database: "wi_test", max: 1, onnotice: () => {} });
+  // the platform's refusal, imitated: removing a password from a label user fails with insufficient_privilege
+  await admin.unsafe(`create function public.wi_test_refuse_clear() returns trigger language plpgsql as $f$ begin
+      if old.email like 'p-%@pupils.invalid' and coalesce(old.encrypted_password, '') <> '' and coalesce(new.encrypted_password, '') = ''
+      then raise exception 'refused' using errcode = '42501'; end if; return new; end $f$;
+    create trigger wi_test_refuse_clear before update on auth.users for each row execute function public.wi_test_refuse_clear()`);
+  try {
+    const c = await newClass();
+    const r = await reg(c, "Kept", "4827");
+    ok(r.ok, "registration still works: the refusal is caught, the user is linked");
+    eq((await sql`select coalesce(encrypted_password, '') <> '' as kept from auth.users where id = ${user(r)}`)[0].kept, true, "its password stays (the platform refused)");
+    eq((await sql`select private.auth_user_clean(${user(r)}::uuid) as v`)[0].v, false, "so it is not clean");
+    clock.ms += MIN;
+    const again = await log(c, "Kept", "4827", { ip: freshIp() });
+    ok(e(again) === "ok" && user(again) !== user(r), "the next code sign-in replaces it with a new user (the old session ends: the cost of this path)");
+    eq((await sql`select count(*)::int as n from auth.users where id = ${user(r)}`)[0].n, 0, "the old user is deleted");
+    ok(await saves(user(again)), "the new session works");
+  } finally {
+    await admin.unsafe("drop trigger wi_test_refuse_clear on auth.users; drop function public.wi_test_refuse_clear()");
+    await admin.end();
+  }
+});
+
+T("0014: a pupil is linked only to a pupil's sign-in user, never to a teacher's or anyone else's", async () => {
+  const c = await newClass();
+  const pid = (await sql`insert into public.pupils (class_id, display_name) values (${c.id}, 'Linkme') returning id`)[0].id;
+  const teacher = (await sql`insert into auth.users (email) values ('teacher14@test.invalid') returning id`)[0].id;
+  eq((await sql`select private.link_auth_user(${pid}::uuid, ${teacher}::uuid) as v`)[0].v, null, "a teacher's user: not linked");
+  eq((await sql`select auth_user_id from public.pupils where id = ${pid}`)[0].auth_user_id, null, "the pupil stays unlinked");
+  const label = (await sessions.create()).id;
+  eq((await sql`select private.link_auth_user(${pid}::uuid, ${label}::uuid) as v`)[0].v, label, "a pupil's label user: linked");
+  await sql`delete from auth.users where id in (${teacher}, ${label})`;
 });
 
 T("0013: the auth user as Supabase Auth makes it (a random password, then updates) is accepted, sealed, and still frozen", async () => {

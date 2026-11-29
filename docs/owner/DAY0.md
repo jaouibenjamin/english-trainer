@@ -255,18 +255,30 @@ Step 8 of every `real` run makes a throwaway class `roundtrip <6 letters and dig
 made-up pupil in and out, and deletes it all again. The tool first checks that the class it is about to delete is
 exactly that class (its name, no teacher), so it can never delete the Trial or a real class. If a run was stopped
 half-way, or the delete was refused, the next run says `a throwaway class of an earlier run is still there:
-roundtrip …` and leaves it alone. Delete it by hand in Supabase → SQL editor, with the name the run printed, as one
-piece:
+roundtrip …` and leaves it alone. Delete it by hand in Supabase → SQL editor, as one piece.
+
+Type the class name once, on the first line; every line after it uses it:
 
 ```sql
 begin;
-select private.delete_pupil(p.id, p.class_id, null) from public.pupils p join public.classes c on c.id = p.class_id
- where c.name = 'roundtrip 1a2b3c' and c.kind = 'class';
-delete from private.auth_attempts    where class_id in (select id from public.classes where name = 'roundtrip 1a2b3c' and kind = 'class');
-delete from private.auth_buckets     where class_id in (select id from public.classes where name = 'roundtrip 1a2b3c' and kind = 'class');
-delete from private.auth_lock_events where class_id in (select id from public.classes where name = 'roundtrip 1a2b3c' and kind = 'class');
-delete from public.classes c where c.name = 'roundtrip 1a2b3c' and c.kind = 'class'
-   and not exists (select 1 from public.teachers t where t.class_id = c.id);
+select set_config('wi.rt', 'roundtrip 1a2b3c', true);   -- the name the run printed
+-- the same check as the tool's: exactly that name, a real class, in grade roundtrip, with no teacher; else nothing happens
+do $$ begin
+  if (select count(*) from public.classes c join private.grades g on g.id = c.grade_id
+       where c.name = current_setting('wi.rt') and c.name like 'roundtrip %' and c.kind = 'class' and g.label = 'roundtrip'
+         and not exists (select 1 from public.teachers t where t.class_id = c.id)) <> 1 then
+    raise exception 'not a round-trip class: nothing deleted';
+  end if;
+end $$;
+create temp table wi_rt on commit drop as
+  select c.id, c.grade_id from public.classes c where c.name = current_setting('wi.rt') and c.kind = 'class';
+select private.delete_pupil(p.id, p.class_id, null) from public.pupils p where p.class_id = (select id from wi_rt);
+delete from private.auth_attempts    where class_id = (select id from wi_rt);
+delete from private.auth_buckets     where class_id = (select id from wi_rt);
+delete from private.auth_lock_events where class_id = (select id from wi_rt);
+delete from public.classes where id = (select id from wi_rt);
+delete from private.grades g where g.id = (select grade_id from wi_rt)
+   and not exists (select 1 from public.classes c where c.grade_id = g.id);
 commit;
 ```
 
