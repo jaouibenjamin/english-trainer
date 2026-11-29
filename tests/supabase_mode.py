@@ -370,6 +370,13 @@ async def main():
             check('with the design flag: the character this pupil chose on this device is in the pill', '/av/fox' in src or 'fox' in src.split('/')[-1], src)
             await pg.goto(PAGE + '?ds=1#map'); await pg.wait_for_selector('.si-who', timeout=8000); await pg.wait_for_timeout(300)
             check('the map: one pill, with the character', await pg.locator('.si-who').count() == 1 and await pg.locator('.si-who .si-av').count() == 1)
+            # the home hub (js/hub.js, ?hub=1 with the new look): the pill on top, above the status strip; the class board in the bar
+            await pg.goto(PAGE + '?ds=1&hub=1#title'); await pg.wait_for_selector('.scr.hub .hub__top .si-who .si-av', timeout=8000)
+            m = await pg.evaluate("(()=>{const p=document.querySelector('.hub__top .si-titletop'),s=document.querySelector('.hub__strip');return {n:document.querySelectorAll('.si-who').length,first:p&&p.parentNode.firstElementChild===p,above:p&&s&&p.getBoundingClientRect().bottom<=s.getBoundingClientRect().top+1,board:!!document.querySelector('.hub__tab[data-hub-to=\"board\"]'),hero:(document.querySelector('.hub__hero')||{}).src||''}})()")
+            check('the hub: one pill with the character, on top of the status strip; the class board in the bar; the fox as the backdrop', m['n'] == 1 and m['first'] and m['above'] and m['board'] and '/hero/fox.' in m['hero'], m)
+            await pg.locator('.hub__tab[data-hub-to="board"]').click(); await pg.wait_for_function("location.hash==='#board'", timeout=5000)
+            check('the hub\'s טבלה tab: the class board', await pg.evaluate('location.hash') == '#board')
+            await pg.goto(PAGE + '?hub=0#title'); await pg.wait_for_selector('.scr.title', timeout=8000)
             # the map: the pill in its own row under the header (docs/SIGNIN.md), at every width, in both looks
             for ds in ('?ds=1', '?ds=0'):
                 for w, h in ((390, 844), (360, 740), (360, 640), (320, 568)):
