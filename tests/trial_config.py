@@ -104,12 +104,13 @@ async def main():
             pg = await c.new_page(); await pg.goto(PAGE + '#map'); await pg.wait_for_selector('.scr, .si'); await pg.wait_for_timeout(500)
             check('the same device without ?new=1: still in the trial', await mode(pg) == 'supabase')
             had = await pg.evaluate("!!localStorage.getItem('wi-new-v1')")   # the trial's record, written by the sign-in
+            await pg.evaluate('localStorage.setItem("wi-si-form",JSON.stringify({c:"EN-0000",f:"first_initial"}))')   # a class's form, as js/signin.js keeps it
             await pg.close()
             n0 = len(hits)
             pg = await c.new_page(); await pg.goto(PAGE + '?new=0#map'); await pg.wait_for_selector('.scr, .si'); await pg.wait_for_timeout(800)
             check('?new=0: the device leaves the trial, is on the Sheet again, and its session is ended', await mode(pg) == 'sheet' and await pg.evaluate("localStorage.getItem('wi_new')") is None and any(h.startswith('/auth/v1/logout') for h in hits[n0:]), hits[n0:])
-            left = await pg.evaluate("Object.keys(localStorage).filter(k=>k==='wi-new-v1'||k.startsWith('wi-sb-'))")
-            check('review of #121: ?new=0 leaves nothing of the trial on the device (its record wi-new-v1, with a first name and ids, goes too)', had and left == [], [had, left])
+            left = await pg.evaluate("Object.keys(localStorage).filter(k=>k==='wi-new-v1'||k==='wi-si-form'||k.startsWith('wi-sb-'))")
+            check('review of #121: ?new=0 leaves nothing of the trial on the device (its record wi-new-v1, with a first name and ids, and the class form wi-si-form go too)', had and left == [], [had, left])
             await c.close()
 
             # review of #117: ?new=1 leaves no trace in the address; a device with the Sheet's game is asked, never switched silently
@@ -205,6 +206,59 @@ async def main():
             await pg.locator('.si-bar .wi-btn--block').first.click(); await pg.wait_for_selector('.si-err', timeout=8000)
             e = await pg.inner_text('.si-err')
             check('and the screen shows its own calm line', e == 'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.', e)
+            await c.close()
+
+            # 29.11, the owner's first try: the new look on (?ds=1) and the welcome film not seen yet in this browser. The film
+            # skips an automated browser (navigator.webdriver), so it is masked here as a real one; nothing but this page's own
+            # address is reached. Before the fix the film made the question inert and the question the film: nothing could be tapped
+            c = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
+            local = f'http://127.0.0.1:{P.PORT}/'
+            await c.route('**/*', lambda r: r.fallback() if r.request.url.startswith(local) else r.abort())
+            await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=keyed))
+            await c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false})")
+            pg = await c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.goto(PAGE + '?new=1&ds=1#map'); await pg.wait_for_selector('#wi-intro .wi-intro__skip', timeout=8000); await pg.wait_for_timeout(1500)
+            m = await pg.evaluate("(()=>{const i=document.getElementById('wi-intro'),s=i.querySelector('.wi-intro__skip').getBoundingClientRect(),h=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);return {ask:!!document.getElementById('wi-trial-ask'),introInert:i.inert||i.hasAttribute('inert'),skipHit:!!h&&!!h.closest('.wi-intro__skip')}})()")
+            check('a real browser, the new look, the film not seen: the film first, the question waits; the film can be tapped', not m['ask'] and not m['introInert'] and m['skipHit'], m)
+            await pg.locator('#wi-intro .wi-intro__skip').tap(); await pg.wait_for_selector('#wi-trial-ask', timeout=8000); await pg.wait_for_timeout(600)
+            m = await pg.evaluate("(()=>{const d=document.getElementById('wi-trial-ask'),r=d.querySelector('[data-ask=\"go\"]').getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {inert:d.inert||d.hasAttribute('inert'),hit:!!h&&!!h.closest('[data-ask=\"go\"]'),film:!!document.getElementById('wi-intro')}})()")
+            check('the film skipped: the question comes, not inert, its button takes the tap', not m['inert'] and m['hit'] and not m['film'], m)
+            await pg.locator('#wi-trial-ask [data-ask="go"]').tap(); await pg.wait_for_selector('.si', timeout=8000)
+            check('"להמשיך לניסיון" works: the device joins the trial and the sign-in opens; no page error', await pg.evaluate("localStorage.getItem('wi_new')") == '1' and not errs, errs[:2])
+            await c.close()
+            # the film's file never arrives (js/intro.js fails): dsflag lets the cover go after 4 s, and the question comes then
+            c = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
+            await c.route('**/*', lambda r: r.fallback() if r.request.url.startswith(local) and '/js/intro.js' not in r.request.url else r.abort())
+            await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=keyed))
+            await c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false})")
+            pg = await c.new_page(); await pg.goto(PAGE + '?new=1&ds=1#map')
+            await pg.wait_for_selector('#wi-trial-ask', timeout=10000)
+            m = await pg.evaluate("(()=>{const d=document.getElementById('wi-trial-ask');return {inert:d.inert||d.hasAttribute('inert'),open:document.documentElement.classList.contains('wi-intro-open')}})()")
+            check('the film never arrives: the question still comes (after the 4 s fallback), not inert', not m['inert'] and not m['open'], m)
+            await c.close()
+            # review of #154: the film's file comes 6 s late (a slow line), after dsflag's 4 s fallback opened the question
+            c = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
+            async def late(r):
+                if not r.request.url.startswith(local): return await r.abort()
+                if '/js/intro.js' in r.request.url: await asyncio.sleep(6)
+                await r.fallback()
+            await c.route('**/*', late)
+            await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=keyed))
+            await c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false})")
+            pg = await c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.add_init_script("window.__seen=[];new MutationObserver(()=>{for(const id of ['wi-trial-ask','wi-intro'])if(document.getElementById(id)&&!__seen.includes(id))__seen.push(id)}).observe(document,{childList:true,subtree:true})")
+            await pg.goto(PAGE + '?new=1&ds=1#map')
+            await pg.wait_for_selector('#wi-intro .wi-intro__skip', timeout=15000)
+            seen = await pg.evaluate('__seen')
+            check('the film 6 s late: the question was open first, then the film came (the case of the review)', seen == ['wi-trial-ask', 'wi-intro'], seen); await pg.wait_for_timeout(1500)
+            m = await pg.evaluate("(()=>{const i=document.getElementById('wi-intro'),s=i.querySelector('.wi-intro__skip').getBoundingClientRect(),h=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);return {ask:!!document.getElementById('wi-trial-ask'),introInert:i.inert||!!i.closest('[inert]'),skipHit:!!(h&&i.contains(h)),ask0:sessionStorage.getItem('wi_new_ask'),behind:[...document.body.children].filter(c=>c!==i&&!c.inert).map(c=>c.tagName+'#'+c.id)}})()")
+            check('the film 6 s late: the question steps aside (still asked), the film takes the tap, the page behind stays inert', not m['ask'] and not m['introInert'] and m['skipHit'] and m['ask0'] == '1' and not m['behind'], m)
+            await pg.locator('#wi-intro .wi-intro__skip').tap(); await pg.wait_for_selector('#wi-trial-ask', timeout=8000); await pg.wait_for_timeout(700)
+            m = await pg.evaluate("(()=>{const d=document.getElementById('wi-trial-ask'),r=d.querySelector('[data-ask=\"stay\"]').getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {inert:d.inert||!!d.closest('[inert]'),hit:!!(h&&d.contains(h)),open:document.documentElement.classList.contains('wi-intro-open'),n:document.querySelectorAll('#wi-trial-ask').length}})()")
+            check('the film 6 s late, then closed: the question comes back once, not inert, its button takes the tap', not m['inert'] and m['hit'] and not m['open'] and m['n'] == 1, m)
+            await pg.locator('#wi-trial-ask [data-ask="stay"]').tap(); await pg.wait_for_timeout(900)
+            m = await pg.evaluate("(()=>({ask:!!document.getElementById('wi-trial-ask'),inert:[...document.body.children].filter(c=>c.inert||c.hasAttribute('inert')).map(c=>c.tagName+'#'+c.id),q:sessionStorage.getItem('wi_new_ask')}))()")
+            check('the film 6 s late: "חזרה למשחק הרגיל" closes it and gives the whole page back; no page error', not m['ask'] and not m['inert'] and m['q'] is None and not errs, (m, errs[:2]))
             await c.close()
             await b.close()
     finally:

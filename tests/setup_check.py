@@ -18,7 +18,7 @@ and that a second run changes nothing and says so; that a paused project, a regi
 public schema that is not ours, or a wrong confirmation stops it before any write; that a refused legacy key falls
 back to the secret key. It also reads the workflow: dispatch only, the owner and game/main only, contents: read,
 actions pinned by commit, the CLI pinned by checksum, inputs passed through env, the secrets only in the setup step."""
-import glob, hashlib, json, os, re, secrets, subprocess, sys, tempfile, threading
+import glob, hashlib, json, os, re, secrets, signal, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'db'))
 import pg
@@ -67,6 +67,13 @@ class Fake:
         self.publishable = 'pk_' + secrets.token_hex(20)
         self.accept = {self.secret_key} if kw.get('legacy_refused') else {self.service, self.secret_key}
         self.codes, self.log = [], []
+        self.rt, self.rt_tokens, self.rt_fail = {}, [], None      # the sign-in round trip (step 8): code -> class, tokens handed out
+        self.rt_hijack = None    # an id admin-class answers instead of the class it made (review of #157: the cleanup must refuse it)
+        self.rt_stray = False    # the login fails after Auth made a user it never linked
+        self.rt_pw = False       # the new sign-in user keeps a password (0013 could not remove it)
+        self.rt_cancel = False   # the workflow is cancelled (SIGTERM to the tool) while the sign-in step waits
+        self.child = None        # the tool's process during a run (setup_check's run())
+        self.rt_cancel2 = False  # and a second SIGTERM while the cleanup runs (GitHub sends it 7.5 s after SIGINT)
         self.vault_broken = False
         self.requests = []
         self.garbage = kw.get('garbage', False)
@@ -77,11 +84,16 @@ class Fake:
     def sql(self, q):
         if self.vault_broken and ('vault.create_secret(' in q or 'vault.update_secret(' in q):
             return 400, {'message': 'ERROR: the stand-in Vault is broken on purpose'}
+        if self.rt_cancel2 and 'private.delete_pupil' in q and self.child:
+            os.kill(self.child.pid, signal.SIGTERM)          # the second cancel, while the cleanup's request is under way
+            time.sleep(0.5)
         rows, err = self.db.psql(q, user='supabase_admin')
         if err and 'ERROR' in err:
             return 400, {'message': err.strip().splitlines()[-1]}
         if q.lstrip().lower().startswith("select coalesce(json_agg(wi_row)"):
             return 201, [{'rows': '\n'.join(r[0] for r in rows) if rows else '[]'}]     # psql splits a multi-line value
+        if any(c in q for c in self.rt.values()):    # step 8's own class, made and deleted in the same run: not a change
+            return 201, []
         self.log.append(('sql', q.strip()[:60], self.ntables()))
         return 201, []
 
@@ -145,6 +157,10 @@ class Fake:
             if key not in self.accept or 'admin-class' not in self.functions:
                 return 403, {'ok': False, 'e': 'forbidden'}
             code = ''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(8))
+            if body.get('name', '').startswith('roundtrip '):        # step 8's throwaway class: made and deleted again
+                cid = self.db.psql(f"select private.class_create('{body['name']}', '{body['grade']}', '{secrets.token_hex(32)}')", user='supabase_admin')[0][0][0]
+                self.rt[code] = cid
+                return 200, {'ok': True, 'class_id': self.rt_hijack or cid, 'class_code': code}
             self.codes.append(code)
             if body['action'] == 'rotate':
                 self.db.psql(f"select private.class_rotate('{body['class_id']}'::uuid, '{secrets.token_hex(32)}')", user='supabase_admin')
@@ -153,6 +169,36 @@ class Fake:
             cid = self.db.psql(f"select private.class_create('{body['name']}', '{body['grade']}', '{secrets.token_hex(32)}')", user='supabase_admin')[0][0][0]
             self.log.append(('class', body['name'], self.ntables()))
             return 200, {'ok': True, 'class_id': cid, 'class_code': code}
+        if method == 'POST' and p in ('/functions/v1/pupil-register', '/functions/v1/pupil-login', '/functions/v1/pupil-recover'):
+            fn = p.rsplit('/', 1)[1]
+            if headers.get('apikey') != self.publishable or 'authorization' in headers:
+                return 401, {'message': 'the phone sends the publishable key as apikey only'}
+            if self.rt_cancel and fn == 'pupil-login':
+                os.kill(self.child.pid, signal.SIGTERM)      # this run's own child process, by its pid
+                time.sleep(1)
+                return 500, {'ok': False, 'e': 'server'}
+            if self.rt_stray and fn == 'pupil-login':
+                self.db.psql("insert into auth.users (email) values ('p-' || gen_random_uuid() || '@pupils.invalid')", user='supabase_admin')
+                return 500, {'ok': False, 'e': 'server'}
+            if self.rt_fail == fn:
+                return 500, {'ok': False, 'e': 'server'}
+            n = int(self.db.psql('select pic_count from private.settings', user='supabase_admin')[0][0][0])
+            for k in ('pictures', 'new_pictures'):
+                if k in body and len(body[k]) != n:
+                    return 200, {'ok': False, 'e': 'input'}
+            cid = self.rt.get(body.get('class_code'))
+            if not cid:
+                return 200, {'ok': False, 'e': 'class'}
+            if fn == 'pupil-register':           # what the real function leaves behind: a pupil, its sign-in user, an attempt
+                pw = "'$2a$10$kept'" if self.rt_pw else 'null'
+                self.db.psql(f"""with u as (insert into auth.users (email, encrypted_password) values ('p-' || gen_random_uuid() || '@pupils.invalid', {pw}) returning id)
+                    insert into public.pupils (class_id, display_name, auth_user_id) select '{cid}', 'Roundtrip', id from u;
+                    insert into private.auth_attempts (class_id, kind, outcome) values ('{cid}', 'register', 'ok')""", user='supabase_admin')
+            elif not self.db.psql(f"select 1 from public.pupils where class_id = '{cid}'", user='supabase_admin')[0]:
+                return 200, {'ok': False, 'e': 'pin'}
+            tok = ['rt-' + secrets.token_hex(12) for _ in range(3)]
+            self.rt_tokens += tok
+            return 200, {'ok': True, 'session': {'access_token': tok[0], 'refresh_token': tok[1]}, 'device_token': tok[2]}
         if method == 'POST' and p == '/_fake/db_push':
             return 200, self.db_push()
         if method == 'POST' and p == '/_fake/deploy':
@@ -195,9 +241,16 @@ def run(srv, fake, confirm='setup trial', extra=(), ref=REF):
     env = dict(os.environ, WI_FAKE_API=url, WI_FAKE_CLI_LOG=log)
     env['SUPABASE_ACCESS_TOKEN'], env['SUPABASE_DB_PASSWORD'] = fake.token, fake.dbpw          # made-up values (fresh())
     env.pop('HTTPS_PROXY', None); env.pop('https_proxy', None)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'supabase_setup.py'), '--dry-run', '--confirm', confirm, '--ref', ref,
-                        '--api', url, '--project-url', url, '--cli', os.path.join(ROOT, 'tests', 'setup_fake_cli.py')] + list(extra),
-                       env=env, capture_output=True, text=True, timeout=600)
+    # Popen, so the stand-in can signal exactly this child (a cancel), never a process found by its name
+    child = subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'supabase_setup.py'), '--dry-run', '--confirm', confirm, '--ref', ref,
+                              '--api', url, '--project-url', url, '--cli', os.path.join(ROOT, 'tests', 'setup_fake_cli.py')] + list(extra),
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    fake.child = child
+    try:
+        out, err = child.communicate(timeout=600)
+    finally:
+        fake.child = None
+    r = subprocess.CompletedProcess(child.args, child.returncode, out, err)
     cli = [json.loads(ln) for ln in open(log, encoding='utf-8')] if os.path.exists(log) else []
     return r, cli
 
@@ -220,7 +273,7 @@ def leaks(out, values):
 
 
 def secrets_of(fake):
-    return [fake.token, fake.dbpw, fake.service, fake.secret_key, fake.secrets.get('PUPIL_PEPPER', '')] + fake.codes
+    return [fake.token, fake.dbpw, fake.service, fake.secret_key, fake.secrets.get('PUPIL_PEPPER', '')] + fake.codes + list(fake.rt) + fake.rt_tokens
 
 
 def fresh():
@@ -242,6 +295,9 @@ def fresh():
         v = db.psql('select string_agg(version, \',\' order by version) from supabase_migrations.schema_migrations', user='supabase_admin')[0][0][0]
         want = ','.join(os.path.basename(f).split('_')[0] for f in sorted(glob.glob(os.path.join(ROOT, 'supabase', 'migrations', '*.sql'))))
         check(f'migrations {want} applied through the CLI (link, then db push confirmed)', v == want and ['link', '--project-ref', REF] in cli, (v, cli[:2]))
+        w = want.split(',')
+        check('the log says which migrations this run added, after a stable start the docs quote',
+              f'migrations {w[0]} to {w[-1]} applied; new in this run: {", ".join(w)}' in out, [l for l in out.splitlines() if 'migrations' in l])
         n = db.psql('select (select count(*) from public.items), (select count(*) from public.levels), (select raw_days from private.settings)', user='supabase_admin')[0][0]
         check('catalog seeded (88 items, 39 levels) and raw_days 30', n == ['88', '39', '30'], n)
         pep = fake.secrets.get('PUPIL_PEPPER', '')
@@ -263,6 +319,14 @@ def fresh():
               'server keys, pepper, class code only on ::add-mask:: lines',
               not bad and all(f'::add-mask::{s}' in out for s in (fake.token, fake.dbpw, fake.service, pep, fake.codes[0] if fake.codes else '-')), bad)
         check('the log ends with the revoke reminder', 'revoke the access token' in out)
+        rt_left = lambda: db.psql("select (select count(*) from public.classes where name like 'roundtrip %'), (select count(*) from public.pupils where display_name = 'Roundtrip'), "
+                "(select count(*) from private.grades where label = 'roundtrip'), (select count(*) from auth.users u where not exists (select 1 from public.pupils p where p.auth_user_id = u.id)), "
+                "(select count(*) from private.auth_attempts a where not exists (select 1 from public.classes c where c.id = a.class_id))", user='supabase_admin')[0]
+        check('step 8: register, sign in and "I forgot my code" through the functions, each PASS, with the publishable key alone',
+              all(f'  {x}: PASS' in out for x in ('register', 'sign in', 'I forgot my code')) and len(fake.rt) == 1, out[out.find('8. a sign-in'):][:400])
+        check('step 8 leaves nothing: no throwaway class, pupil, grade, sign-in user or attempt', rt_left() == [['0', '0', '0', '0', '0']], rt_left())
+        check('step 8 says, yes or no only, that the new sign-in user holds no password (0013)', '  the sign-in user holds no password: yes' in out)
+        check('step 8 shows no class code, session or device token (masked, never printed)', not [t for t in list(fake.rt) + fake.rt_tokens if t in out.replace('::add-mask::' + t, '')])
         n_writes = len(fake.log)
         r2, cli2 = run(srv, fake)
         out2 = r2.stdout + r2.stderr
@@ -270,6 +334,69 @@ def fresh():
               and not [c for c in cli2 if c[:1] != ['link']] and len(fake.codes) == 1, (out2[-800:], fake.log[n_writes:], cli2))
         check('the second run leaves the pepper as it was', fake.secrets.get('PUPIL_PEPPER') == pep)
         check('the second run says where the code is (still in the Vault)', 'its code is in the Vault' in out2, out2[-600:])
+        fake.rt_fail = 'pupil-login'
+        rf, _ = run(srv, fake)
+        outf = rf.stdout + rf.stderr
+        fake.rt_fail = None
+        check('a sign-in that fails in step 8 makes the run red: the step, its HTTP status and answer word, a Next line; still cleaned up',
+              rf.returncode == 1 and '  register: PASS' in outf and '  sign in: FAIL' in outf and 'failed at sign in (HTTP 500, answer server)' in outf
+              and 'Next:' in outf and rt_left() == [['0', '0', '0', '0', '0']], (outf[-600:], rt_left()))
+        # review of #157, blocker: admin-class answers with an id that is not the class it made (here the Trial's)
+        trial = db.psql("select id from public.classes where name = 'Trial'", user='supabase_admin')[0][0][0]
+        tstate = lambda: db.psql(f"select (select count(*) from public.roster where class_id = '{trial}'), (select count(*) from public.classes where id = '{trial}')", user='supabase_admin')[0]
+        before_t = tstate()
+        fake.rt_hijack = trial
+        rh, _ = run(srv, fake)
+        outh = rh.stdout + rh.stderr
+        fake.rt_hijack = None
+        check("admin-class answering another class's id: the cleanup checks it first and deletes nothing; the run is red and names the class left",
+              rh.returncode == 1 and 'could not be deleted' in outh and 'Round-trip leftovers' in outh
+              and tstate() == before_t, outh[-500:])
+        rn, _ = run(srv, fake)
+        outn = rn.stdout + rn.stderr
+        check('the next run reports the class left behind, does not delete it, and its own round trip still passes',
+              'a throwaway class of an earlier run is still there: roundtrip ' in outn and 'Round-trip leftovers' in outn and '  I forgot my code: PASS' in outn
+              and rt_left()[0][0] == '1', (outn[-500:], rt_left()))
+        # the owner's by-hand cleanup (docs/owner/DAY0.md, "Round-trip leftovers"), run as written: on the Trial it
+        # refuses and deletes nothing; on the class left behind it deletes the class, its pupil, sign-in user, attempts, grade
+        day0 = open(os.path.join(ROOT, 'docs', 'owner', 'DAY0.md'), encoding='utf-8').read()
+        by_hand = re.search(r'## Round-trip leftovers.*?```sql\n(.*?)```', day0, re.S).group(1)
+        leftover = db.psql("select name from public.classes where name like 'roundtrip %'", user='supabase_admin')[0][0][0]
+        _, terr = db.psql(by_hand.replace('roundtrip 1a2b3c', 'Trial'), user='supabase_admin')
+        check('the by-hand cleanup in DAY0, given the Trial\'s name: refused, nothing deleted', 'not a round-trip class' in (terr or '') and tstate() == before_t, terr)
+        db.psql(by_hand.replace('roundtrip 1a2b3c', leftover), user='supabase_admin')
+        check('the by-hand cleanup in DAY0, given the left class\'s name: everything of it is gone', rt_left() == [['0', '0', '0', '0', '0']], rt_left())
+        # the picture settings are read, not assumed
+        db.psql('update private.settings set pic_count = 3, pic_choices = 12', user='supabase_admin')
+        rp, _ = run(srv, fake)
+        db.psql('update private.settings set pic_count = 2, pic_choices = 20', user='supabase_admin')
+        check("the pictures follow the project's settings (3 of 12 here)", rp.returncode == 0 and '  I forgot my code: PASS' in rp.stdout, rp.stdout[-400:])
+        # a sign-in user Auth made and never linked: counted for the owner, not deleted
+        fake.rt_stray = True
+        rs, _ = run(srv, fake)
+        fake.rt_stray = False
+        strays = db.psql("select count(*) from auth.users u where u.email like 'p-%@pupils.invalid' and not exists (select 1 from public.pupils p where p.auth_user_id = u.id)", user='supabase_admin')[0]
+        check('an unlinked sign-in user left by a failure: the run is red, the owner is told the count, it is not deleted',
+              rs.returncode == 1 and 'unlinked pupil sign-in user' in rs.stdout and strays == [['1']], (rs.stdout[-500:], strays))
+        db.psql("delete from auth.users u where u.email like 'p-%@pupils.invalid' and not exists (select 1 from public.pupils p where p.auth_user_id = u.id)", user='supabase_admin')
+        # the workflow is cancelled in the middle of step 8 (GitHub sends SIGINT, then SIGTERM)
+        fake.rt_cancel = True
+        rc, _ = run(srv, fake)
+        fake.rt_cancel = False
+        check('a cancel in the middle of step 8: the throwaway class is still deleted, then the run ends as cancelled',
+              rc.returncode != 0 and 'cancelled: the throwaway class was deleted' in rc.stdout and rt_left() == [['0', '0', '0', '0', '0']], (rc.stdout[-400:], rt_left()))
+        fake.rt_cancel = fake.rt_cancel2 = True
+        rc2, _ = run(srv, fake)
+        fake.rt_cancel = fake.rt_cancel2 = False
+        check('a second cancel while the cleanup runs is ignored: the cleanup finishes and its line is printed',
+              rc2.returncode != 0 and 'cancelled: the throwaway class was deleted' in rc2.stdout and rt_left() == [['0', '0', '0', '0', '0']], (rc2.stdout[-400:], rt_left()))
+        # the password Auth made is still there after the first sign-in
+        fake.rt_pw = True
+        rw, _ = run(srv, fake)
+        fake.rt_pw = False
+        check('a sign-in user that keeps its password: "no", and the run is red with a Next line; still cleaned up',
+              rw.returncode == 1 and '  the sign-in user holds no password: no' in rw.stdout and 'still holds the password' in rw.stdout
+              and rt_left() == [['0', '0', '0', '0', '0']], (rw.stdout[-500:], rt_left()))
         # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
         db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
         r2b, _ = run(srv, fake)

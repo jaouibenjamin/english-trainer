@@ -116,7 +116,7 @@ async def main():
             check('0012 class tab: ranked by this week (ties share the place, name order within), only pupils with points this week, the weekly line',
                   r == [['1', 'יואב\u00a0ו.', '', '50', False], ['2', 'נועה\u00a0כ.', '', '30', False], ['2', 'Testa', '', '30', True], ['4', '<b>x</b>\u00a0ק.', '', '10', False]]
                   and await pg.inner_text('.bd-note') == 'נקודות השבוע. מתחילים מחדש בכל יום ראשון.', r)
-            check('0012 class tab: the points to the next place by week, and my own all-time total', more == ['עוד 21 נקודות למקום הבא', 'סך הכול שלכם: 351 נקודות'], more)
+            check('0012 class tab: the points to the next place by week (a tie gives the place above: 50 - 30 = 20), and my own all-time total', more == ['עוד 20 נקודות למקום הבא', 'סך הכול שלכם: 351 נקודות'], more)
             reads = [l['path'] + '?' + l['query'] for l in prj.log if 'board' in l['path']]
             check('the class read names no columns and orders by the all-time points (works before and after 0012)', '/rest/v1/class_board?order=points.desc' in reads, reads)
             await shot(pg, 'b3-week-class-360')

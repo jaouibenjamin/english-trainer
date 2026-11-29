@@ -64,38 +64,42 @@ Total charged so far: **448.69** of 450. Left: 1.31. (The account charges voice 
 
 ## Jobs
 
-Batch a (in file order of `assets/al/av/`; the two not used are marked):
+The first-set portraits (batches a and g) and their tap animations (batches i and i2) were the game's characters
+until the waist-up set (batch l5) replaced them. Their 39 files left the repo after the sixth ship (#148), once no live
+page could ask for them. The rows below keep the jobs as a record of what was charged; "file removed" marks them.
+
+Batch a (in the file order `assets/al/av/` had; the two not used are marked):
 
 | Subject | Job id | Used |
 |---|---|---|
-| fox | 13666c83-348b-431b-b04d-d074564ab9fd | yes |
-| owl | dc061f6f-695e-4b6c-a996-d0b4e74350d8 | yes |
-| sea turtle | bd14c2df-0a0c-4503-913a-c618ad758171 | yes |
+| fox | 13666c83-348b-431b-b04d-d074564ab9fd | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| owl | dc061f6f-695e-4b6c-a996-d0b4e74350d8 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| sea turtle | bd14c2df-0a0c-4503-913a-c618ad758171 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | octopus, first try | c920d9d0-4534-41b0-b2d9-8af3c0efbd99 | no: big lashed eyes, read babyish |
-| shark | ebdc7601-0e4f-4db6-b376-84e91dd84f87 | yes |
-| parrot | 8182976b-36b2-49bf-9bb6-8e79477af20e | yes |
-| cat | 98c66024-7444-4d43-b85c-e32596bc0a82 | yes |
-| penguin | b06fade6-d121-4d46-ba6d-dd434c30f3bc | yes |
+| shark | ebdc7601-0e4f-4db6-b376-84e91dd84f87 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| parrot | 8182976b-36b2-49bf-9bb6-8e79477af20e | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| cat | 98c66024-7444-4d43-b85c-e32596bc0a82 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| penguin | b06fade6-d121-4d46-ba6d-dd434c30f3bc | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | round white robot | 5e24ee72-0163-4447-9719-fbeab2128607 | no: too close to well-known white game robots with a black visor |
-| robot, box head | 8e9be566-a832-4ec2-bc0a-46cbbed67678 | yes |
-| diver, brass helmet | 9ef9220a-3ee3-43b5-b9b8-1dc8cd3e07c3 | yes |
-| explorer, closed helmet | 947a73dd-7a75-4153-af79-eed8ba753557 | yes |
-| girl, curls and headband | 038b25bc-891b-4454-8816-30bc402e16d8 | yes |
-| girl, braids | e3e65a4e-765d-4e6c-a55e-bd82ecfed64a | yes |
-| girl, glasses and headphones | 29e62949-8a89-4238-b6b5-82767b20433f | yes |
-| girl, ponytail and goggles | 28c64740-7668-4b38-98e4-c4a154e32e30 | yes |
-| boy, cap | 8963b8c9-566d-48e1-af0b-6821ec7db0f8 | yes |
-| boy, curls and rain jacket | a05319fb-6024-40fa-83d0-004133d8b41f | yes |
-| boy, glasses and vest | b8ec8cff-d393-4d2c-9f4d-a7148f64e7d4 | yes |
-| boy, bandana | 431de75e-e64b-46fa-a0df-33ddf428cc62 | yes |
+| robot, box head | 8e9be566-a832-4ec2-bc0a-46cbbed67678 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| diver, brass helmet | 9ef9220a-3ee3-43b5-b9b8-1dc8cd3e07c3 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| explorer, closed helmet | 947a73dd-7a75-4153-af79-eed8ba753557 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl, curls and headband | 038b25bc-891b-4454-8816-30bc402e16d8 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl, braids | e3e65a4e-765d-4e6c-a55e-bd82ecfed64a | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl, glasses and headphones | 29e62949-8a89-4238-b6b5-82767b20433f | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl, ponytail and goggles | 28c64740-7668-4b38-98e4-c4a154e32e30 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy, cap | 8963b8c9-566d-48e1-af0b-6821ec7db0f8 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy, curls and rain jacket | a05319fb-6024-40fa-83d0-004133d8b41f | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy, glasses and vest | b8ec8cff-d393-4d2c-9f4d-a7148f64e7d4 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy, bandana | 431de75e-e64b-46fa-a0df-33ddf428cc62 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | robot, lantern (redo) | fb75c13b-cd6a-4301-8a9b-a58550679386 | no: orange and white stripes with one round lens read close to well-known film droids |
-| octopus (redo) | b1c753c1-abca-4c2e-9a73-d209ae4faad3 | yes |
+| octopus (redo) | b1c753c1-abca-4c2e-9a73-d209ae4faad3 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 
 Batch g:
 
 | Subject | Job id | Used |
 |---|---|---|
-| robot, green diving bell | 6c7fc276-a450-4cc4-930d-e689225044d4 | yes, replaces the lantern robot |
+| robot, green diving bell | 6c7fc276-a450-4cc4-930d-e689225044d4 | yes, replaces the lantern robot; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | Pitzi, listen (redo) | 1f234b5a-9ec8-4fcc-b2e2-772bb152ee73 | yes, replaces b9e9501a-74ed-448a-9404-5c28e1127b78 (eyes and mouth did not match the other poses) |
 | sea from above | f6e9010a-f742-47cc-a849-a034fbb86389 | yes, the world map background; the horizon picture stays for the title screen |
 
@@ -140,24 +144,24 @@ Batch i (owner's go-ahead through the lead, cap 75 including retakes). Every fra
 | Character | Job id | Used |
 |---|---|---|
 | owl | d2d2b170-25ff-49b5-8d7d-0fcef6ed25d5 | no (lead's frame review): both eyes narrow into a scowl, f13 to f14 |
-| turtle | e0c51c5f-6901-4c33-89bb-89313b26215c | yes |
-| shark | d982cc13-a6f1-46e8-9d8f-9cca79ccfaf7 | yes |
-| parrot | 9028e4dd-1693-4a0d-abd8-1a7219bcef28 | yes |
-| cat | 2d6e7703-b127-467d-a053-b9b8ebd478c2 | yes |
+| turtle | e0c51c5f-6901-4c33-89bb-89313b26215c | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| shark | d982cc13-a6f1-46e8-9d8f-9cca79ccfaf7 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| parrot | 9028e4dd-1693-4a0d-abd8-1a7219bcef28 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| cat | 2d6e7703-b127-467d-a053-b9b8ebd478c2 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | penguin | 52510732-c825-4c1c-a0b5-63d53da3ebfb | no (lead's frame review): pose cut f4 to f5, beak wide open, double image in the fade |
-| robot-box | 079ba72f-84f8-488a-b4f2-c2993213ec78 | yes |
-| diver | 47e0e32c-cfc8-416b-a766-4c9c11c9681d | yes |
-| pilot | b554383f-e6e2-447f-814b-a2631f39a0b3 | yes |
-| girl-curls | 71e97db1-4ff6-4158-b859-fe8aab0c0420 | yes |
-| girl-braids | dc24c69f-f02f-4a62-8471-3446698fc491 | yes |
-| girl-glasses | 36896b79-c6e7-4229-9bd4-94bfd3f9e073 | yes |
-| girl-ponytail | ff0b06a1-c050-406a-bcbf-f839ca4b147c | yes |
-| boy-cap | 28e1c89e-fa99-4ede-bd23-61b296bc3900 | yes |
-| boy-curls | c2d74619-7816-46f9-af65-b8bf92836a8b | yes |
-| boy-blond | b6caefca-93f5-4684-ac8a-c5336523c0dd | yes |
-| boy-scarf | 29b9100c-d989-49ad-894b-ddcd03be8800 | yes |
-| octopus | 719b4000-fc5c-460a-a244-508cc849d7ce | yes |
-| robot-bell | c1de682e-ac27-40f8-b210-34792001ae2d | yes |
+| robot-box | 079ba72f-84f8-488a-b4f2-c2993213ec78 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| diver | 47e0e32c-cfc8-416b-a766-4c9c11c9681d | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| pilot | b554383f-e6e2-447f-814b-a2631f39a0b3 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl-curls | 71e97db1-4ff6-4158-b859-fe8aab0c0420 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl-braids | dc24c69f-f02f-4a62-8471-3446698fc491 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl-glasses | 36896b79-c6e7-4229-9bd4-94bfd3f9e073 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| girl-ponytail | ff0b06a1-c050-406a-bcbf-f839ca4b147c | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy-cap | 28e1c89e-fa99-4ede-bd23-61b296bc3900 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy-curls | c2d74619-7816-46f9-af65-b8bf92836a8b | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy-blond | b6caefca-93f5-4684-ac8a-c5336523c0dd | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| boy-scarf | 29b9100c-d989-49ad-894b-ddcd03be8800 | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| octopus | 719b4000-fc5c-460a-a244-508cc849d7ce | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| robot-bell | c1de682e-ac27-40f8-b210-34792001ae2d | yes; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | fox | 4e6e410f-561b-45c3-92d3-8a7b72309d9a | no (lead's frame review): toothy grin, ears pinned back, ghost ears in the fade |
 | owl, first take | cbd4da92-6c26-4777-8b1f-7fc7ed2a9553 | no: puffed up, framing jumped |
 | parrot, first take | 73fbce94-1121-405b-82ff-8a1476aee2ff | no: crest turned into blue spikes |
@@ -175,8 +179,8 @@ no blended frames):
 
 | Character | Job | Used |
 |---|---|---|
-| penguin | 37bd5424-72a9-45fd-8b9e-4b44c36d7e3c | yes, frames 1 to 15 and back: smile, tilt, one blink, beak closed |
-| fox | ab8ea61d-9a2c-4fe1-beda-89141de05554 | yes, frames 1 to 13 and back: closed-mouth smile, tilt, one wink |
+| penguin | 37bd5424-72a9-45fd-8b9e-4b44c36d7e3c | yes, frames 1 to 15 and back: smile, tilt, one blink, beak closed; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
+| fox | ab8ea61d-9a2c-4fe1-beda-89141de05554 | yes, frames 1 to 13 and back: closed-mouth smile, tilt, one wink; file removed after the sixth ship (#148): the waist-up set (batch l5) replaced it |
 | owl | 797aa225-841f-4c78-b8ef-7fc1f4e57e95 | no: one eye half-lidded into a side-eye (f7 to f9), then a frowning wink; CSS tilt-and-bounce instead |
 
 Batch j jobs: shot 2 7621ea4f-5457-4816-a8dd-cd722b9e9af3, shot 3 970ab3ba-1efa-4c15-af1b-be2b890a8e29 (start frame: our sea picture, uploaded),

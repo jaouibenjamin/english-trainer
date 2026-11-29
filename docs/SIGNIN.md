@@ -133,12 +133,15 @@ The tick box keeps the session for this tab only (it ends when the tab closes). 
 | | Error: name already taken | מישהו כבר נרשם בשם הזה. אם זה אתם, הקישו "כבר נרשמתי". אם יש בכיתה שני ילדים בשם הזה, בקשו מהמורה. |
 | A2 2/5 | Heading | בוחרים קוד סודי |
 | | Text | 4 ספרות שרק אתם יודעים. לא הקוד של הטלפון! |
+| | Why (after it) | עם הקוד הזה נכנסים למשחק, מכל מחשב או טלפון. |
 | | Label | הקוד הסודי שלי (4 ספרות) |
 | | Label | שוב את אותו הקוד |
 | | Toggle | הצגה / הסתרה |
 | | Error: weak code | קל מדי לנחש. לא 1234 ולא ספרות חוזרות. נסו קוד אחר. |
 | | Error: the two differ | שני הקודים לא זהים. נסו שוב. |
 | A3 3/5 | Heading | בוחרים שתי תמונות סודיות |
+| | Why (under the heading) | אם תשכחו את הקוד, שתי התמונות יוכיחו שזה אתם. |
+| | Why, second line (only when the screen is 700 px tall or more) | בחרו תמונות שתזכרו, ואל תגלו אותן לאף אחד. |
 | | Line (sound, once) | קודם תמונה אחת, אחר כך עוד אחת |
 | | Slots | 1 · 2 |
 | | Hint (under the slots) | הקישו על תמונה כדי לבחור. הקישו על משבצת כדי להחליף. |
@@ -199,6 +202,7 @@ use that the teacher's list does not already show).
 | | Labels | קוד הכיתה · השם הפרטי שלכם |
 | | Button | המשך |
 | E2 2/3 | Heading | התמונות הסודיות, לפי הסדר |
+| | Why (under the heading) | הקישו על שתי התמונות שבחרתם בהרשמה. כך נדע שזה אתם. |
 | | Slots | filled dots, not pictures |
 | | Wrong, 2 left | לא התאים. אפשר לנסות עוד 2 פעמים. |
 | | Wrong, 1 left | ניסיון אחרון. קחו רגע לחשוב על הסדר. |

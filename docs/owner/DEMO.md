@@ -14,11 +14,16 @@ alone, one tester each.
 1. **Secrets for one run:** DAY0.md "The fast way", steps 2 to 5: a new access token (7 days), the database
    password, both as secrets of the `supabase-setup` environment.
 2. **The run:** Actions → supabase-setup → Run workflow → branch `main`, confirm `setup trial`, mode **`real`**, tick
-   **redeploy**; approve it. **Done when** green, and the log says `migrations 0001 to …` with the last one on `main` (or
-   "already applied"), `… deployed` for the five functions, and `roster of Trial: Test, Tester, Alpha, …`.
-3. **The Trial class's code:** if it is in your password manager as "Trial", use it. If not: run the workflow again
-   with mode **`rotate-trial`**, then Supabase → Project Settings → Vault → `wi_trial_class_code` → reveal, copy it
-   into the password manager as "Trial", **delete that secret**.
+   **redeploy**; approve it. **Done when** green, and the log says `migrations 0001 to … applied; new in this run: …` (the last one
+   is the newest on `main`; or "already applied"), `… deployed` for the five functions, `roster of Trial: Test, Tester, Alpha, …`, and under `8. a sign-in round trip`
+   lines `register: PASS`, `the sign-in user holds no password: yes`, `sign in: PASS`, `I forgot my code: PASS`. A `FAIL` there makes the run red: send the
+   lead its STOPPED line (it holds no secret). If it says `the sign-in user holds no password: no`, the run is red too:
+   then a pupil signed in on two devices is signed out of the other one at each sign-in with the code; tell the lead
+   before the demo.
+3. **The Trial class's code:** it is in your password manager as "Trial" (copied after the first setup). If not, it
+   may still be in the Vault from then: Supabase → Project Settings → Vault → `wi_trial_class_code` → reveal, copy it
+   into the password manager as "Trial", **delete that secret**. Only if it is in neither: run the workflow with mode
+   **`rotate-trial`** (a new code; the old one stops working), then the same Vault step.
 4. **Close up:** revoke the token, delete both environment secrets (DAY0.md step 9).
 
 ## What each tester gets from you (in person or a private message to that one adult)
@@ -37,6 +42,16 @@ alone, one tester each.
    purpose.
 4. Signs out and signs in again with the same name and secret.
 5. Sends you what went wrong: what they tapped and what they saw. No screenshot with anyone's real name in it.
+
+## If a sign-in fails
+
+Supabase → Edge Functions → `pupil-register` (or `pupil-login`, `pupil-recover`) → Logs: each call writes one line
+`timing register {"begin":…,"hash":…,"write":…,"auth_user":…,"link":…,"session":…,"total":…,"outcome":"ok"}`:
+how many milliseconds each step took, and the answer's word. It holds no name, code or key, so it can be sent to the
+lead as it is. A `total` above 8000 means the phone gave up before the server answered. A failed call also writes
+`function error: AuthError <step> <status> <word>` (for example `AuthError create_user 401 bad_jwt`): which step of
+Supabase Auth refused, its HTTP status and Auth's own error word; send that line too. A tester whose sign-up failed
+after this point can simply sign up again with the same name and code within the hour: it signs them in.
 
 ## After the demo: reset the Trial class (💻 or 📱, 5 minutes)
 

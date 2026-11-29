@@ -42,7 +42,7 @@ if(URL_OK&&!EVERYONE){tryOn=false;
  try{const sp=new URLSearchParams(W.location&&W.location.search||''),q=sp.get(SW);
   if(q==='1'){if(SW==='new'&&W.localStorage.getItem('wi_new')!=='1')W.sessionStorage.setItem('wi_new_ask','1');else W.localStorage.setItem('wi_'+SW,'1')}
   /* review of #121: the way back leaves nothing of the trial: the device's record of it (a first name and ids) goes too */
-  else if(q==='0'){tryOff=true;W.localStorage.removeItem('wi_'+SW);if(SW==='new')W.localStorage.removeItem('wi-new-v1');try{W.sessionStorage.removeItem('wi_new_ask')}catch(e){}}
+  else if(q==='0'){tryOff=true;W.localStorage.removeItem('wi_'+SW);if(SW==='new'){W.localStorage.removeItem('wi-new-v1');W.localStorage.removeItem('wi-si-form')}try{W.sessionStorage.removeItem('wi_new_ask')}catch(e){}}
   if(q!==null&&W.history&&typeof W.history.replaceState==='function'){sp.delete(SW);const r=sp.toString();
    W.history.replaceState(W.history.state,'',W.location.pathname+(r?'?'+r:'')+W.location.hash)}
   tryOn=W.localStorage.getItem('wi_'+SW)==='1'}catch(e){}}
@@ -91,15 +91,19 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 
 /* ---------- Supabase over plain fetch: no library to vendor ---------- */
 const TIMEOUT=8000;
+/* the pupil functions (sign-in, register, recover) take longer: each derives 1 to 3 PBKDF2 hashes on the server, and the
+   first call after a while also starts the function (a cold start). At 8 s the device gave up on a register the server
+   then finished, and the pupil read "no connection" and then "taken" (the owner's iPhone, 29.11) */
+const FN_TIMEOUT=30000;
 // body undefined: a GET. keep: sent while the page is being hidden, with keepalive, so it survives the page
-async function call(path,body,token,keep){
- const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),TIMEOUT);
+async function call(path,body,token,keep,ms){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||TIMEOUT);
  // the new public key format (sb_publishable_) is not a JWT: it goes as apikey only; a bearer is a pupil's session
  const bearer=token||(B.key.startsWith('eyJ')?B.key:'');
  try{const r=await FETCH(B.url+path,{method:body===undefined?'GET':'POST',signal:ctl.signal,keepalive:!!keep,headers:{...(body===undefined?{}:{'content-type':'application/json'}),apikey:B.key,...(bearer?{authorization:'Bearer '+bearer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   let j=null;try{j=await r.json()}catch(e){}return{status:r.status,j}}
  finally{clearTimeout(t)}}
-const fn=(name,body)=>call('/functions/v1/'+name,body);   // the public key only, never a session
+const fn=(name,body)=>call('/functions/v1/'+name,body,undefined,false,FN_TIMEOUT);   // the public key only, never a session
 
 /* ---------- the one guard (reviews of #41 and #50) ----------
    Who the device belongs to is three things: gen, raised in this page whenever a session is let go (another pupil,
@@ -418,7 +422,9 @@ const BY=['name','device','address','class','everyone','system'];   // whom a lo
 // 'name' (docs/GRADES_V1.md 0011): the name is not in the class's form, with that form ('first' | 'first_initial')
 const ERRS=['input','weak','class','pin','taken','roster','full','picture','otc','locked','name','net','server'],FORMS=['first','first_initial'];
 const err=(j,status)=>{if(status===404)return{ok:false,e:'unset'};   // the project's functions are not there yet (review of #117)
- const e=j&&typeof j.e==='string'&&ERRS.includes(j.e)?j.e:'net';
+ /* the server answered, but not with its own word: a 5xx (a crash, a CPU or memory limit: 546, a gateway 502/504) is
+    'server', not 'net', so the screen does not tell a pupil whose internet works to check it */
+ const e=j&&typeof j.e==='string'&&ERRS.includes(j.e)?j.e:status>=500?'server':'net';
  if(e==='name')return{ok:false,e,...(FORMS.includes(j.form)?{form:j.form}:{})};
  return e==='locked'?{ok:false,e,wait:num(j.wait)<0?-1:Math.max(0,Math.floor(num(j.wait))),by:BY.includes(j.by)?j.by:'name',help:j.help==='teacher'?'teacher':'wait'}:{ok:false,e}};
 /* who signed in: the pupil's id and class id, read with the new session (RLS: the pupil's own row only). The device
@@ -485,7 +491,7 @@ async function supa(a,d){
    if(r.aborted)return{ok:false,e:'net'};if(r.status===401)return{ok:false,e:'signin'};
    if(r.status!==200||!Array.isArray(r.j))return{ok:false,e:'net'};
    // from 0012 the function sends week (this week's points) and no points; before it, points and no week
-   return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),cls:String(x.class??''),pts:num(x.points??x.week),me:x.me===true,...wk(x),...(Number.isInteger(x.rank)&&x.rank>0?{rank:x.rank}:{})}))}}
+   return{ok:true,rows:r.j.map(x=>({n:String(x.display_name),cls:String(x.class??''),pts:num(x.points!==undefined?x.points:(wk(x).week??0)),me:x.me===true,...wk(x),...(Number.isInteger(x.rank)&&x.rank>0?{rank:x.rank}:{})}))}}
   return{ok:false,e:'teacher'}                           // the teacher signs in on teacher.html (Google); the game's teacher screen is the Sheet's
  }catch(e){return{ok:false,e:'net'}}}
 /* ?dual=0 (or ?new=0) on a device of the trial: the backend is off for it from now on, so what it kept is let go too (review of #73): the

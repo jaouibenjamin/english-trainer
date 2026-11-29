@@ -324,6 +324,7 @@ async def main():
             await js(pg, "m.logout()"); await pg.wait_for_timeout(300)
             await pg.goto(PAGE + '#login'); await pg.wait_for_selector('.si[data-scr="entry"]')
             await tap('[data-si="start"][data-f="in"]')
+            check('a class of first names (form first, as the real server: a name with a letter would pass its name check): no letter box on the screen', await pg.locator('#si-l').count() == 0)
             await pg.fill('#si-c', 'EN-0000'); await pg.fill('#si-n', 'Testa'); await keys('1111'); await main_btn()
             check('a wrong code in the game: the screen says so, nothing signed in', 'לא נכונים' in (await pg.inner_text('.si')) and await js(pg, "m.S.u") is None)
             await keys('4827'); await main_btn()
