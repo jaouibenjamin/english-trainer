@@ -18,10 +18,22 @@ export const clock = { ms: Date.UTC(2027, 0, 11, 6, 0, 0) }; // a Monday morning
 export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 
 export const sessions: Sessions = {
+  // as Supabase Auth does it (internal/api/admin.go, adminUserCreate): a random password's hash in the INSERT, then,
+  // in the same transaction, UPDATEs of the role and of the confirmation (migration 0013)
   async create() {
-    return (await sql`insert into auth.users (email) values (${"p-" + crypto.randomUUID() + "@pupils.invalid"}) returning id`)[0].id;
+    const email = "p-" + crypto.randomUUID() + "@pupils.invalid";
+    return await sql.begin(async (tx) => {
+      const u = (await tx`insert into auth.users (email, encrypted_password) values (${email}, ${"$2a$10$" + crypto.randomUUID().replaceAll("-", "")}) returning id`)[0].id;
+      await tx`update auth.users set role = 'authenticated' where id = ${u}`;
+      await tx`update auth.users set email_confirmed_at = now() where id = ${u}`;
+      return u;
+    });
   },
-  issue: (userId) => Promise.resolve({ access_token: "t:" + userId, refresh_token: "r:" + userId }),
+  // and a sign-in updates its time
+  async issue(userId) {
+    await sql`update auth.users set last_sign_in_at = now() where id = ${userId}`;
+    return { access_token: "t:" + userId, refresh_token: "r:" + userId };
+  },
   async remove(userId) {
     await sql`delete from auth.users where id = ${userId}`;
   },

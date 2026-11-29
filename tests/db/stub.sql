@@ -14,6 +14,9 @@ create table auth.users (
   encrypted_password text,
   phone text,
   is_anonymous boolean not null default false,
+  role text,                               -- the columns Supabase Auth itself updates right after it creates a user
+  email_confirmed_at timestamptz,          -- (adminUserCreate: role, then the confirmation), and at a sign-in
+  last_sign_in_at timestamptz,
   created_at timestamptz not null default now()
 );
 create table auth.sessions (

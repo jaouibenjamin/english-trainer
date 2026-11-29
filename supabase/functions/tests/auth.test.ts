@@ -523,6 +523,28 @@ T("pupils from the Sheet: the old hash is wrapped, the old code is verified, and
   clock.ms += 2 * DAY;
 });
 
+T("0013: the auth user as Supabase Auth makes it (a random password, then updates) is accepted, sealed, and still frozen", async () => {
+  const c = await newClass();
+  const r = await reg(c, "Ayala", "4827");
+  ok(r.ok, "registration with Auth's real write order works (the incident of 2026-11-29)");
+  const u = (await sql`select encrypted_password, email_confirmed_at is not null as confirmed, last_sign_in_at is not null as signed from auth.users where id = ${user(r)}`)[0];
+  eq([u.encrypted_password, u.confirmed, u.signed], [null, true, true], "the password nobody knew is gone once linked; Auth's own updates went through");
+  eq((await sql`select private.auth_user_clean(${user(r)}::uuid) as v`)[0].v, true, "so the check at sign-in finds it clean");
+  ok((await log(c, "Ayala", "4827", { ip: freshIp() })).ok, "and the next sign-in keeps it");
+  // a user in the middle of Auth's own creation (hash from the INSERT): its other columns may change, its secrets not
+  const mid = (await sql`insert into auth.users (email, encrypted_password) values (${"p-" + crypto.randomUUID() + "@pupils.invalid"}, '$2a$10$made') returning id`)[0].id;
+  await sql`update auth.users set role = 'authenticated', email_confirmed_at = now() where id = ${mid}`;
+  let refused = 0;
+  for (const change of [sql`update auth.users set encrypted_password = '$2a$10$other' where id = ${mid}`, sql`update auth.users set email = 'real@example.com' where id = ${mid}`,
+    sql`update auth.users set phone = '+972500000000' where id = ${mid}`]) {
+    try { await change; } catch { refused++; }
+  }
+  eq(refused, 3, "a new password, another email or a phone are still refused");
+  await sql`update auth.users set encrypted_password = null where id = ${mid}`;
+  eq((await sql`select encrypted_password from auth.users where id = ${mid}`)[0].encrypted_password, null, "removing the password is the one change allowed");
+  await sql`delete from auth.users where id = ${mid}`;
+});
+
 T("an auth user that was tampered with is replaced at the next sign-in; the database refuses the tampering itself", async () => {
   const c = await newClass();
   const r = await reg(c, "Ofek", "4827");
