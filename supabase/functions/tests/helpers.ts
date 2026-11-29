@@ -22,12 +22,13 @@ export const sessions: Sessions = {
   // in the same transaction, UPDATEs of the role and of the confirmation (migration 0013)
   async create() {
     const email = "p-" + crypto.randomUUID() + "@pupils.invalid";
-    return await sql.begin(async (tx) => {
+    const id = await sql.begin(async (tx) => {
       const u = (await tx`insert into auth.users (email, encrypted_password) values (${email}, ${"$2a$10$" + crypto.randomUUID().replaceAll("-", "")}) returning id`)[0].id;
       await tx`update auth.users set role = 'authenticated' where id = ${u}`;
       await tx`update auth.users set email_confirmed_at = now() where id = ${u}`;
       return u;
     });
+    return { id, email };
   },
   // and a sign-in updates its time
   async issue(userId) {

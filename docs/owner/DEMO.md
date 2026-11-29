@@ -39,6 +39,16 @@ alone, one tester each.
 4. Signs out and signs in again with the same name and secret.
 5. Sends you what went wrong: what they tapped and what they saw. No screenshot with anyone's real name in it.
 
+## If a sign-in fails
+
+Supabase → Edge Functions → `pupil-register` (or `pupil-login`, `pupil-recover`) → Logs: each call writes one line
+`timing register {"begin":…,"hash":…,"write":…,"auth_user":…,"link":…,"session":…,"total":…,"outcome":"ok"}`:
+how many milliseconds each step took, and the answer's word. It holds no name, code or key, so it can be sent to the
+lead as it is. A `total` above 8000 means the phone gave up before the server answered. A failed call also writes
+`function error: AuthError <step> <status> <word>` (for example `AuthError create_user 401 bad_jwt`): which step of
+Supabase Auth refused, its HTTP status and Auth's own error word; send that line too. A tester whose sign-up failed
+after this point can simply sign up again with the same name and code within the hour: it signs them in.
+
 ## After the demo: reset the Trial class (💻 or 📱, 5 minutes)
 
 1. **A new code** so the old one stops working: mode `rotate-trial` (needs step 1's secrets again), and the new code
