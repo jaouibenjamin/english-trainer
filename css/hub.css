@@ -1,26 +1,28 @@
-/* The home hub (js/hub.js, behind ?ds=1 and ?hub=1; docs/mock/hub.html). Loaded by js/hub.js only. */
-.scr.hub{position:absolute;inset:0;overflow:hidden;background:#0B1E3F center/cover no-repeat;color:var(--wi-text,#fff)}
-.hub__bd{position:absolute;inset:0;pointer-events:none;background:radial-gradient(42% 30% at 50% 52%,rgba(46,230,197,.35),transparent 70%),radial-gradient(30% 22% at 50% 60%,rgba(255,210,63,.22),transparent 70%)}
-.hub__bd i{position:absolute;inline-size:6px;block-size:6px;border-radius:50%;background:#9FFBEA;box-shadow:0 0 10px #2EE6C5;opacity:.7;animation:hub-rise 6s linear infinite}
-.hub__bd i:nth-child(1){left:30%;top:70%}.hub__bd i:nth-child(2){left:62%;top:64%;animation-delay:1s}.hub__bd i:nth-child(3){left:45%;top:76%;animation-delay:2s}
-.hub__bd i:nth-child(4){left:70%;top:72%;animation-delay:3s}.hub__bd i:nth-child(5){left:24%;top:60%;animation-delay:4s}.hub__bd i:nth-child(6){left:55%;top:80%;animation-delay:5s}
-@keyframes hub-rise{0%{transform:translateY(0);opacity:0}20%{opacity:.8}100%{transform:translateY(-220px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.hub__bd i{animation:none;opacity:.5}}
-html.calm .hub__bd i{animation:none;opacity:.5}
+/* The home hub, take 4 (js/hub.js, behind ?ds=1 and ?hub=1; docs/mock/hub2.html). Loaded by js/hub.js only. */
+.scr.hub{position:absolute;inset:0;overflow:hidden;background:#050E22;color:var(--wi-text,#fff);--sk:-12deg;--hub-top:60px}
 
-/* the figure: full height above the bar; a still or Pitzi stands smaller in the glow */
-.hub__fig{position:absolute;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:flex-end}
-.hub__hero,.hub__loop{position:absolute;bottom:70px;block-size:76%;inline-size:auto;max-inline-size:none;left:50%;transform:translateX(-50%);
- mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%);-webkit-mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%)}
-/* the designer (29.11): 200 css px, a round soft edge, in the same glow */
+/* the backdrop: the hero over the whole screen; a still or Pitzi stands in a glow on the sea */
+.hub__fig{position:absolute;inset:0;pointer-events:none;background:#0B1E3F center/cover no-repeat}
+.hub__hero,.hub__loop{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:50% 34%}
 .hub__loop{opacity:0;transition:opacity .4s}.hub__loop.on{opacity:1}
-.hub__still{position:absolute;bottom:calc(30% + 30px);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
+.hub__fig--still::before,.hub__fig--pitzi::before{content:"";position:absolute;inset:0;background:radial-gradient(42% 30% at 50% 42%,rgba(46,230,197,.35),transparent 70%),radial-gradient(30% 22% at 50% 50%,rgba(255,210,63,.22),transparent 70%)}
+/* the designer (29.11): 200 css px, a round soft edge, in the glow */
+.hub__still{position:absolute;top:calc(var(--hub-top) + 9%);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
  mask-image:radial-gradient(circle,#000 62%,transparent 72%);-webkit-mask-image:radial-gradient(circle,#000 62%,transparent 72%)}
-.hub__pz{position:absolute;bottom:30%;block-size:34%;inline-size:auto;left:50%;transform:translateX(-50%)}
+.hub__pz{position:absolute;top:calc(var(--hub-top) + 8%);block-size:28%;inline-size:auto;left:50%;transform:translateX(-50%)}
+.hub__ghosts{position:absolute;inset:0;pointer-events:none}
+.hub__ghost{position:absolute;top:7%;block-size:34%;inline-size:auto;opacity:.28;mix-blend-mode:screen;filter:saturate(.6) blur(.4px);
+ -webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent)}
+.hub__ghost--a{left:-14%}.hub__ghost--b{right:-14%}
+.hub__streak{position:absolute;inset:-20%;pointer-events:none;background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(46,230,197,.10) 46px 50px,transparent 50px 120px),repeating-linear-gradient(115deg,transparent 0 90px,rgba(255,210,63,.10) 90px 93px,transparent 93px 210px);animation:hub-streak 6s linear infinite}
+@keyframes hub-streak{to{transform:translate(-120px,60px)}}
+.hub__shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(5,14,34,.65),transparent 13%,transparent 55%,rgba(5,14,34,.7) 72%,rgba(5,14,34,.95))}
 
-/* the top: the "who" pill (main.js whoChip), then the status strip */
-.hub__top{position:absolute;z-index:3;inset-inline:0;top:0;box-sizing:border-box;background:linear-gradient(rgba(5,14,34,.85),rgba(5,14,34,0));padding-block-start:env(safe-area-inset-top,0)}
-.hub__who{margin:0;padding:0 12px 6px;font-size:var(--wi-fs-sm,15px);font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+/* the outlined lettering */
+.hub__ol{font-family:var(--wi-font-ui,inherit);font-weight:900;color:#fff;-webkit-text-stroke:1.5px #0B1E3F;paint-order:stroke fill;text-shadow:0 2px 0 #0B1E3F,0 0 10px rgba(0,0,0,.5);white-space:nowrap}
+
+/* the top: the "who" pill (main.js whoChip), the status strip, the Sheet's line, today's card */
+.hub__top{position:absolute;z-index:3;inset-inline:0;top:0;box-sizing:border-box;padding-block-start:env(safe-area-inset-top,0)}
 .hub__strip{display:flex;align-items:center;gap:6px;padding:8px 10px}
 .hub__lvl{min-block-size:36px;padding:0 10px;display:inline-flex;align-items:center;gap:.3em;border-radius:12px;background:#FFD23F;color:#0B1E3F;font-weight:800;font-size:var(--wi-fs-sm,15px)}
 .hub__en{flex:1;display:flex;align-items:center;gap:6px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line,#2A4A7F)}
@@ -28,29 +30,49 @@ html.calm .hub__bd i{animation:none;opacity:.5}
 .hub__ico{inline-size:22px;block-size:22px}
 .hub__bar{flex:1;block-size:10px;border-radius:5px;background:var(--wi-navy-700,#16305C);overflow:hidden}.hub__bar i{display:block;inline-size:0;block-size:100%;background:#2EE6C5}
 .hub__chip{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line,#2A4A7F);font:700 var(--wi-fs-sm,15px) var(--wi-font-en,inherit)}
+.hub__who{margin:0;padding:0 12px 4px;font-size:var(--wi-fs-sm,15px);font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.hub__cardrow{display:flex;padding:6px 10px 0}
+.hub__cardrow:empty{display:none}
+.hub__card{position:relative;display:flex;align-items:center;gap:6px;min-block-size:48px;padding:4px 10px 4px 4px;border-radius:10px;background:linear-gradient(90deg,#FFF7DA,#FFE08A);border:2px solid #0B1E3F;box-shadow:0 3px 0 #0B1E3F;color:#0B1E3F;font:inherit;transform:skewX(var(--sk));cursor:pointer}
+.hub__card>*{transform:skewX(calc(var(--sk) * -1))}
+.hub__ci{inline-size:40px;block-size:40px;border-radius:8px;object-fit:cover;object-position:50% 20%}
+.hub__card b{display:block;font-size:14px;font-weight:900;white-space:nowrap}.hub__card small{display:block;font-size:12px;font-weight:700;white-space:nowrap}
+.hub__tag{position:absolute;top:-12px;inset-inline-start:8px;font-size:11px;font-weight:800;background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px}
 
-/* the places to play, around the figure */
-.hub__isl{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.hub__pic{inline-size:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
-.hub__isl--run .hub__pic,.hub__isl--mock .hub__pic{inline-size:64%}
-.hub__lb{margin-top:-6px;min-block-size:44px;min-inline-size:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:2px 12px;border-radius:14px;background:rgba(11,30,63,.92);border:2px solid var(--wi-line,#2A4A7F);text-align:center;line-height:1.1;white-space:nowrap}
-.hub__lb b{font-size:var(--wi-fs-sm,15px)}.hub__lb small{font-size:12px;color:var(--wi-text-dim,#B8C7E6)}
-.hub__isl--cur .hub__lb{background:#FFD23F;color:#0B1E3F;border-color:#FFE6A3}.hub__isl--cur .hub__lb small{color:#0B1E3F}
-.hub__isl--en{inset-inline-end:2%;top:calc(var(--hub-top,60px) + 6%);inline-size:34%}
-.hub__isl--math{inset-inline-start:2%;top:calc(var(--hub-top,60px) + 6%);inline-size:34%}
-.hub__isl--run{inset-inline-start:3%;bottom:calc(152px + 4%);inline-size:26%}
-.hub__isl--mock{inset-inline-end:3%;bottom:calc(152px + 4%);inline-size:26%}
-.hub__isl:focus-visible .hub__lb,.hub__go:focus-visible,.hub__tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* the side column: the mock exam, Beach Run */
+.hub__side{position:absolute;z-index:3;top:calc(var(--hub-top) + 12px);inset-inline-end:6px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.hub__sd{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;min-inline-size:56px;min-block-size:56px;font:inherit;color:inherit;cursor:pointer}
+.hub__sdi{inline-size:46px;block-size:46px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.hub__sd .hub__ol{font-size:12px}
+.hub__sds{margin-top:2px;font-size:11px;font-weight:700;color:var(--wi-text-dim,#B8C7E6);background:rgba(11,30,63,.9);padding:0 6px;border-radius:999px}   /* a neutral chip (the designer: no red badges) */
 
-/* one big "continue", a calm bar */
-.hub__go{position:absolute;z-index:3;inset-inline:14px;bottom:86px;min-block-size:56px;border-radius:18px;border:0;background:#FFD23F;color:#0B1E3F;font:800 18px var(--wi-font-ui,inherit);box-shadow:inset 0 -4px 0 #E8B91F,0 4px 0 #050E22;cursor:pointer}
-/* no character yet: "בוחרים דמות" goes up a row, "או ממשיכים ללמוד" under it; the places at the bottom go up with it */
-.hub--invite .hub__go{bottom:130px}
-.hub--invite .hub__pz{bottom:34%;block-size:30%}
-.hub--invite .hub__isl--run,.hub--invite .hub__isl--mock{bottom:calc(196px + 4%)}
-.hub__on{position:absolute;z-index:3;inset-inline:14px;bottom:84px;min-block-size:44px;border:0;background:none;color:#2EE6C5;font:700 15px var(--wi-font-ui,inherit);cursor:pointer}
-.hub__on:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.hub__tabs{position:absolute;z-index:3;inset-inline:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-around;padding:4px 4px calc(10px + env(safe-area-inset-bottom,0));background:rgba(5,14,34,.92);border-top:1px solid var(--wi-line,#2A4A7F)}
-.hub__tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-block-size:52px;min-inline-size:44px;font:inherit;font-size:12px;color:var(--wi-text-dim,#B8C7E6);background:none;border:0;cursor:pointer}
-.hub__tab i{font-style:normal;font-size:20px}
-.hub__tab--home{flex:0 0 72px;min-block-size:64px;margin-top:-16px;border-radius:20px;background:rgba(255,210,63,.16);color:#FFD23F;border:2px solid #FFD23F;font-weight:800;cursor:default}
+/* the two banners and the round "ממשיכים" */
+.hub__big{position:absolute;z-index:3;inset-inline:6px;bottom:96px;block-size:120px;display:flex;gap:4px}
+.hub__ban{position:relative;flex:1;overflow:hidden;border:0;padding:0;border-radius:6px;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%);background:linear-gradient(150deg,#16407D,#0B1E3F);box-shadow:inset 0 0 0 3px #fff;color:inherit;font:inherit;cursor:pointer}
+.hub__ban--en{background:linear-gradient(150deg,#1A6B7A,#0B1E3F)}
+.hub__art{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:78% 30%}
+.hub__ban .hub__ol{position:absolute;inset-block-end:8px;inset-inline-end:14%;font-size:30px;transform:rotate(-4deg)}
+/* English: the chip above the title; Fraction Bay's art is mirrored (the fox on the left), so its words go on the right */
+.hub__ban--en .hub__pr{inset-block-start:auto;inset-block-end:46px;inset-inline-end:12%}
+.hub__ban--math .hub__art{object-position:8% 30%}.hub__ban--math .hub__ol{inset-inline-end:auto;inset-inline-start:10%}
+.hub__ban--math .hub__pr{inset-inline-end:auto;inset-inline-start:12%;inset-block-start:auto;inset-block-end:46px}
+.hub__pr{position:absolute;inset-block-start:8px;inset-inline-end:16%;font:800 12px var(--wi-font-en,inherit);color:#0B1E3F;background:#FFD23F;border-radius:999px;padding:1px 8px}
+.hub__go{position:absolute;z-index:4;left:50%;bottom:176px;transform:translateX(-50%);inline-size:82px;block-size:82px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui,inherit);cursor:pointer;animation:hub-pulse 2s ease-in-out infinite;padding:0}
+.hub__go i{font-style:normal;font-size:26px;line-height:1}
+@keyframes hub-pulse{50%{transform:translateX(-50%) scale(1.06);box-shadow:0 4px 0 #0B1E3F,0 0 40px rgba(255,210,63,1)}}
+
+/* the bar of slanted tiles; home in gold, larger */
+.hub__tabs{position:absolute;z-index:3;inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom,0));block-size:82px;display:flex;align-items:flex-end;gap:3px}
+.hub__tab{position:relative;flex:1;block-size:62px;min-inline-size:44px;border:0;padding:0;background:linear-gradient(#FFFFFF,#D9E6F7);transform:skewX(var(--sk));border-radius:5px;box-shadow:0 3px 0 #0B1E3F,inset 0 0 0 2px #0B1E3F;overflow:visible;font:inherit;cursor:pointer}
+.hub__tab>*{transform:skewX(calc(var(--sk) * -1))}
+.hub__ti{position:absolute;inset-inline:0;margin:auto;bottom:22px;inline-size:52px;block-size:52px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.hub__ti--face{inline-size:46px;block-size:46px;border-radius:8px;object-fit:cover;object-position:50% 18%;bottom:20px;border:2px solid #0B1E3F}
+.hub__tab .hub__ol{position:absolute;inset-inline:0;bottom:3px;font-size:14px;text-align:center}
+.hub__tab--home{flex:1.35;block-size:78px;background:linear-gradient(#FFE58A,#FFC21F);box-shadow:0 3px 0 #0B1E3F,inset 0 0 0 3px #0B1E3F,0 0 18px rgba(255,210,63,.6);cursor:default}
+.hub__tab--home .hub__ti{inline-size:66px;block-size:66px;bottom:24px;animation:hub-bob 2.2s ease-in-out infinite}
+.hub__tab--home .hub__ol{font-size:17px}
+@keyframes hub-bob{50%{transform:skewX(calc(var(--sk) * -1)) translateY(-4px) rotate(-3deg)}}
+
+.hub__card:focus-visible,.hub__sd:focus-visible,.hub__ban:focus-visible,.hub__go:focus-visible,.hub__tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.hub__streak,.hub__go,.hub__tab--home .hub__ti{animation:none}}
+html.calm .hub__streak,html.calm .hub__go,html.calm .hub__tab--home .hub__ti{animation:none}

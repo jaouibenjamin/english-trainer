@@ -1,11 +1,14 @@
-/* The home hub (the owner's brief of 29.11, docs/mock/hub.html): the pupil's character is the backdrop of the first
-   screen, and what can be played sits around it. Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub
-   (?hub=1, js/main.js hubOn). main.js loads this file only when both are on; with either off nothing of it is fetched.
+/* The home hub, take 4 (the owner's pick of 29.11: docs/mock/hub2.html, the designer's notes in PR #179): the pupil's
+   character fills the screen, and what can be played is laid over it: the status strip, today's focus, a side column
+   (the mock exam, Beach Run), two slanted banners (English, Fraction Bay) with the round "ממשיכים" between them, and a
+   bar of slanted tiles. Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
+   main.js loads this file only when both are on; with either off nothing of it is fetched.
 
    It draws only: every button leads to a screen the game already has, through main.js's go() (or run.html for Beach
    Run), so nothing that is reachable today stops being reachable. It stores nothing and makes no request but its own
-   pictures. The character, the level and the energy come from js/avatar.js, read through its namespace: a phone that
-   still holds an older avatar.js (without hubInfo) shows Pitzi and the stars only (tests/cache_mix.py). */
+   pictures. The character, the level, the energy and today's focus come from js/avatar.js, read through its
+   namespace: a phone that still holds an older avatar.js (without hubInfo) shows Pitzi and the stars only
+   (tests/cache_mix.py). */
 const A='assets/al/';
 const SEA=A+'bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp';
 const PIC={en:A+'map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp',
@@ -38,11 +41,25 @@ function css(){if(document.querySelector('link[href="css/hub.css"]'))return;cons
 /* draws the hub into view. c (from main.js): go(route), live(), stars, max, cont {to, he} | null, en ("12/66": the
    English stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
    are put in their own left-to-right runs here */
+/* the hub's own art (the designer's, #182; assets/al/sources.tsv): the two banners and the bar's tiles */
+const HA=A+'hub/',TJ='.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp';
+const ART4={en:HA+'ban-en.hf_20261129_145613_57e6aa44-3917-4277-ba44-88ece6208bbb.webp',math:HA+'ban-math.hf_20261129_145612_b3a91a72-7e71-47fa-88a8-f7487669be24.webp',
+ board:HA+'tab-board'+TJ,chars:HA+'tab-characters'+TJ,coll:HA+'tab-collection'+TJ,home:HA+'tab-home'+TJ,set:HA+'tab-settings'+TJ};
+/* the two faded figures beside the hero: other characters, never the pupil's own */
+const GHOSTS=['fox','boy-blond','girl-curls','cat'];
+
+/* draws the hub into view. c (from main.js): go(route), live(), stars, max, cont {to, he} | null, en ("12/66": the
+   English stars), mock (its small line), board (a signed-in pupil: the class board exists), who {n, pts} (the Sheet's
+   class: the name and the points, as the subjects screen says them). Plain text only: numbers are put in their own
+   left-to-right runs here */
 export async function draw(view,c){
  off();css();
- const sec=el('section','scr hub');sec.dataset.hub='1';sec.setAttribute('aria-label','מסך הבית');sec.style.backgroundImage=`url(${SEA})`;
- const bd=el('div','hub__bd');bd.setAttribute('aria-hidden','true');for(let k=0;k<6;k++)bd.appendChild(el('i'));sec.appendChild(bd);
+ const sec=el('section','scr hub');sec.dataset.hub='1';sec.setAttribute('aria-label','מסך הבית');
  const fig=el('div','hub__fig');sec.appendChild(fig);
+ const ghosts=el('div','hub__ghosts');ghosts.setAttribute('aria-hidden','true');sec.appendChild(ghosts);
+ const streak=el('div','hub__streak');streak.setAttribute('aria-hidden','true');sec.appendChild(streak);
+ sec.appendChild(el('div','hub__shade'));
+
  const top=el('div','hub__top');sec.appendChild(top);   // js/main.js whoChip puts the "who is playing" pill in here
  const strip=el('div','hub__strip');top.appendChild(strip);
  const lvl=el('span','hub__lvl');const en=el('span','hub__en');en.appendChild(img(PIC.bolt,'hub__ico'));const bar=el('span','hub__bar'),fill=el('i');bar.appendChild(fill);en.appendChild(bar);
@@ -50,46 +67,68 @@ export async function draw(view,c){
  strip.append(lvl,en,st);lvl.hidden=en.hidden=true;   // shown once avatar.js has answered
  /* the Sheet's class: who is signed in and the points, as the subjects screen says it (the new backend has its pill) */
  if(c.who){const w=el('p','hub__who');w.appendChild(el('span',null,c.who.n));w.appendChild(document.createTextNode(' · '));w.appendChild(ltr(c.who.pts));w.appendChild(document.createTextNode(' נקודות'));top.appendChild(w)}
+ const card=el('div','hub__cardrow');top.appendChild(card);   // today's focus, or the invitation to choose a character
 
- const tile=(k,cls,to,pic,he,small)=>{const b=el('button','hub__isl hub__isl--'+k+(cls?' '+cls:''));b.type='button';b.dataset.hubTo=to;
-  b.appendChild(img(pic,'hub__pic'));const lb=el('span','hub__lb');lb.appendChild(el('b',null,he));if(small){const sm=el('small');for(const p of small.split(/(\d+(?:\/\d+)?)/))if(p)sm.appendChild(/^\d/.test(p)?ltr(p):document.createTextNode(p));lb.appendChild(sm)}b.appendChild(lb);sec.appendChild(b);return b};
- tile('en',c.cont&&c.cont.en?'hub__isl--cur':'','map',PIC.en,'אנגלית',c.en);
- tile('math','','math',PIC.math,'חשבון','מפרץ השברים');
- tile('run','','run',PIC.run,'ריצת החוף');
- tile('mock','','mock',PIC.mock,'מבחן דמו',c.mock);
+ const btn=(cls,to,label)=>{const b=el('button',cls);b.type='button';b.dataset.hubTo=to;if(label)b.setAttribute('aria-label',label);return b};
+ const ol=t=>el('span','hub__ol',t);   // the outlined lettering of the mock
 
- const goB=el('button','hub__go');goB.type='button';sec.appendChild(goB);
- const cont=()=>{goB.dataset.hubTo=c.cont?c.cont.to:'map';goB.textContent='▶ ממשיכים · '+(c.cont?c.cont.he:'אנגלית')};cont();
+ /* the side column: the mock exam, Beach Run */
+ const side=el('div','hub__side');
+ const sm=btn('hub__sd hub__sd--mock','mock');sm.append(img(PIC.mock,'hub__sdi'),ol('מבחן דמו'));if(c.mock)sm.appendChild(el('small','hub__sds',c.mock));
+ const sr=btn('hub__sd hub__sd--run','run');sr.append(img(PIC.pitzi,'hub__sdi'),ol('ריצת החוף'));
+ side.append(sm,sr);sec.appendChild(side);
 
+ /* the two banners and the round "ממשיכים" between them */
+ const big=el('div','hub__big');
+ const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
+ const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
+ big.append(bE,bM);sec.appendChild(big);
+ const goB=btn('hub__go',c.cont?c.cont.to:'map','ממשיכים · '+(c.cont?c.cont.he:'אנגלית'));goB.append(el('i',null,'▶'),el('span',null,'ממשיכים'));sec.appendChild(goB);
+
+ /* the bar, from the right: לוח (only a signed-in pupil has a class board), דמויות, בית (here, gold), אוסף, הגדרות */
  const nav=el('nav','hub__tabs');nav.setAttribute('aria-label','תפריט');
- const tab=(to,ic,he,home)=>{const b=el(home?'span':'button','hub__tab'+(home?' hub__tab--home':''));if(home)b.setAttribute('aria-current','page');else{b.type='button';b.dataset.hubTo=to}
-  b.appendChild(el('i',null,ic));b.appendChild(el('span',null,he));nav.appendChild(b)};
- tab('avatar','✦','דמויות');if(c.board)tab('board','☰','טבלה');tab('','⌂','בית',true);tab('collection','❖','אוסף');tab('settings','⚙','הגדרות');
+ const tab=(to,pic,he,home)=>{const b=home?el('span','hub__tab hub__tab--home'):btn('hub__tab',to);if(home)b.setAttribute('aria-current','page');
+  b.append(img(pic,'hub__ti'),ol(he));nav.appendChild(b);return b};
+ if(c.board)tab('board',ART4.board,'לוח');const tc=tab('avatar',ART4.chars,'דמויות');tab('',ART4.home,'בית',true);tab('collection',ART4.coll,'אוסף');tab('settings',ART4.set,'הגדרות');
  sec.appendChild(nav);
 
  sec.addEventListener('click',e=>{const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b))return;const to=b.dataset.hubTo;
   if(to==='run'){location.href='run.html';return}c.go(to)});
- view.replaceChildren(sec);
+ /* the column and the card sit under the top, whatever it holds (the pill, the Sheet's line): its height as --hub-top */
+ const fit=()=>{if(sec.isConnected)sec.style.setProperty('--hub-top',Math.round(top.getBoundingClientRect().height)+'px')};
+ try{new ResizeObserver(fit).observe(top)}catch(e){}
+ view.replaceChildren(sec);fit();
 
- /* who is playing: the character, the level and the energy (js/avatar.js), when this avatar.js has them */
+ /* who is playing: the character, the level, the energy and today's focus (js/avatar.js), when this avatar.js has them */
  let info=null;try{const m=await import('./avatar.js');if(typeof m.hubInfo==='function')info=await m.hubInfo()}catch(e){}
  if(!c.live()||!sec.isConnected)return;
  if(info){lvl.replaceChildren('רמה ',ltr(info.level));fill.style.inlineSize=Math.round(100*info.frac)+'%';en.setAttribute('aria-label',`אנרגיה: ${Math.round(100*info.frac)}% עד הרמה הבאה`);lvl.hidden=en.hidden=false}
- hero(fig,info,c);
+ hero(fig,info,ghosts);
+ if(info&&info.av){const s=info.art&&info.art.replace('/al/av/','/al/avhero/');if(s){const f=img(s,'hub__ti hub__ti--face');f.addEventListener('error',()=>{if(f.src.includes('/al/avhero/'))f.src=info.art},{once:true});tc.querySelector('.hub__ti').replaceWith(f)}}
+ /* no character yet: the card invites a choice (the designer, 29.11: nobody is kept from learning, "ממשיכים" stays);
+    otherwise today's focus (the map's "המיקוד להיום"), when there is one */
+ if(info&&info.key&&!info.av){const k=btn('hub__card hub__card--pick','avatar');k.append(el('span','hub__tag','חדש'),img(PIC.pitzi,'hub__ci'),el('b',null,'✦ בוחרים דמות'));card.appendChild(k)}
+ else if(info&&info.focus&&info.focus.island){const F=info.focus,k=btn('hub__card','island/'+F.island,`המיקוד להיום: ${F.count} מילים לחזק`);
+  const t=el('span','hub__ct');t.append(el('b',null,'המיקוד להיום'));const s2=el('small');s2.append(ltr(F.count),document.createTextNode(' מילים לחזק'));t.appendChild(s2);
+  k.append(el('span','hub__tag','היום'),img(PIC.en,'hub__ci'),t);card.appendChild(k)}
+ fit();
  if(fig.dataset.loop)later(fig,sec);
- /* no character yet: the invitation (docs/mock/hub.html), and under it a quiet way to go on learning (the designer, 29.11) */
- if(info&&info.key&&!info.av){const on=el('button','hub__on','או ממשיכים ללמוד');on.type='button';on.dataset.hubTo=goB.dataset.hubTo;
-  goB.dataset.hubTo='avatar';goB.textContent='✦ בוחרים דמות';goB.after(on);sec.classList.add('hub--invite')}
 }
 
-/* the backdrop figure: the hero poster, else the character's still as large as it holds, else Pitzi */
-function hero(fig,info,c){fig.replaceChildren();
+/* the backdrop: the hero poster over the whole screen (its loop comes later), else the character's still in a glow,
+   else Pitzi; beside a hero, two other characters, faded */
+function hero(fig,info,ghosts){fig.replaceChildren();ghosts.replaceChildren();
  const av=info&&info.av,h=av&&Object.hasOwn(HERO,av)&&HERO[av];
- if(h){fig.className='hub__fig hub__fig--hero';fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];return}
+ if(h){fig.className='hub__fig hub__fig--hero';fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];
+  /* the two faded figures are decoration (about 200 KB each): only once the page is idle, and not on data saver or a
+     slow connection */
+  const add=()=>{if(!ghosts.isConnected||still()==='data'||ghosts.childElementCount)return;
+   GHOSTS.filter(g=>g!==av).slice(0,2).forEach((g,k)=>ghosts.appendChild(img(H+HERO[g][0],'hub__ghost hub__ghost--'+(k?'b':'a'))))};
+  if(typeof requestIdleCallback==='function')requestIdleCallback(add,{timeout:3000});else setTimeout(add,1200);return}
  /* the 640 px still (assets/al/avhero/, the same name as the 256 px one in assets/al/av/); the small one if it is missing */
  if(av&&info.art){fig.className='hub__fig hub__fig--still';const i=img(info.art.replace('/al/av/','/al/avhero/'),'hub__still','הדמות שלי');
-  i.addEventListener('error',()=>{if(i.src.includes('/al/avhero/'))i.src=info.art},{once:true});fig.appendChild(i);return}
- fig.className='hub__fig hub__fig--pitzi';fig.appendChild(img(PIC.pitzi,'hub__pz','פיצי'))}
+  i.addEventListener('error',()=>{if(i.src.includes('/al/avhero/'))i.src=info.art},{once:true});fig.style.backgroundImage=`url(${SEA})`;fig.appendChild(i);return}
+ fig.className='hub__fig hub__fig--pitzi';fig.style.backgroundImage=`url(${SEA})`;fig.appendChild(img(PIC.pitzi,'hub__pz','פיצי'))}
 
 /* the hero's loop (4.5 s, muted, seamless, about 3 MB): only after the hub is drawn and the page is idle, and never with
    reduced motion, the game's calm mode, data saver or a connection the browser reports as slow; those keep the poster.
@@ -102,6 +141,9 @@ export function still(){
 /* the hub's loop is ended (paused, its source dropped so the download stops and the player is freed, its listener
    removed) when the hub is left: another address (a tile, the back button), or the hub drawn again. Review of #178 */
 let off=()=>{};
+/* main.js route() calls this on every screen change, so a loop never outlives its hub, even when the screen is
+   replaced with no change of address (review of #178) */
+export function leave(){off()}
 function later(fig,sec){if(still())return;
  let v=null,vis=null;
  const end=()=>{removeEventListener('hashchange',end);if(vis)document.removeEventListener('visibilitychange',vis);vis=null;
@@ -111,10 +153,10 @@ function later(fig,sec){if(still())return;
  const start=()=>{if(!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
   v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
-  const me=v;me.addEventListener('playing',()=>me.classList.add('on'),{once:true});
+  const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')},{once:true});
   me.addEventListener('error',end,{once:true});   // a loop that cannot play: the poster stays
   v.src=fig.dataset.loop;fig.appendChild(v);
-  vis=()=>{if(!v)return;if(document.hidden)v.pause();else v.play().catch(()=>{})};
+  vis=()=>{if(!v)return;if(!sec.isConnected)return end();if(document.hidden)v.pause();else v.play().catch(()=>{})};
   document.addEventListener('visibilitychange',vis);
   if(!document.hidden)v.play().catch(()=>{})};
  const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:3000});else setTimeout(start,1200)};
