@@ -16,10 +16,37 @@ const blankG=()=>({st:{},ball:0,ob:{},plays:0});
 export const blank=()=>({m:{st:{},plays:0},w:{},read:{},parts:[1,2,3,4,5],dir:'en-he',cnt:10,me:[],ct:3,ccnt:15,ctypes:['en-he','he-en','tobe'],pts:0,st:{},day:'',streak:0,u:null,lastC:'',g:blankG()});
 export let S=blank();
 function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}fix()}
-function fix(){if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
+/* ---------- the learning history S.h (js/hist.js, docs/features/hist.md) ----------
+   Recorded only on a device given the switch: ?hist=1 once (remembered), ?hist=0 to remove it. Without it the device
+   loads nothing new and stores nothing new, and pack() is what it was, byte for byte; a record that already holds a
+   history (the same pupil's other device has the switch) is carried along as it is, so no save of this device erases it.
+   js/hist.js is loaded only then: with the switch, or once a record with a history is seen. */
+const HON=(()=>{let q=null,on=false;try{q=new URLSearchParams(location.search).get('hist')}catch(e){}
+ try{if(q==='1')localStorage.setItem('wi_hist','1');else if(q==='0')localStorage.removeItem('wi_hist');on=localStorage.getItem('wi_hist')==='1'}catch(e){on=q==='1'}
+ return on})();
+let H=null,hWait=null;const hPend=[];   // hPend: histories that came before js/hist.js did, each with the record (S) it is for
+const isH=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+function hLoad(){if(H||hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
+function hReady(){
+ if(gone)return;const before=sig(S);
+ for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
+ if(HON&&typeof H.migrateHist==='function')H.migrateHist(S);
+ if(sig(S)!==before){saveLocal();touch()}}
+const hJoin=rh=>{if(!isH(rh))return;   // a record without a history (an old device's save) is nothing: this one is kept
+ if(!isH(S.h)){S.h=JSON.parse(JSON.stringify(rh));hLoad();return}
+ if(H&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,rh)||S.h;else{hPend.push({s:S,h:rh});hLoad()}};
+const hPack=()=>H&&typeof H.pruneHist==='function'?H.pruneHist(S.h)||S.h:S.h;
+/* one answer of one item (PR-B wires the answer sites): key a content key (w:goal, x:pic:guitar, m:<skill>), never a
+   name; o {ok, first, mode, tag}. Nothing without the switch. The caller saves, as it does today. */
+export function recordAnswer(key,o){
+ if(!HON||gone||!H||typeof H.recordHist!=='function'||typeof H.migrateHist!=='function')return;
+ H.migrateHist(S);H.recordHist(S.h,key,o)}
+function fix(){if('h'in S&&!isH(S.h))delete S.h;   // a history that is not an object (an edited record) is not kept
+ if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
  for(const k of['w','read','st'])if(!S[k]||typeof S[k]!=='object')S[k]={};S.pts=+S.pts||0;
  if(!S.m||typeof S.m!=='object')S.m={};if(!S.m.st||typeof S.m.st!=='object')S.m.st={};S.m.plays=+S.m.plays||0}   // m: the math world (Fraction Bay)
 load();
+if(HON||S.h)hLoad();
 let gone=false;   // K1 (review of #73): this tab gave the device to another pupil; it writes nothing of its pupil any more
 export const saveLocal=()=>{if(gone)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 export const save=()=>{saveLocal();touch()};
@@ -36,7 +63,7 @@ export const ERR={class:'קוד הכיתה לא נכון.',pin:'הקוד הסו�
 // 'supabase': the code is never kept, so it is never sent again; the session does the rest
 export const cred=()=>NEW?{c:S.u.c,n:S.u.n}:{c:S.u.c,n:S.u.n,p:S.u.p};
 export const wordsKnown=()=>WORDS.filter(w=>w.p<6&&(S.w[w.en]||0)>=2).length;
-const pack=()=>({w:S.w,read:S.read,st:S.st,pts:S.pts,day:S.day,streak:S.streak,me:S.me,g:S.g,m:S.m,x:S.x,k:{words:wordsKnown(),reads:TEXTS.filter(t=>S.read[t.id]===t.qs.length).length}});
+const pack=()=>({w:S.w,read:S.read,st:S.st,pts:S.pts,day:S.day,streak:S.streak,me:S.me,g:S.g,m:S.m,x:S.x,...(S.h?{h:hPack()}:{}),k:{words:wordsKnown(),reads:TEXTS.filter(t=>S.read[t.id]===t.qs.length).length}});
 let dirty=0,syncT=0,retryT=0,retryN=0,inflight=null,fatal=false;
 const FATAL=['pin','nouser','class','input','big','setup','signin'];   // signin: 'supabase' only, the session is gone   // the server will never take this save: do not keep trying
 /* ---------- is the class table up to date? ----------
@@ -71,7 +98,9 @@ addEventListener('online',()=>{push()});
    the higher star count of every level, the higher knowledge of every word, the higher points. */
 const dnum=d=>{const p=String(d||'').split('-').map(Number);return p.length===3&&!p.some(isNaN)?p[0]*10000+p[1]*100+p[2]:0};
 const sum=o=>Object.values(o||{}).reduce((a,v)=>a+(+v||0),0);
-const sig=o=>[+o.pts||0,sum(o.g&&o.g.st),sum(o.m&&o.m.st),(o.x&&o.x.tries||[]).length,(o.x&&o.x.seen||[]).length,sum(o.w),sum(o.read),Object.keys(o.st||{}).length,o.day||''].join('|');
+const sig=o=>[+o.pts||0,sum(o.g&&o.g.st),sum(o.m&&o.m.st),(o.x&&o.x.tries||[]).length,(o.x&&o.x.seen||[]).length,sum(o.w),sum(o.read),Object.keys(o.st||{}).length,o.day||''].join('|')+(isH(o.h)?'|h'+hSig(o.h):'');
+/* the history's part of sig: how many items, answers, boxes and days; only for a record that has one */
+const hSig=h=>{let c=0,t=0;for(const e of Object.values(isH(h.i)?h.i:{}))if(Array.isArray(e)){c++;t+=(+e[0]||0)+(+e[1]||0)*7+(+e[3]||0)*31+(+e[5]||0)*131}return c+':'+t};
 function merge(r){
  const mx=(a,b)=>{for(const k in b||{})if((+b[k]||0)>(+a[k]||0))a[k]=+b[k]};
  mx(S.w,r.w);mx(S.read,r.read);
@@ -83,7 +112,8 @@ function merge(r){
  if(r.m&&typeof r.m==='object'){if(!S.m||typeof S.m!=='object')S.m={st:{},plays:0};if(!S.m.st)S.m.st={};mx(S.m.st,r.m.st);S.m.plays=Math.max(+S.m.plays||0,+r.m.plays||0)}
  for(const k in r.st||{}){const a=S.st[k],b=r.st[k];if(Array.isArray(b)&&(!a||(+b[0]||0)>(+a[0]||0)))S.st[k]=b}
  S.pts=Math.max(S.pts,+r.pts||0);
- const dl=dnum(S.day),dr=dnum(r.day);if(dr>dl){S.day=r.day;S.streak=+r.streak||0}else if(dr===dl)S.streak=Math.max(+S.streak||0,+r.streak||0)}
+ const dl=dnum(S.day),dr=dnum(r.day);if(dr>dl){S.day=r.day;S.streak=+r.streak||0}else if(dr===dl)S.streak=Math.max(+S.streak||0,+r.streak||0)
+ hJoin(r.h)}
 /* fetch the pupil's record and join it with this device's; resolves true when this device learned something new */
 let pullAt=0;
 export async function pull(){
