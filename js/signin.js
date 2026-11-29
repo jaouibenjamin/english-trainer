@@ -58,7 +58,7 @@ const T={
  eLetter:'חסרה האות הראשונה של שם המשפחה. אות אחת, למשל כ.',
  eForm:'כתבו את השם כמו ברשימה של המורה: השם הפרטי, ואות אחת משם המשפחה.',
  // until the server says the class takes the letter (a class of first names, the trial): the letter is optional
- nameH0:'כמו שכתוב ברשימה של המורה',eFirst:'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.',
+ nameH0:'כמו שכתוב ברשימה של המורה',eCheck:'בדקו שהשם והאות נכונים, ונסו שוב.',eFirst:'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.',
  eClass:'קוד הכיתה לא נכון. בדקו שוב מול הלוח.',eRoster:'השם הזה לא ברשימת הכיתה. בדקו את השם ואת האות, או בקשו מהמורה.',
  eTaken:'מישהו כבר נרשם בשם הזה. אם זה אתם, הקישו "כבר נרשמתי". אם יש בכיתה שני ילדים בשם הזה, בקשו מהמורה.',
  a2h:'בוחרים קוד סודי',a2t:'4 ספרות שרק אתם יודעים. לא הקוד של הטלפון!',codeL:'הקוד הסודי שלי (4 ספרות)',code2L:'שוב את אותו הקוד',
@@ -178,10 +178,19 @@ export function notMe(host,o){
   else if(b.dataset.sw==='yes'){close();try{o.out()}catch(x){}}});
  host.appendChild(box);return box}
 
+/* which form a class code uses, remembered on this device (docs/PHASE3.md, storage): {c, f:'first_initial'} for the
+   last class code whose server asked for the letter, so a returning pupil of that class is not asked again after each
+   sign-out. Nothing but the class code (the device already keeps it as the last class) and the form's name; removed when
+   the server answers that the class takes first names, and by ?new=0 (js/api.js) */
+const FORM_KEY='wi-si-form';
+function formOf(c){try{const o=JSON.parse(localStorage.getItem(FORM_KEY)||'null');return o&&o.c===c&&o.f==='first_initial'?o.f:''}catch(e){return''}}
+function keepForm(c,f){try{if(f==='first_initial')localStorage.setItem(FORM_KEY,JSON.stringify({c,f}));else if(formOf(c))localStorage.removeItem(FORM_KEY)}catch(e){}}
 export function mount(root,o){
  // pics: the pair being chosen (A3); rec: the taps of the recall step (A5); proof: the old pair typed in recovery (E2)
  const st={flow:'',scr:'entry',c:o.lastC||'',n:'',l:'',needL:false,needLc:'',p:'',p2:'',pics:[],rec:[],proof:[],otc:'',err:'',hint:'',busy:false,
   shown:{},order:null,misses:0,closed:false,saidOrder:false,names:false};
+ const restoreForm=()=>{const c=normC(st.c);if(c&&formOf(c)==='first_initial'){st.needL=true;st.needLc=c}};
+ restoreForm();   // the class code this device signed in to last, if its server asked for the letter before
  let alive=true,audio=null;
  const css=['css/ds.css','css/signin.css'].filter(h=>!document.querySelector(`link[href="${h}"]`)).map(h=>{const l=document.createElement('link');l.rel='stylesheet';l.href=h;document.head.appendChild(l);return l});
  const say=src=>{if(!o.sound||!o.sound())return;try{if(audio)audio.pause();audio=new Audio(src);audio.play().catch(()=>{})}catch(e){}};
@@ -235,13 +244,14 @@ export function mount(root,o){
    <button type="button" class="wi-btn wi-btn--quiet si-link" data-si="otc">${T.gotOtc}</button></div>${st.closed?'':bar(T.next,'e2',st.proof.length===2)}`,
   e3:()=>`${top()}${head(T.e3h)}<div class="si-mid">${code('otc',T.otcL,6,st.otc)}${err()}${keypad()}</div>${bar(T.next,'e3',st.otc.length===6)}`
  };
- let focusId='';
+ let focusId='',caret=null;
  function draw(){if(!alive)return;
   root.innerHTML=`<section class="si wi-root" dir="rtl" lang="he" data-scr="${st.scr}">${S[st.scr]()}</section>`;
   for(const id of['p','p2','otc'])fill(id);
   const f=focusId&&root.querySelector('#si-'+focusId)||root.querySelector('.si-h,.si-logo');if(f)f.focus({preventScroll:true})
-  // the class code drawn again while typed into (the letter box appearing or going): the caret stays at its end
-  if(f&&focusId==='c'&&f.setSelectionRange)try{f.setSelectionRange(f.value.length,f.value.length)}catch(e){}}
+  // the class code drawn again while typed into (the letter box appearing or going): the caret stays where it was
+  if(f&&focusId==='c'&&f.setSelectionRange&&caret)try{f.setSelectionRange(caret[0],caret[1])}catch(e){}
+  caret=null}
  /* a picture screen gets a new order each time it is entered (and each recovery try) */
  function to(scr,keep,fid){if(!keep){st.err='';st.hint=''}focusId=fid||'';
   st.scr=scr;if(scr==='a3'||scr==='a5'||scr==='e2')st.order=shuffle();
@@ -253,8 +263,12 @@ export function mount(root,o){
     for, everything else kept (the server says so only once the class code is right) */
  /* form 'first' (a class of first names): the name goes without the letter; the message says so */
  const L=()=>st.needL?st.l:'';   // the letter goes only once the class asked for it
- const nameForm=(r,scr)=>{if(r.form==='first_initial'){st.needL=true;st.needLc=normC(st.c)}
-  if(r.form==='first')return fail(T.eFirst,scr,st.l?'l':'n');
+ const nameForm=(r,scr)=>{if(r.form==='first_initial'){st.needL=true;st.needLc=normC(st.c);keepForm(st.needLc,r.form)
+   // a letter typed into the first name ("דנה כ") goes into its box now that the class takes one
+   if(!st.l){const w=whoName(st.n,'',true);if(w.l){st.n=w.f;st.l=w.l;return fail(T.eCheck,scr,'n')}}}
+  /* the class takes first names (also one this device remembered as taking the letter): the box and the letter go, so
+     the next try goes out with the first name only */
+  if(r.form==='first'){keepForm(normC(st.c),'first');st.needL=false;st.needLc='';st.l='';return fail(T.eFirst,scr,'n')}
   return fail(st.needL&&!st.l?T.eLetter:T.eForm,scr,st.needL&&!st.l?'l':'n')};
  const nm=()=>whoName(st.n,L(),st.needL).n;
  const flowDone=()=>{st.busy=false;wipe()};
@@ -340,7 +354,8 @@ export function mount(root,o){
   // the letter is asked for while the class code is the one whose server answer asked for it: another code drops it,
   // and typing a character and deleting it again brings it back (no request spent on a name without the letter)
   // (the box appears or goes with it: drawn again, the focus stays in the class code)
-  if(id==='c'){const was=st.needL;st.needL=!!st.needLc&&normC(el.value)===st.needLc;if(was!==st.needL){st.c=el.value;focusId='c';return draw()}}
+  if(id==='c'){const was=st.needL;if(formOf(normC(el.value)))st.needLc=normC(el.value);   // a class code this device knows takes the letter
+   st.needL=!!st.needLc&&normC(el.value)===st.needLc;if(was!==st.needL){st.c=el.value;focusId='c';caret=[el.selectionStart,el.selectionEnd];return draw()}}
   st[id]=el.value;
   if(id==='n'||id==='l'){const w=whoName(st.n,L(),st.needL),as=root.querySelector('.si-as'),h=root.querySelector('#si-n-h');
    if(as){as.hidden=!w.f;as.querySelector('bdi').textContent=w.n}if(h)h.textContent=!st.needL?T.nameH0:!sameScript(w.f,w.l)?T.eScript:T.nameH}};
@@ -350,7 +365,7 @@ export function mount(root,o){
     again, so Back from the back-forward cache, or the next child at the screen, finds no code typed and no picture
     chosen ("הצגה" has nothing to show) */
  let hidT=0;
- const forget=()=>{clearTimeout(hidT);if(!alive)return;wipe();st.n=st.l='';st.needL=false;st.needLc='';st.shown={};st.flow='';st.err='';st.hint='';st.closed=false;st.busy=false;focusId='';
+ const forget=()=>{clearTimeout(hidT);if(!alive)return;wipe();st.n=st.l='';st.needL=false;st.needLc='';restoreForm();st.shown={};st.flow='';st.err='';st.hint='';st.closed=false;st.busy=false;focusId='';
   root.querySelectorAll('input').forEach(i=>{i.value=''});st.scr='entry';draw()};
  const onHide=()=>forget();
  const onVis=()=>{clearTimeout(hidT);if(document.visibilityState==='hidden')hidT=setTimeout(forget,60000)};

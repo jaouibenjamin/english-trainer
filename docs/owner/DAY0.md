@@ -226,7 +226,8 @@ as secrets of the `supabase-setup` environment. **After**: revoke the token and 
 
 **G1. Bring the project up to the grades version** (once, about 5 minutes). Mode `real`, and tick **redeploy**
 (the functions changed too). **Done when** green, the log says `migrations 0001 to 0012 applied; new in this run: …` (the
-ones the project lacked, e.g. `0010, 0011, 0012`) and `… deployed` for each of the five functions. The trial class keeps working: first names alone, no grade, on no grade board.
+ones the project lacked, e.g. `0010, 0011, 0012`) and `… deployed` for each of the five functions, and step 8 shows `register: PASS`, `sign in: PASS` and `I forgot my code: PASS`
+(a sign-in round trip on a throwaway class, deleted after). The trial class keeps working: first names alone, no grade, on no grade board.
 
 **G2. One class** (once per class, 2 minutes). Mode `add-class`, `class_name` the class (e.g. `ה׳2`; at most 26
 characters; not `Trial`, not `removed`), `grade` its grade (e.g. `ה׳`). The log first says `about to make ה׳2 in
@@ -247,3 +248,43 @@ first names only, never a surname, not even joined with a hyphen.
 
 If a run stops, the last lines say why and what to do next (`Next: …`). If unsure, send the lead only that line: it
 holds no secret.
+
+## Round-trip leftovers (only when a run says so)
+
+Step 8 of every `real` run makes a throwaway class `roundtrip <6 letters and digits>` in grade `roundtrip`, signs a
+made-up pupil in and out, and deletes it all again. The tool first checks that the class it is about to delete is
+exactly that class (its name, no teacher), so it can never delete the Trial or a real class. If a run was stopped
+half-way, or the delete was refused, the next run says `a throwaway class of an earlier run is still there:
+roundtrip …` and leaves it alone. Delete it by hand in Supabase → SQL editor, as one piece.
+
+Type the class name once, on the first line; every line after it uses it:
+
+```sql
+begin;
+select set_config('wi.rt', 'roundtrip 1a2b3c', true);   -- the name the run printed
+-- the same check as the tool's: exactly that name, a real class, in grade roundtrip, with no teacher; else nothing happens
+do $$ begin
+  if (select count(*) from public.classes c join private.grades g on g.id = c.grade_id
+       where c.name = current_setting('wi.rt') and c.name like 'roundtrip %' and c.kind = 'class' and g.label = 'roundtrip'
+         and not exists (select 1 from public.teachers t where t.class_id = c.id)) <> 1 then
+    raise exception 'not a round-trip class: nothing deleted';
+  end if;
+end $$;
+create temp table wi_rt on commit drop as
+  select c.id, c.grade_id from public.classes c where c.name = current_setting('wi.rt') and c.kind = 'class';
+select private.delete_pupil(p.id, p.class_id, null) from public.pupils p where p.class_id = (select id from wi_rt);
+delete from private.auth_attempts    where class_id = (select id from wi_rt);
+delete from private.auth_buckets     where class_id = (select id from wi_rt);
+delete from private.auth_lock_events where class_id = (select id from wi_rt);
+delete from public.classes where id = (select id from wi_rt);
+delete from private.grades g where g.id = (select grade_id from wi_rt)
+   and not exists (select 1 from public.classes c where c.grade_id = g.id);
+commit;
+```
+
+**Done when** `select count(*) from public.classes where name like 'roundtrip %';` shows `0`.
+
+Not checked offline (only a real run shows it): whether the Management API's SQL endpoint takes `begin; … commit;` in
+one request, and whether its role may run `private.delete_pupil` (which deletes the pupil's sign-in user). If either
+is refused, the run is red, says `could not be deleted` with the class name, and nothing is half deleted: the check
+that comes first stops every delete after it.

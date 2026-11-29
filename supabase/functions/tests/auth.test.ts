@@ -1,9 +1,9 @@
 // The four functions against a local PostgreSQL. Run with: python3 tests/functions.py (from the repo root).
 // Every name, code and address here is made up.
-import { asUser, clock, DAY, deps, e, eq, freshIp, HOUR, log, MIN, newClass, ok, pepper, pupilId, recOtc, recPic, reg, reset, saves, SCHOOL, settings, sql, user } from "./helpers.ts";
+import { asUser, clock, DAY, deps, e, eq, freshIp, HOUR, log, MIN, newClass, ok, pepper, pupilId, recOtc, recPic, reg, reset, saves, SCHOOL, sessions, settings, sql, user } from "./helpers.ts";
 import { kdf, legacySheetHash, stats, tag } from "../_shared/crypto.ts";
-import { adminClass, type Body, locked, login, type Reply, teacherReset, wrapLegacy } from "../_shared/core.ts";
-import { addressBucket, clientIp, handler } from "../_shared/http.ts";
+import { adminClass, type Body, locked, login, register, type Reply, StepError, teacherReset, wrapLegacy } from "../_shared/core.ts";
+import { addressBucket, clientIp, errorWords, handler } from "../_shared/http.ts";
 import { gotrueSessions } from "../_shared/gotrue.ts";
 import { isName, isWeakCode } from "../_shared/validate.ts";
 
@@ -523,6 +523,66 @@ T("pupils from the Sheet: the old hash is wrapped, the old code is verified, and
   clock.ms += 2 * DAY;
 });
 
+T("0013 fallback: where the platform refuses to remove Auth's password, the user is linked, and replaced at each code sign-in", async () => {
+  const su = Deno.env.get("WI_PG_SUPER");
+  if (!su) return;
+  const { default: postgres } = await import("npm:postgres@3.4.7");
+  const admin = postgres({ path: Deno.env.get("WI_PG_SOCKET")!, user: su, database: "wi_test", max: 1, onnotice: () => {} });
+  // the platform's refusal, imitated: removing a password from a label user fails with insufficient_privilege
+  await admin.unsafe(`create function public.wi_test_refuse_clear() returns trigger language plpgsql as $f$ begin
+      if old.email like 'p-%@pupils.invalid' and coalesce(old.encrypted_password, '') <> '' and coalesce(new.encrypted_password, '') = ''
+      then raise exception 'refused' using errcode = '42501'; end if; return new; end $f$;
+    create trigger wi_test_refuse_clear before update on auth.users for each row execute function public.wi_test_refuse_clear()`);
+  try {
+    const c = await newClass();
+    const r = await reg(c, "Kept", "4827");
+    ok(r.ok, "registration still works: the refusal is caught, the user is linked");
+    eq((await sql`select coalesce(encrypted_password, '') <> '' as kept from auth.users where id = ${user(r)}`)[0].kept, true, "its password stays (the platform refused)");
+    eq((await sql`select private.auth_user_clean(${user(r)}::uuid) as v`)[0].v, false, "so it is not clean");
+    clock.ms += MIN;
+    const again = await log(c, "Kept", "4827", { ip: freshIp() });
+    ok(e(again) === "ok" && user(again) !== user(r), "the next code sign-in replaces it with a new user (the old session ends: the cost of this path)");
+    eq((await sql`select count(*)::int as n from auth.users where id = ${user(r)}`)[0].n, 0, "the old user is deleted");
+    ok(await saves(user(again)), "the new session works");
+  } finally {
+    await admin.unsafe("drop trigger wi_test_refuse_clear on auth.users; drop function public.wi_test_refuse_clear()");
+    await admin.end();
+  }
+});
+
+T("0014: a pupil is linked only to a pupil's sign-in user, never to a teacher's or anyone else's", async () => {
+  const c = await newClass();
+  const pid = (await sql`insert into public.pupils (class_id, display_name) values (${c.id}, 'Linkme') returning id`)[0].id;
+  const teacher = (await sql`insert into auth.users (email) values ('teacher14@test.invalid') returning id`)[0].id;
+  eq((await sql`select private.link_auth_user(${pid}::uuid, ${teacher}::uuid) as v`)[0].v, null, "a teacher's user: not linked");
+  eq((await sql`select auth_user_id from public.pupils where id = ${pid}`)[0].auth_user_id, null, "the pupil stays unlinked");
+  const label = (await sessions.create()).id;
+  eq((await sql`select private.link_auth_user(${pid}::uuid, ${label}::uuid) as v`)[0].v, label, "a pupil's label user: linked");
+  await sql`delete from auth.users where id in (${teacher}, ${label})`;
+});
+
+T("0013: the auth user as Supabase Auth makes it (a random password, then updates) is accepted, sealed, and still frozen", async () => {
+  const c = await newClass();
+  const r = await reg(c, "Ayala", "4827");
+  ok(r.ok, "registration with Auth's real write order works (the incident of 2026-11-29)");
+  const u = (await sql`select encrypted_password, email_confirmed_at is not null as confirmed, last_sign_in_at is not null as signed from auth.users where id = ${user(r)}`)[0];
+  eq([u.encrypted_password, u.confirmed, u.signed], [null, true, true], "the password nobody knew is gone once linked; Auth's own updates went through");
+  eq((await sql`select private.auth_user_clean(${user(r)}::uuid) as v`)[0].v, true, "so the check at sign-in finds it clean");
+  ok((await log(c, "Ayala", "4827", { ip: freshIp() })).ok, "and the next sign-in keeps it");
+  // a user in the middle of Auth's own creation (hash from the INSERT): its other columns may change, its secrets not
+  const mid = (await sql`insert into auth.users (email, encrypted_password) values (${"p-" + crypto.randomUUID() + "@pupils.invalid"}, '$2a$10$made') returning id`)[0].id;
+  await sql`update auth.users set role = 'authenticated', email_confirmed_at = now() where id = ${mid}`;
+  let refused = 0;
+  for (const change of [sql`update auth.users set encrypted_password = '$2a$10$other' where id = ${mid}`, sql`update auth.users set email = 'real@example.com' where id = ${mid}`,
+    sql`update auth.users set phone = '+972500000000' where id = ${mid}`]) {
+    try { await change; } catch { refused++; }
+  }
+  eq(refused, 3, "a new password, another email or a phone are still refused");
+  await sql`update auth.users set encrypted_password = null where id = ${mid}`;
+  eq((await sql`select encrypted_password from auth.users where id = ${mid}`)[0].encrypted_password, null, "removing the password is the one change allowed");
+  await sql`delete from auth.users where id = ${mid}`;
+});
+
 T("an auth user that was tampered with is replaced at the next sign-in; the database refuses the tampering itself", async () => {
   const c = await newClass();
   const r = await reg(c, "Ofek", "4827");
@@ -911,7 +971,7 @@ T("S10: Supabase Auth over plain fetch: the six calls and what they send", async
   }) as typeof fetch;
   const fakeKey = "sb_" + "secret_made_up_for_the_test"; // assembled, so the secret scan does not take it for a key
   const g = gotrueSessions("https://abc.supabase.co/", fakeKey, fake);
-  eq(await g.create(), "u-1", "create returns the new user");
+  eq((await g.create()).id, "u-1", "create returns the new user");
   ok(seen[0].body?.email_confirm === true && /^p-[0-9a-f-]{36}@pupils\.invalid$/.test(seen[0].body?.email), "a confirmed label address, no name, no password");
   eq(Object.keys(seen[0].body ?? {}).sort(), ["email", "email_confirm"], "nothing else is sent");
   ok(seen[0].h.apikey === fakeKey && !("authorization" in seen[0].h), "a non-JWT server key goes as apikey only");
@@ -986,6 +1046,98 @@ T("the postgres.js guard drops exactly the stray null write, nothing else (S-h)"
   globalThis.dispatchEvent(elsewhere);
   globalThis.removeEventListener("error", keep);
   eq([stray.defaultPrevented, seen], [true, [false, false]], "the stray write is dropped; another error is not touched by the guard");
+});
+
+T("sign-in timings: one log line per call, step names and milliseconds only, never a name, code or class code", async () => {
+  const lines: string[] = [];
+  deps.log = (l) => lines.push(l);
+  try {
+    const c = await newClass({ roster: ["Timer", "Clockie"] });
+    const r1 = await reg(c, "Timer", "4827", [3, 11]);
+    const r2 = await reg(c, "Timer", "6175", [3, 11]); // taken: another code
+    const r3 = await log(c, "Timer", "4827");
+    const r4 = await recPic(c, "Timer", [3, 11], "5938", [7, 2]);
+    eq([e(r1), e(r2), e(r3), e(r4)], ["ok", "taken", "ok", "ok"], "the four calls");
+    eq(lines.map((l) => l.split(" ").slice(0, 2).join(" ")), ["timing register", "timing register", "timing login", "timing recover"], "one line each");
+    const parsed = lines.map((l) => JSON.parse(l.slice(l.indexOf("{"))));
+    eq(parsed.map((p) => p.outcome), ["ok", "taken", "ok", "ok"], "the outcome word");
+    ok(parsed.every((p) => Object.entries(p).every(([k, v]) => k === "outcome" ? typeof v === "string" : typeof v === "number" && v >= 0)), "numbers only, besides the outcome");
+    eq(Object.keys(parsed[0]).sort(), ["auth_user", "begin", "hash", "link", "outcome", "session", "total", "write"], "register's steps");
+    eq(Object.keys(parsed[1]).sort(), ["begin", "hash", "heal", "outcome", "total", "write"], "a taken name made just now: tried as a sign-in, which the other code fails");
+    const all = lines.join("\n");
+    ok(![c.code, "Timer", "4827", "6175", "5938", "[3,11]", "[7,2]", c.id].some((x) => all.includes(x)), "no name, code, pictures, class code or id in the log");
+  } finally {
+    deps.log = undefined;
+  }
+});
+
+T("a new auth user's session needs one Auth call fewer (its label address is known)", async () => {
+  const seen: string[] = [];
+  const fake = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    seen.push((init?.method ?? "GET") + " " + u.replace("https://abc.supabase.co", ""));
+    const j = u.endsWith("/admin/users") ? { id: "u-9", email: JSON.parse(String(init?.body)).email } : u.endsWith("/admin/generate_link") ? { hashed_token: "h-9" }
+      : u.endsWith("/verify") ? { access_token: "a", refresh_token: "r" } : { id: "u-9", email: "p-old@pupils.invalid" };
+    return new Response(JSON.stringify(j), { status: 200 });
+  }) as typeof fetch;
+  const g = gotrueSessions("https://abc.supabase.co", "sb_" + "secret_made_up", fake);
+  const made = await g.create();
+  ok(/^p-[0-9a-f-]{36}@pupils\.invalid$/.test(made.email), "create gives back the label it made");
+  seen.length = 0;
+  await g.issue(made.id, made.email);
+  eq(seen, ["POST /auth/v1/admin/generate_link", "POST /auth/v1/verify"], "with the address: link and verify only");
+  seen.length = 0;
+  await g.issue("u-9");
+  eq(seen, ["GET /auth/v1/admin/users/u-9", "POST /auth/v1/admin/generate_link", "POST /auth/v1/verify"], "without it (a user made earlier): read first");
+});
+
+
+T("an Auth failure names its step, HTTP status and Auth's error word, and nothing else", async () => {
+  const answer = (status: number, j: unknown) => new Response(JSON.stringify(j), { status });
+  const run = async (route: (u: string) => Response | Promise<Response>, f: (g: ReturnType<typeof gotrueSessions>) => Promise<unknown>) => {
+    const g = gotrueSessions("https://abc.supabase.co", "sb_" + "secret_made_up", (async (url: string | URL | Request) => route(String(url))) as typeof fetch);
+    try {
+      await f(g);
+      return "no error";
+    } catch (err) {
+      return errorWords(err);
+    }
+  };
+  eq(await run(() => answer(401, { error_code: "bad_jwt", msg: "secret detail p-1@pupils.invalid" }), (g) => g.create()), "AuthError create_user 401 bad_jwt", "create user refused");
+  eq(await run(() => { throw new TypeError("connect to 10.0.0.1 failed"); }, (g) => g.create()), "AuthError create_user 0 TypeError", "no answer: status 0 and the kind only");
+  eq(await run((u) => u.endsWith("/generate_link") ? answer(422, { code: "email_address_invalid" }) : answer(200, { id: "u", email: "p-x@pupils.invalid" }), (g) => g.issue("u", "p-x@pupils.invalid")),
+    "AuthError generate_link 422 email_address_invalid", "the link step");
+  eq(await run((u) => u.endsWith("/verify") ? answer(403, { error: "Not a word!" }) : answer(200, { hashed_token: "h" }), (g) => g.issue("u", "p-x@pupils.invalid")),
+    "AuthError verify 403", "an error text that is not a plain word is left out");
+  eq(await run(() => answer(404, {}), (g) => g.issue("u")), "AuthError get_user 404", "reading a user made earlier");
+  eq([errorWords(Object.assign(new Error("duplicate key (Timer)"), { name: "PostgresError", code: "23505" })), errorWords(new Error("pepper=xyz")), errorWords("x")],
+    ["PostgresError 23505", "Error", "unknown"], "a database error says its SQLSTATE; any other error its kind; never a message");
+});
+
+T("a sign-in whose Auth step failed after the write: the next register with the same code signs in, it is not left \"taken\"", async () => {
+  const c = await newClass({ roster: ["Healer", "Halfway"] });
+  const boom = (step: string) => () => Promise.reject(new StepError(step, 401, "bad_jwt"));
+  const ctxNew = () => ({ ip: freshIp() });
+  const lines: string[] = [];
+  // 1. Auth refuses to make the user: the pupil row is written, with no auth user
+  const d1 = { ...deps, sessions: { ...deps.sessions, create: boom("create_user") }, log: (l: string) => lines.push(l) };
+  const err1 = await register(d1, { class_code: c.code, name: "Healer", code: "4827", pictures: [3, 11] }, ctxNew()).then(() => "no error", errorWords);
+  eq(err1, "AuthError create_user 401 bad_jwt", "the failure reaches the shell with its step");
+  eq((await sql`select auth_user_id is null as half from public.pupils where class_id = ${c.id} and display_name = 'Healer'`).map((r) => r.half), [true], "the pupil is there, with no auth user");
+  ok(lines.some((l) => l.startsWith("timing register") && l.includes('"outcome":"throw"')), "the timing line says it threw");
+  // 2. Auth works again: the same register signs in; a wrong code is still just "taken"
+  eq(e(await register(deps, { class_code: c.code, name: "Healer", code: "6175", pictures: [3, 11] }, ctxNew())), "taken", "another code: taken, nothing more");
+  const healed = await register(deps, { class_code: c.code, name: "Healer", code: "4827", pictures: [3, 11] }, ctxNew());
+  ok(healed.ok && typeof (healed as Body).session?.access_token === "string" && typeof (healed as Body).device_token === "string", "the same code: signed in, with a session and a device token");
+  eq((await sql`select auth_user_id is not null as linked from public.pupils where class_id = ${c.id} and display_name = 'Healer'`).map((r) => r.linked), [true], "now linked");
+  // 3. Auth fails at the session step: the user is linked, and the next register with the code signs in too
+  const d3 = { ...deps, sessions: { ...deps.sessions, issue: boom("generate_link") } };
+  eq(await register(d3, { class_code: c.code, name: "Halfway", code: "5938", pictures: [7, 2] }, ctxNew()).then(() => "no error", errorWords), "AuthError generate_link 401 bad_jwt", "the session step");
+  ok((await register(deps, { class_code: c.code, name: "Halfway", code: "5938", pictures: [7, 2] }, ctxNew())).ok, "signed in on the next try");
+  ok((await log(c, "Halfway", "5938", { ip: freshIp() })).ok, "and the ordinary sign-in works");
+  // 4. only for a pupil made in the last hour: later, an existing name is "taken" whatever the code
+  clock.ms += HOUR + MIN;
+  eq(e(await register(deps, { class_code: c.code, name: "Halfway", code: "5938", pictures: [7, 2] }, ctxNew())), "taken", "after an hour: taken, even with the right code");
 });
 
 T("teardown", async () => {

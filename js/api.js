@@ -42,7 +42,7 @@ if(URL_OK&&!EVERYONE){tryOn=false;
  try{const sp=new URLSearchParams(W.location&&W.location.search||''),q=sp.get(SW);
   if(q==='1'){if(SW==='new'&&W.localStorage.getItem('wi_new')!=='1')W.sessionStorage.setItem('wi_new_ask','1');else W.localStorage.setItem('wi_'+SW,'1')}
   /* review of #121: the way back leaves nothing of the trial: the device's record of it (a first name and ids) goes too */
-  else if(q==='0'){tryOff=true;W.localStorage.removeItem('wi_'+SW);if(SW==='new')W.localStorage.removeItem('wi-new-v1');try{W.sessionStorage.removeItem('wi_new_ask')}catch(e){}}
+  else if(q==='0'){tryOff=true;W.localStorage.removeItem('wi_'+SW);if(SW==='new'){W.localStorage.removeItem('wi-new-v1');W.localStorage.removeItem('wi-si-form')}try{W.sessionStorage.removeItem('wi_new_ask')}catch(e){}}
   if(q!==null&&W.history&&typeof W.history.replaceState==='function'){sp.delete(SW);const r=sp.toString();
    W.history.replaceState(W.history.state,'',W.location.pathname+(r?'?'+r:'')+W.location.hash)}
   tryOn=W.localStorage.getItem('wi_'+SW)==='1'}catch(e){}}
