@@ -18,7 +18,14 @@ export let S=blank();
 function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}fix()}
 function fix(){if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
  for(const k of['w','read','st'])if(!S[k]||typeof S[k]!=='object')S[k]={};S.pts=+S.pts||0;
- if(!S.m||typeof S.m!=='object')S.m={};if(!S.m.st||typeof S.m.st!=='object')S.m.st={};S.m.plays=+S.m.plays||0}   // m: the math world (Fraction Bay)
+ if(!S.m||typeof S.m!=='object')S.m={};if(!S.m.st||typeof S.m.st!=='object')S.m.st={};S.m.plays=+S.m.plays||0;capWrong(S.x)}   // m: the math world (Fraction Bay)
+/* a mock-exam answer given wrong is kept for the pupil's own review screen (js/mock.js), at most ANS_MAX characters:
+   a long typed answer could make the record bigger than the Sheet takes (30,000), and the Sheet then refuses every save
+   of that pupil for good. Answers already saved longer are cut here, on load and after every join. */
+const ANS_MAX=40;
+function capWrong(x){if(!x||typeof x!=='object'||!Array.isArray(x.tries))return;
+ for(const t of x.tries)if(t&&Array.isArray(t.wrong)&&t.wrong.some(w=>Array.isArray(w)&&typeof w[1]==='string'&&w[1].length>ANS_MAX))
+  t.wrong=t.wrong.map(w=>Array.isArray(w)&&typeof w[1]==='string'&&w[1].length>ANS_MAX?[w[0],w[1].slice(0,ANS_MAX)]:w)}
 load();
 let gone=false;   // K1 (review of #73): this tab gave the device to another pupil; it writes nothing of its pupil any more
 export const saveLocal=()=>{if(gone)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
