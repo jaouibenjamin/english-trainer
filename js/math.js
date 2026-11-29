@@ -121,7 +121,7 @@ async function sheetLevel(host,cfg,api){
  const $=s=>host.querySelector(s),fb=$('#fb'),ab=$('#ab');
  function slots(){const p=ws[g.i],s=k=>`<button class="aslot${cur===k?' aon':''}${val[k]?'':' aempty'}" data-a="mslot" data-k="${k}" aria-label="${k==='w'?'שלמים':k==='n'?'מונה':'מכנה'}">${esc(val[k])||'&nbsp;'}</button>`;
   ab.innerHTML=`${p.form==='imp'?'':`<span class="aw">${s('w')}</span>`}<span class="af">${s('n')}<i class="abar"></i>${s('d')}</span>`}
- function round(){const p=ws[g.i];tries=0;shown=false;val={w:'',n:'',d:''};cur=p.form==='imp'?'n':'w';
+ function round(){const p=ws[g.i];tries=0;shown=false;g.wrongNow=0;val={w:'',n:'',d:''};cur=p.form==='imp'?'n':'w';
   $('#qn').textContent=`תרגיל ${g.i+1} מתוך ${n}`;$('#ask').textContent=p.ask||(p.op==='+'?'פתרו. אם יצא יותר משלם, כתבו כמספר מעורב':'פתרו. אם צריך, פורטים שלם');
   $('#ex').innerHTML=expr(p);fb.className='mfb';fb.innerHTML='';$('#pad').classList.remove('off');slots();g.hud()}
  const say=(html,cls)=>{fb.className='mfb '+(cls?'m'+cls:'');fb.innerHTML=html};

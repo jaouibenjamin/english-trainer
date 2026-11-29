@@ -137,11 +137,15 @@ async def play_sheet(pg, wrong_first=False, use_hint=False, tag=None):
             await pg.click('.mfb .btn')
             await pg.wait_for_timeout(300)
             continue
+        before = await pg.evaluate('[__lv.g.first,__lv.g.review.length]') if wrong_first and st['i'] == 2 else None
         await type_sheet(pg, w, n, d, form)
         ok = await pg.locator('.mfb.mok').count() == 1
         if not ok:
             check(f'sheet: the right answer is accepted ({w} {n}/{d} {form})', False, await pg.locator('#fb').inner_text())
             return False
+        if before:   # the exercise after a shown solution, answered right at once: right the first time, not a mistake
+            after = await pg.evaluate('[__lv.g.first,__lv.g.review.length]')
+            check('sheet: after a shown solution, the next exercise answered right at once counts as right the first time', after == [before[0] + 1, before[1]], [before, after])
         await pg.wait_for_timeout(1450)
     return False
 
