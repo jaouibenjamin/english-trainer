@@ -568,6 +568,15 @@ async def sizes(b):
                   return {sideways:document.documentElement.scrollWidth>W,bar:!!b&&b.bottom<=H&&b.top>=0,small,row,dir:getComputedStyle(document.querySelector('.si')).direction}}""")
                 check(f'{w}x{h} {s}: right to left, no sideways scroll, the main button on screen, every target at least 44 px' + (f', {cols} tiles across' if s in ('a3', 'e2') else ''),
                       m['dir'] == 'rtl' and not m['sideways'] and m['bar'] and not m['small'] and (s not in ('a3', 'e2') or m['row'] == cols), m)
+                if s in ('a2', 'a3', 'e2'):
+                    # why the code and the pictures (docs/SIGNIN.md): on screen above the bar, nothing cut; the second A3 line only 700 px tall or more
+                    y = await pg.evaluate("""()=>{const bar=document.querySelector('.si-bar').getBoundingClientRect();return [...document.querySelectorAll('.si-why')].map(e=>{const r=e.getBoundingClientRect(),v=getComputedStyle(e).display!=='none';
+                      return [e.textContent,v,!v||(r.top>=0&&r.bottom<=bar.top&&e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)]})}""")
+                    want = {'a2': ['עם הקוד הזה נכנסים למשחק, מכל מחשב או טלפון.'], 'e2': ['הקישו על שתי התמונות שבחרתם בהרשמה. כך נדע שזה אתם.'],
+                            'a3': ['אם תשכחו את הקוד, שתי התמונות יוכיחו שזה אתם.', 'בחרו תמונות שתזכרו, ואל תגלו אותן לאף אחד.']}[s]
+                    shown = [t for t, v, _ in y if v]
+                    check(f'{w}x{h} {s}: why the code / the pictures, on screen above the bar, nothing cut' + (' (the second line only 700 px tall or more)' if s == 'a3' else ''),
+                          [t for t, _, _ in y] == want and all(ok for _, _, ok in y) and shown == (want if s != 'a3' or h >= 700 else want[:1]), y)
                 if s in ('a2', 'a3') and w == 320: await shot(pg, f'30-{s}-320')
                 if s == 'b':
                     check(f'{w}x{h} b on a phone: no on-screen keypad (the system keyboard types the code)', not await pg.locator('.si-pad').is_visible())
