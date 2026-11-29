@@ -38,11 +38,16 @@ export function ask(){
  const made=[];
  const hush=c=>{if(c===d||c.inert||c.hasAttribute('inert'))return;try{c.inert=true;c.setAttribute('inert','');made.push(c)}catch(e){}};
  for(const c of Array.from(document.body.children))hush(c);
- let mo=null;try{mo=new MutationObserver(rs=>{for(const r of rs)for(const n of r.addedNodes)if(n.nodeType===1&&n.parentNode===document.body)hush(n)});mo.observe(document.body,{childList:true})}catch(e){}
  /* keys pressed on the screen do not reach the page's own key handlers (the Beach Run listens on window); the buttons
     still take them (nothing is prevented) */
  const KEYS=['keydown','keyup','keypress'],keys=e=>{if(d.contains(e.target))e.stopImmediatePropagation()};
  for(const t of KEYS)window.addEventListener(t,keys,true);
+ /* the film can still come after the question opened (a slow line: intro.js after dsflag's 4 s fallback, review of #154):
+    the question steps aside (wi_new_ask kept) and asks again when the film closes. What it made inert stays inert under
+    the film (the film skips what is inert already) and is given back on 'wi-intro-closed', before the question comes back */
+ let mo=null;const aside=()=>{if(mo)mo.disconnect();for(const t of KEYS)window.removeEventListener(t,keys,true);d.remove();
+  addEventListener('wi-intro-closed',()=>{for(const c of made){try{c.inert=false;c.removeAttribute('inert')}catch(e){}}setTimeout(ask,0)},{once:true})};
+ try{mo=new MutationObserver(rs=>{for(const r of rs)for(const n of r.addedNodes)if(n.nodeType===1&&n.parentNode===document.body){if(n.id==='wi-intro')return aside();hush(n)}});mo.observe(document.body,{childList:true})}catch(e){}
  const done=()=>{stay.disabled=go.disabled=true;try{sessionStorage.removeItem('wi_new_ask')}catch(e){}for(const t of KEYS)window.removeEventListener(t,keys,true)};
  go.addEventListener('click',()=>{done();try{localStorage.setItem('wi_new','1')}catch(e){}location.reload()});
  stay.addEventListener('click',()=>{done();if(mo)mo.disconnect();
