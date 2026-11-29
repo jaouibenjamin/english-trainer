@@ -15,7 +15,7 @@ owner's approval in the designer's session (briefs: `docs/ART_QUEUE.md`):
 | B | Fraction Bay islands in the new look, with locked versions | 20 | approved by the owner on 2026-11-26; **2.00 charged, 18.00 left** (batch l2) |
 | C | ten more avatars with their tap animations | 45 | approved by the owner on 2026-11-26; **44.00 charged, 1.00 left** (batch l3) |
 | D | held: walking characters 25, two new subject worlds 100, reserve 86 | 211 | only on the lead's word; **167.72 used**: the teaser music (batch l8, 8.72);: the waist-up hands test (batch l4, 14.50), option 2 for all 30 characters (batch l5, 109.50, working cap 125) and the welcome film's laughing shot redone (batch l6, 35.00, ceiling 48 approved by the owner on 2026-11-29), 52.00 left |
-| E | ten signature hero loops for the home screen (full-height still + 5 s full-body loop, upscaled to 1080), `docs/mock/hub.html` | 400 | approved by the owner on 2026-11-29 (first 250, raised to 400 the same day: "use it for quality"); **173.50 charged, 226.50 left** (batch l7: all ten; l7b: the cat retake; l9: tab icons and banners) |
+| E | ten signature hero loops for the home screen (full-height still + 5 s full-body loop, upscaled to 1080), `docs/mock/hub.html` | 400 | approved by the owner on 2026-11-29 (first 250, raised to 400 the same day: "use it for quality"); **211.00 charged, 189.00 left** (batch l7: all ten; l7b: the cat retake; l9: tab icons and banners; l10, l10b: path walkers) |
 
 Batches after the raise:
 
@@ -33,6 +33,8 @@ Batches after the raise:
 | l8 | D | "Coming soon" teaser music for the owner's meeting with the teacher (the lead's brief, at most 15): one original instrumental track, 26 s, mysterious start and a beat drop (the teaser itself is made from existing art; not in the repo) | elevenlabs_music_v2_5, 26 s, instrumental | 1 | 8.72 | 8.72 | D 167.72 |
 | l9 | E | Home screen tab icons, the owner's notes on the hub (illustrated, glossy): two sheets of five (board, characters, home, collection, settings); the second chosen, cut to `docs/mock/hub2/` | gpt_image_2_5 high 16:9 (2 x 1.25) | 2 | 2.50 | 2.50 | 171.00 of 400 |
 | l9b | E | Home screen take 4 (the owner's reference screenshot, format only): two feature banners, English (girl-curls with flying letters) and Math (fox with fraction pieces), made with each character's hero still as reference; `docs/mock/hub2/ban-*.webp` | gpt_image_2_5 high 16:9 (2 x 1.25) | 2 | 2.50 | 2.50 | 173.50 of 400 |
+| l10 | E | Path walkers, batch 1 (the lead's brief: a full-body figure that hops stone to stone on the island path): the 10 hero characters, each made with its hero still as reference, transparent background, 3/4 view facing right; trimmed and fitted to 192 x 256 here, 11 to 16 KB each; `assets/al/walk/` | gpt_image_2_5 high 3:4, background transparent (10 x 1.25) | 10 | 12.50 | 12.50 | 186.00 of 400 |
+| l10b | E | Path walkers, batch 2: the other 20 avatars, each made with its waist-up portrait as reference (legs and feet drawn by the model), same settings and fitting as l10, 15 to 24 KB each; no retakes | gpt_image_2_5 high 3:4, background transparent (20 x 1.25) | 20 | 25.00 | 25.00 | 211.00 of 400 |
 
 The voice quote (0.75 a take) is above what the account charges (0.15); the cap is counted on what was charged. The
 quote alone would have crossed cap A with the retakes; next time the retakes are quoted at 0.15 only after checking
