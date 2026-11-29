@@ -451,3 +451,35 @@ html.ds .coll .ball.sel::after{display:none}
 html.ds .coll .ball.sel small{color:var(--wi-aqua);font-weight:800}
 html.ds .coll .ball:focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
 html.ds .coll .ball .lk{object-position:-9999px 0;background:url(../assets/al/ui/lock.hf_20261124_204751_addbed5a-f8d3-44ba-a8a6-199048276867.webp) center/contain no-repeat}
+
+/* ---- the English map's details (docs/UI_AUDIT.md step 3, row 2), behind ?ds=1 ----
+   The islands' labels as small slanted plates, the shape of the hub's tiles: white when open, quiet navy when locked;
+   the current island's plate in gold with outlined words and the hub's "here now" glow.
+   With the hub too (html.wi-hub, js/main.js): the shared header: the subjects pill becomes the round back (to the hub)
+   at the right, the title "אנגלית" in the slanted plate, the stars as the chip at the left; the collection and settings
+   buttons go (they are the hub's tabs); the dock along the bottom goes too (the hub's top strip has the level and the
+   character). Without the hub the map keeps its buttons and its dock. */
+html.ds .map .isl .tag{transform:skewX(-12deg);border-radius:6px;background:#FFFFFF;background-image:linear-gradient(#FFFFFF,#D9E6F7);border:2px solid var(--wi-navy-900);box-shadow:0 3px 0 var(--wi-scrim);color:var(--wi-navy-900);border-image:none}
+html.ds .map .isl .tag>*{transform:skewX(12deg)}
+html.ds .map .isl .tag b{color:var(--wi-navy-900);font-weight:900}
+html.ds .map .isl .tag small{color:var(--wi-ink-2)}
+html.ds .map .isl.locked .tag{background:var(--wi-navy-800);background-image:none;border:2px solid var(--wi-locked-line);box-shadow:0 2px 0 var(--wi-scrim);color:var(--wi-text-dim)}
+html.ds .map .isl.locked .tag b{color:var(--wi-text)}
+html.ds .map .isl.locked .tag small{color:var(--wi-text-dim)}
+html.ds .map .isl.cur .tag{background:linear-gradient(#FFE58A,#FFC21F);border:2px solid var(--wi-navy-900);box-shadow:0 3px 0 var(--wi-scrim),0 0 18px rgba(255,210,63,.7)}
+html.ds .map .isl.cur .tag b{color:#fff;-webkit-text-stroke:1.5px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
+html.ds .map .isl.cur .tag small{color:var(--wi-navy-900)}
+html.ds .map .mapttl{display:none}
+html.ds.wi-hub .map .maphead{position:sticky;top:0;z-index:5;min-block-size:64px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:var(--wi-s3);padding:var(--wi-s2) var(--wi-s3)}
+html.ds.wi-hub .map .maphead .mb,html.ds.wi-hub .map .maphead .tr{display:none}
+html.ds.wi-hub .map .mapttl{display:block;position:absolute;left:50%;top:var(--wi-s3);margin:0;padding:6px 18px;background:var(--wi-navy-900);border:2px solid var(--wi-gold);border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:translateX(-50%) skewX(-12deg);
+ font:800 var(--wi-fs-lg)/1.2 var(--wi-font-ui);color:var(--wi-text);-webkit-text-stroke:1px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
+html.ds.wi-hub .map .subjpill{position:absolute;z-index:6;top:var(--wi-s2);inset-inline-start:var(--wi-s3);inset-inline-end:auto;inline-size:48px;block-size:48px;min-inline-size:48px;padding:0;border-radius:50%;
+ background:var(--wi-navy-800);border:2px solid var(--wi-line);box-shadow:0 3px 0 var(--wi-scrim);display:grid;place-items:center;color:var(--wi-text)}
+html.ds.wi-hub .map .subjpill span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* "מקצועות" stays its name */
+html.ds.wi-hub .map .subjpill .ico{inline-size:26px;block-size:26px;stroke:currentColor}
+html.ds.wi-hub .map .maphead .sign.total{position:static;order:2;transform:none;margin:0;inset:auto;inline-size:auto;flex:none}
+html.ds.wi-hub .map .maphead{justify-content:flex-end}   /* the chip at the left; the back and the title are placed on their own */
+html.ds.wi-hub .map .wd{display:none}
+html.ds.wi-hub .map .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}   /* a compact chip beside the centred title */
+@media (max-width:380px){html.ds.wi-hub .map .mapttl{padding:6px 12px;font-size:20px}}   /* 360 wide: the title clear of the chip */

@@ -12,7 +12,11 @@ In Chrome, on this checkout's own server, every other address refused:
   - without the flag the collection is the old light paper, as before;
   - the slingshot at dusk (row 5; Fraction Bay's and the English one): a dusk tint over the beach (CSS, no new art), the
     question sign a glossy gold-edged plate, the tip a gold-edged plate; while aiming, the dots are cream with a dark ring
-    (they stay readable on the darker sky); without the flag the daytime beach and the dark dots, as before."""
+    (they stay readable on the darker sky); without the flag the daytime beach and the dark dots, as before;
+  - the English map (row 2): the islands' labels as slanted plates, the current one in gold; with the hub too (?hub=1)
+    the shared header (the round back to the hub at the right, "אנגלית" in the plate, the stars chip at the left, none of
+    them over another, at 360 and 430 wide), no collection or settings buttons and no dock (the hub has them); with the
+    new look but no hub the map keeps its buttons and dock; without the flag no title is drawn."""
 import asyncio, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import play as P
@@ -89,6 +93,35 @@ async def main():
                     else:
                         check(f'{lv} without the flag: the daytime beach and the dark aim dots, as before', 'linear-gradient' not in m['tint'] and '#fff4de' not in dots and dots and not e2, (m, dots, e2[:2]))
                     await c2.close()
+            # ---- the English map
+            MAP = """(()=>{const v=e=>e&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0,r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
+             const t=document.querySelector('.map .mapttl'),p=document.querySelector('.map .subjpill'),c=document.querySelector('.map .sign.total b'),cur=document.querySelector('.map .isl.cur .tag');
+             return {title:v(t)?t.textContent:null,tb:v(t)?r(t):null,pb:r(p),pr:getComputedStyle(p).borderRadius,cb:r(c),mb:[...document.querySelectorAll('.map .maphead .mb')].some(v),dock:v(document.querySelector('.wd')),
+              skew:getComputedStyle(document.querySelector('.map .isl .tag')).transform,cur:cur&&getComputedStyle(cur).backgroundImage,W:innerWidth,el:!!t}})()"""
+            def apart(a, b2): return a['r'] <= b2['l'] + 1 or b2['r'] <= a['l'] + 1
+            for w, h in ((360, 740), (430, 932)):
+                c, pg, errs = await page(b, query='?ds=1&hub=1', w=w, h=h)
+                await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl', timeout=8000); await pg.wait_for_timeout(1500)
+                m = await pg.evaluate(MAP)
+                ok = m['title'] == 'אנגלית' and m['pr'] == '50%' and m['pb']['w'] == 48 and m['W'] - m['pb']['r'] <= 24 and m['cb']['l'] < m['W'] / 3 \
+                    and apart(m['tb'], m['cb']) and apart(m['tb'], m['pb']) and not m['mb'] and not m['dock']
+                check(f'{w}x{h} the map with the hub: the round back at the right, "אנגלית" in the plate, the stars chip at the left, none over another; no buttons, no dock', ok, m)
+                check(f'{w}x{h} the map: the islands\' labels slanted, the current one gold', m['skew'].startswith('matrix(1, 0, -0.21') and 'linear-gradient' in (m['cur'] or ''), (m['skew'], m['cur']))
+                if w == 360:
+                    await pg.locator('.map .subjpill').click(); await pg.wait_for_selector('.scr.hub', timeout=8000)
+                    check('the map\'s round back: to the hub', await pg.locator('.scr.hub').count() == 1)
+                check(f'{w}x{h} the map: no page error', not errs, errs[:2])
+                await c.close()
+            c, pg, errs = await page(b, query='?ds=1&hub=0')
+            await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl', timeout=8000); await pg.wait_for_timeout(1500)
+            m = await pg.evaluate(MAP)
+            check('the map with the new look but no hub: its buttons and its dock stay, no title plate', m['mb'] and m['dock'] and m['title'] is None, m)
+            await c.close()
+            c, pg, errs = await page(b, query='?ds=0')
+            await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl', timeout=8000)
+            check('the map without the flag: no title element at all (the markup as before)', not (await pg.evaluate(MAP))['el'])
+            await c.close()
+
             c, pg, errs = await page(b, query='?ds=0')
             m = await pg.evaluate("[getComputedStyle(document.querySelector('.coll .ball')).borderTopLeftRadius,getComputedStyle(document.querySelector('#bg .bgl.on')).backgroundImage]")
             check('without the flag: the old light collection (its bubbles, the paper background)', m[0] != '50%' and '/assets/bg/paper' in m[1], m)
