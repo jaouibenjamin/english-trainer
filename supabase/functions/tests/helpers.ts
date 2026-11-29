@@ -19,7 +19,8 @@ export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 
 export const sessions: Sessions = {
   async create() {
-    return (await sql`insert into auth.users (email) values (${"p-" + crypto.randomUUID() + "@pupils.invalid"}) returning id`)[0].id;
+    const email = "p-" + crypto.randomUUID() + "@pupils.invalid";
+    return { id: (await sql`insert into auth.users (email) values (${email}) returning id`)[0].id, email };
   },
   issue: (userId) => Promise.resolve({ access_token: "t:" + userId, refresh_token: "r:" + userId }),
   async remove(userId) {
