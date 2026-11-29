@@ -107,11 +107,13 @@ export async function start(host,cfg,api){
   const fw=82,fh=fw*362/251,tl=[AX-fw*.36,AY+2],tr=[AX+fw*.36,AY+2],held=!g.fly;
   if(held)strand(tr);
   if(fork)x.drawImage(fork,AX-fw/2,AY-12,fw,fh);
-  // aim guide: a short arc of dots that stops at the first balloon
+  // aim guide: a short arc of dots that stops at the first balloon. With the new look the sky is at dusk (css/ds-game.css):
+  // cream dots with a dark ring, which read on the dusk sky and on the beach alike; without it, the dark dots as before
+  const dusk=document.documentElement.classList.contains('ds');
   if(g.drag){const dx=AX-g.bx,dy=AY-g.by;if(Math.hypot(dx,dy)>=T.minPull){let px=g.bx,py=g.by,vx=dx*T.launchK,vy=dy*T.launchK,stop=false;
     for(let i=1;i<=44&&!stop;i++){vy+=T.gravity*1.5;px+=vx*1.5;py+=vy*1.5;if(px<T.ballR+4||px>W-T.ballR-4||py<zt-R*.4||py>H)break;
      for(const b of g.bub)if(!b.pop&&Math.hypot(px-b.x,py-b.y)<R+6){stop=true;break}
-     if(!stop&&i%2===0){x.globalAlpha=Math.max(.15,.85-i/52);x.fillStyle=INK;x.beginPath();x.arc(px,py,Math.max(1.8,4.4-i/14),0,6.3);x.fill()}}x.globalAlpha=1}}
+     if(!stop&&i%2===0){x.globalAlpha=Math.max(.15,.85-i/52);const r=Math.max(1.8,4.4-i/14);x.beginPath();x.arc(px,py,r,0,6.3);if(dusk){x.fillStyle='#FFF4DE';x.strokeStyle=INK;x.lineWidth=2;x.fill();x.stroke()}else{x.fillStyle=INK;x.fill()}}}x.globalAlpha=1}}
   if(held){x.fillStyle='#c9795f';x.strokeStyle=INK;x.lineWidth=2.2;x.beginPath();x.ellipse(g.bx,g.by+3,T.ballR*1.02,T.ballR*.92,0,0,6.3);x.fill();x.stroke()}
   if(!g.gone&&ballI){const br=T.ballR*1.12;x.drawImage(ballI,g.bx-br,g.by-br-2,br*2,br*2*ballI.height/ballI.width)}
   if(held)strand(tl);
