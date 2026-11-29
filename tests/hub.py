@@ -136,7 +136,7 @@ async def main():
                 check(f'tap {sel}: opens {want} (the screen the game already has)', await pg.evaluate('location.hash') == want and await pg.locator('.scr.hub').count() == 0)
             # the subjects still to come: locked, named, a friendly line, no move
             await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
-            m = await pg.evaluate("[...document.querySelectorAll('.hub__big .hub__ban')].map(b=>[b.className.match(/hub__ban--(en|math|sci|lang)/)[1],b.tagName,b.getAttribute('aria-disabled'),b.getAttribute('aria-label')||b.textContent])")
+            m = await pg.evaluate("[...document.querySelectorAll('.hub__ban')].map(b=>[b.className.match(/hub__ban--(en|math|sci|lang)/)[1],b.tagName,b.getAttribute('aria-disabled'),b.getAttribute('aria-label')||b.textContent])")
             check('four banners, from the right: English, Fraction Bay, then under them מדעים and שפה locked (buttons, aria-disabled, named "… · בקרוב")',
                   [x[0] for x in m] == ['en', 'math', 'sci', 'lang'] and all(x[1] == 'BUTTON' for x in m) and m[2][2:] == ['true', 'מדעים · בקרוב'] and m[3][2:] == ['true', 'שפה · בקרוב'] and m[0][2] is None and m[1][2] is None, m)
             for k in ('sci', 'lang'):

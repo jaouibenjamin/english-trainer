@@ -16,7 +16,6 @@ const A='assets/al/';
 const SIDE=false;
 /* the subjects still to come: a locked banner each, a tap says so and goes nowhere */
 const SOON_LINE='בקרוב! עוד מעט נפתח כאן אי חדש';
-const LOCK=A+'ui/lock.hf_20261124_204751_addbed5a-f8d3-44ba-a8a6-199048276867.webp';
 const SEA=A+'bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp';
 const PIC={en:A+'map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp',
  math:A+'map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp',
@@ -51,7 +50,7 @@ function css(){if(document.querySelector('link[href="css/hub.css"]'))return;cons
 /* the hub's own art (the designer's, #182; assets/al/sources.tsv): the two banners and the bar's tiles */
 const HA=A+'hub/',TJ='.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp';
 const ART4={en:HA+'ban-en.hf_20261129_145613_57e6aa44-3917-4277-ba44-88ece6208bbb.webp',math:HA+'ban-math.hf_20261129_145612_b3a91a72-7e71-47fa-88a8-f7487669be24.webp',
- sci:'',lang:'',   // the designer's Science and Language banners when they land (assets/al/hub/, sources.tsv); a plain plate until then
+ sci:HA+'ban-science.hf_20261129_215633_0870adce-6f57-4f37-9003-ed24d2a2fdaa.webp',lang:HA+'ban-language.hf_20261129_215632_e997badf-a3c9-4cf3-b847-14349ae3c1e4.webp',
  board:HA+'tab-board'+TJ,chars:HA+'tab-characters'+TJ,coll:HA+'tab-collection'+TJ,home:HA+'tab-home'+TJ,set:HA+'tab-settings'+TJ};
 /* the two faded figures beside the hero: other characters, never the pupil's own */
 const GHOSTS=['fox','boy-blond','girl-curls','cat'];
@@ -88,12 +87,12 @@ export async function draw(view,c){
 
  /* the four banners, from the right: English, Fraction Bay; under them Science, Language (compact); the round
     "ממשיכים" on the seam above. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
- const big=el('div','hub__big hub__big--4');
+ const big=el('div','hub__big hub__big--4'),big2=el('div','hub__big2');
  const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
  const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
  const soon=(k,he)=>{const b=el('button','hub__ban hub__ban--soon hub__ban--'+k);b.type='button';b.dataset.hubSoon=k;b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',he+' · בקרוב');
-  if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(img(LOCK,'hub__lk'),el('span','hub__pr','בקרוב'),ol(he));return b};
- big.append(bE,bM,soon('sci','מדעים'),soon('lang','שפה'));sec.appendChild(big);
+  if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(el('span','hub__soon','בקרוב'),ol(he));return b};
+ big.append(bE,bM);big2.append(soon('sci','מדעים'),soon('lang','שפה'));sec.append(big,big2);
  const goB=btn('hub__go',c.cont?c.cont.to:'map','ממשיכים · '+(c.cont?c.cont.he:'אנגלית'));goB.append(el('i',null,'▶'),el('span',null,'ממשיכים'));sec.appendChild(goB);
 
  /* the bar, from the right: לוח (only a signed-in pupil has a class board), דמויות, בית (here, gold), אוסף, הגדרות */

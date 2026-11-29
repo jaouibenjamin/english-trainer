@@ -61,22 +61,29 @@
 .hub__go{position:absolute;z-index:4;left:50%;bottom:176px;transform:translateX(-50%);inline-size:82px;block-size:82px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui,inherit);cursor:pointer;animation:hub-pulse 2s ease-in-out infinite;padding:0}
 .hub__go i{font-style:normal;font-size:26px;line-height:1}
 @keyframes hub-pulse{50%{transform:translateX(-50%) scale(1.06);box-shadow:0 4px 0 #0B1E3F,0 0 40px rgba(255,210,63,1)}}
-/* four banners (the designer, 29.11 evening, docs/mock/hub4.html): row 1 English and Fraction Bay at full height as
-   before; row 2, under it, the subjects still to come, compact (74 px, about 62% of row 1); the round "ממשיכים" on the
-   seam above row 1, as before. The banners' block is 200 px over the tab bar */
-.hub__big--4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:120px 74px;gap:6px 4px;block-size:200px}
-.hub__big--4~.hub__go{bottom:255px}   /* its centre on row 1's top edge: 96 + 200 - 82/2 */
-/* a subject still to come: dim, a gold "בקרוב" chip, a small lock in the corner; its art (when it lands) dimmed too */
-.hub__ban--soon{background:linear-gradient(150deg,#1E3A66,#0B1E3F);cursor:default}
-.hub__ban--soon .hub__art{filter:saturate(.55) brightness(.7)}
-.hub__ban--soon .hub__ol{font-size:22px;inset-block-end:6px;color:#E3EAF6}
-.hub__ban--soon .hub__pr{inset-block-start:8px;inset-block-end:auto}
-.hub__lk{position:absolute;top:6px;right:9%;inline-size:20px;block-size:20px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-/* a tap on it: a gentle shake (none with reduced motion or calm mode) */
+/* four subjects (the designer, docs/mock/hub4.html, "take 5"): row 1, English and Fraction Bay, as before but raised;
+   row 2 under it, Science (under English) and Language (under Math), compact and locked; the round "ממשיכים" on row
+   1's top edge */
+.hub__big--4{bottom:172px;block-size:116px}
+.hub__big2{position:absolute;z-index:3;inset-inline:10px;bottom:98px;block-size:70px;display:flex;gap:4px}
+.hub__big--4~.hub__go{bottom:246px}
+.hub__ban--sci{background:linear-gradient(150deg,#1D3F7A,#0B1E3F)}.hub__ban--lang{background:linear-gradient(150deg,#3B2A78,#0B1E3F)}
+.hub__ban--sci .hub__art{object-position:100% 26%}.hub__ban--lang .hub__art{object-position:0% 26%}
+/* a subject still to come: a little dimmed, a light sheen passing, a gold "בקרוב" chip with a lock on the open side */
+.hub__ban--soon{cursor:default}
+.hub__ban--soon .hub__art{filter:saturate(.75) brightness(.86)}
+.hub__ban--soon::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 45%,transparent 60%);transform:translateX(-120%);animation:hub-sheen 4.5s ease-in-out infinite}
+@keyframes hub-sheen{60%,100%{transform:translateX(120%)}}
+.hub__big2 .hub__ol{font-size:22px;inset-block-end:6px}
+.hub__ban--sci .hub__ol{inset-inline-end:16%}.hub__ban--lang .hub__ol{inset-inline-end:auto;inset-inline-start:16%}
+.hub__soon{position:absolute;inset-block-start:6px;font:800 11px var(--wi-font-ui,inherit);color:#0B1E3F;background:linear-gradient(#FFE58A,#FFD23F);border:2px solid #0B1E3F;border-radius:999px;padding:0 8px 0 6px;display:flex;align-items:center;gap:3px;box-shadow:0 2px 0 #0B1E3F}
+.hub__soon::before{content:"";inline-size:9px;block-size:10px;background:#0B1E3F;border-radius:2px 2px 3px 3px;-webkit-mask:radial-gradient(circle at 50% 30%,transparent 2px,#000 2.5px);mask:radial-gradient(circle at 50% 30%,transparent 2px,#000 2.5px)}
+.hub__ban--sci .hub__soon{inset-inline-end:18%}.hub__ban--lang .hub__soon{inset-inline-start:18%}
+/* a tap on it: a gentle shake and the line (js/hub.js); no shake and no sheen with reduced motion or calm mode */
 .hub__ban--soon.hub--shake{animation:hub-shake .4s ease-in-out}
 @keyframes hub-shake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
-@media (prefers-reduced-motion:reduce){.hub__ban--soon.hub--shake{animation:none}}
-html.calm .hub__ban--soon.hub--shake{animation:none}
+@media (prefers-reduced-motion:reduce){.hub__ban--soon.hub--shake,.hub__ban--soon::after{animation:none}}
+html.calm .hub__ban--soon.hub--shake,html.calm .hub__ban--soon::after{animation:none}
 
 /* the bar of slanted tiles; home in gold, larger */
 .hub__tabs{position:absolute;z-index:3;inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom,0));block-size:82px;display:flex;align-items:flex-end;gap:3px}
