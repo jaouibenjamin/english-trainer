@@ -49,7 +49,7 @@ The project exists. These are section 9 steps 2 to 11 of `docs/BACKEND.md`.
 | A1 | 📱 Owner | 2FA on the Supabase, GitHub and Google accounts; recovery codes on paper. | none needed |
 | A2 | 📱 Owner | GitHub → repository → Settings → Code security: secret scanning and push protection on. | switch off |
 | A3 | 📱 Owner | Supabase → Authentication → Sign In / Providers: sign-ups **off**, anonymous off, phone off; email on with "Confirm email" and "Secure email change" on; every OAuth provider off except Google. | set back |
-| A4 | 💻 Owner | Authentication → Google: client id and secret from the owner's own Google Cloud project (only the teacher uses it; it can wait until B5, but stage 1 of A10 reports it). | remove them |
+| A4 | 💻 Owner | Authentication → Google: client id and secret from the owner's own Google Cloud project (only the teacher uses it; it can wait until B5, but stage 1 of A10 reports it). Click by click, with her user and her first sign-in: `docs/owner/TEACHER.md`; the setup run leaves Google as it finds it. | remove them |
 | A5 | 📱 Owner | Authentication → Multi-factor: enrolment off for every factor; manual identity linking off. | set back |
 | A6 | 📱 Owner | Authentication → Sessions: JWT expiry 3600; refresh-token rotation on, reuse interval 10 s. | set back |
 | A7 | 📱 Owner | Authentication → Rate limits: token verifications at least 150 per 5 minutes; sign-ups and emails at the minimum. | set back |
