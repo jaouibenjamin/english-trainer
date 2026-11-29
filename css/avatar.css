@@ -48,7 +48,7 @@ html.ds #stage.wdock #syncbar{bottom:calc(84px + var(--sb,0px))}   /* .wdock: se
 .wpick__av .wpick__art--thumb{transform:none}   /* the thumbnail is already the crop box (tools/avthumb.py) */
 /* the round portraits elsewhere (the dock, the "new character" notice, the token, the walker) carry their own border, so
    they take the same box with object-view-box where the browser has it; elsewhere the whole figure shows, as before */
-.map .wd__pic,.map .wnew__pic,.map .wtok__pic,.w-walker__pic{object-view-box:inset(0% 14% 28% 14%)}
+.map .wd__pic,.map .wnew__pic,.map .wtok__pic{object-view-box:inset(0% 14% 28% 14%)}
 /* a character still being drawn: a plain tile, not a button, the size of the others */
 .wpick__soon-tile{min-inline-size:0;overflow:hidden;text-align:center;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed var(--wi-line);border-radius:var(--wi-r-lg);background:var(--wi-navy-900);color:var(--wi-text-dim)}
 .wpick__soon{font-weight:800;font-size:var(--wi-fs-sm);color:var(--wi-text)}
@@ -131,7 +131,12 @@ html.calm .w-st--current .w-st__art{animation:none;filter:drop-shadow(0 0 6px rg
 .w-line{position:absolute;inset:0;inline-size:100%;block-size:100%;pointer-events:none;overflow:visible}
 .w-line polyline{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:0 10;vector-effect:non-scaling-stroke}
 .w-line__lit{stroke:var(--wi-gold)}.w-line__dim{stroke:rgba(169,188,217,.55)}
-/* the character on the path: a 52 px framed token with a small shadow on the ground, standing on its stone */
-.w-walker{position:absolute;z-index:3;inline-size:52px;block-size:52px;transform:translate(-50%,-50%);margin-block-start:-42px;border-radius:50%;border:3px solid var(--wi-gold);background:var(--wi-navy-800);box-shadow:0 0 0 2px var(--wi-navy-900),0 4px 8px rgba(0,0,0,.45);pointer-events:none}
-.w-walker::after{content:"";position:absolute;z-index:-1;left:50%;top:calc(100% + 1px);width:38px;height:8px;transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.4);filter:blur(1px)}
-.w-walker__pic{inline-size:100%;block-size:100%;object-fit:cover;display:block;border-radius:50%}
+/* the character on the path: a small figure standing on its stone, with a shadow on the ground. It walks from stone to
+   stone (js/avatar.js): a hop per stone, facing the way it goes. The full-body still (the designer's 'avfull' art) is
+   48 x 64; until it is there, the waist-up still stands in, uncropped, 56 x 56. */
+.w-walker{position:absolute;z-index:3;inline-size:56px;block-size:56px;transform:translate(-50%,-50%);margin-block-start:-40px;pointer-events:none;will-change:transform}
+.w-walker--full{inline-size:48px;block-size:64px;margin-block-start:-36px}
+.w-walker::after{content:"";position:absolute;z-index:-1;left:50%;top:calc(100% - 4px);width:34px;height:8px;transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.4);filter:blur(1px)}
+.w-walker__pic{inline-size:100%;block-size:100%;object-fit:contain;display:block;border-radius:12px;filter:drop-shadow(0 0 2px var(--wi-navy-900)) drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.w-walker--left .w-walker__pic{transform:scaleX(-1)}
+.w-walker--full .w-walker__pic{border-radius:0}   /* the full-body art has its own transparent edge */
