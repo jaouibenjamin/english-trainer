@@ -44,7 +44,7 @@
 .hub__sd{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;min-inline-size:56px;min-block-size:56px;font:inherit;color:inherit;cursor:pointer}
 .hub__sdi{inline-size:46px;block-size:46px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .hub__sd .hub__ol{font-size:12px}
-.hub__sds{font-size:11px;font-weight:700;background:rgba(5,14,34,.82);padding:0 6px;border-radius:999px}
+.hub__sds{margin-top:2px;font-size:11px;font-weight:700;color:var(--wi-text-dim,#B8C7E6);background:rgba(11,30,63,.9);padding:0 6px;border-radius:999px}   /* a neutral chip (the designer: no red badges) */
 
 /* the two banners and the round "ממשיכים" */
 .hub__big{position:absolute;z-index:3;inset-inline:6px;bottom:96px;block-size:120px;display:flex;gap:4px}
@@ -52,9 +52,12 @@
 .hub__ban--en{background:linear-gradient(150deg,#1A6B7A,#0B1E3F)}
 .hub__art{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:78% 30%}
 .hub__ban .hub__ol{position:absolute;inset-block-end:8px;inset-inline-end:14%;font-size:30px;transform:rotate(-4deg)}
-.hub__ban--en .hub__ol{inset-inline-end:auto;inset-inline-start:12%}.hub__ban--en .hub__pr{inset-inline-end:auto;inset-inline-start:16%}   /* each banner's words on its outer side, clear of the round button */
+/* English: the chip above the title; Fraction Bay's art is mirrored (the fox on the left), so its words go on the right */
+.hub__ban--en .hub__pr{inset-block-start:auto;inset-block-end:46px;inset-inline-end:12%}
+.hub__ban--math .hub__art{object-position:8% 30%}.hub__ban--math .hub__ol{inset-inline-end:auto;inset-inline-start:10%}
+.hub__ban--math .hub__pr{inset-inline-end:auto;inset-inline-start:12%;inset-block-start:auto;inset-block-end:46px}
 .hub__pr{position:absolute;inset-block-start:8px;inset-inline-end:16%;font:800 12px var(--wi-font-en,inherit);color:#0B1E3F;background:#FFD23F;border-radius:999px;padding:1px 8px}
-.hub__go{position:absolute;z-index:4;left:50%;bottom:110px;transform:translateX(-50%);inline-size:92px;block-size:92px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui,inherit);cursor:pointer;animation:hub-pulse 2s ease-in-out infinite;padding:0}
+.hub__go{position:absolute;z-index:4;left:50%;bottom:176px;transform:translateX(-50%);inline-size:82px;block-size:82px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui,inherit);cursor:pointer;animation:hub-pulse 2s ease-in-out infinite;padding:0}
 .hub__go i{font-style:normal;font-size:26px;line-height:1}
 @keyframes hub-pulse{50%{transform:translateX(-50%) scale(1.06);box-shadow:0 4px 0 #0B1E3F,0 0 40px rgba(255,210,63,1)}}
 

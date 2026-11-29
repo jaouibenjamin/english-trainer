@@ -41,10 +41,10 @@ function css(){if(document.querySelector('link[href="css/hub.css"]'))return;cons
 /* draws the hub into view. c (from main.js): go(route), live(), stars, max, cont {to, he} | null, en ("12/66": the
    English stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
    are put in their own left-to-right runs here */
-/* the hub's own art (the designer's, docs/mock/hub2): the two banners and the bar's tiles */
-const HA=A+'hub/';
-const ART4={en:HA+'ban-en.webp',math:HA+'ban-math.webp',board:HA+'tab-board.webp',chars:HA+'tab-characters.webp',
- coll:HA+'tab-collection.webp',home:HA+'tab-home.webp',set:HA+'tab-settings.webp'};
+/* the hub's own art (the designer's, #182; assets/al/sources.tsv): the two banners and the bar's tiles */
+const HA=A+'hub/',TJ='.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp';
+const ART4={en:HA+'ban-en.hf_20261129_145613_57e6aa44-3917-4277-ba44-88ece6208bbb.webp',math:HA+'ban-math.hf_20261129_145612_b3a91a72-7e71-47fa-88a8-f7487669be24.webp',
+ board:HA+'tab-board'+TJ,chars:HA+'tab-characters'+TJ,coll:HA+'tab-collection'+TJ,home:HA+'tab-home'+TJ,set:HA+'tab-settings'+TJ};
 /* the two faded figures beside the hero: other characters, never the pupil's own */
 const GHOSTS=['fox','boy-blond','girl-curls','cat'];
 
