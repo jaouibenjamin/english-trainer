@@ -3,6 +3,7 @@
    the pupil's account in the same saved record as the English game. */
 import {M_ISLANDS,M_LEVEL,M_MAX,M_COUNT,MATH_EXAM,set,pizzaSet,F,top,same,formOK,fx,parts,PARTS_HE,mixedOf,shuf} from './mdata.js';
 import {S,save,API,award,esc,reduced,hush} from './state.js';
+import * as ST from './state.js';
 import {T,starsFor} from './data.js';
 import {SND} from './audio.js';
 import {view,stage,BG,preload,CORE,setBg,bgMap,ico,spr,rb,btn,stars,num,toast,toastAt,confetti,clearFx,hud,hudReset,HINT_NOTE,SLIP_NOTE} from './ui.js';
@@ -101,8 +102,9 @@ function result(i,type,r,ctx){ctx.setLevel(null);clearFx();hush();
 function frame(host,cls,inner){host.innerHTML=`<div class="lv mlv ${cls}"><div id="hd"></div>${inner}</div>`}
 function scorer(host,n){const g={i:0,first:0,bad:0,hint:0,wrongNow:0,lock:0,review:[]};
  g.hud=()=>{host.querySelector('#hd').innerHTML=hud({i:g.i,n,st:starsFor(n-g.bad,n,g.hint),hint:g.hint})};
- g.miss=()=>{if(!g.wrongNow)g.bad++;g.wrongNow++;g.hud()};
- g.done=p=>{const ok1=!g.wrongNow;if(ok1)g.first++;else g.review.push(p);award(ok1?T.ptsFirst:T.ptsLater);g.wrongNow=0};
+ g.miss=tag=>{if(!g.wrongNow)g.bad++;g.wrongNow++;if(!g.ib)g.ib=1,g.tag=tag;g.hud()};
+ g.done=p=>{const ok1=!g.wrongNow;if(ok1)g.first++;else g.review.push(p);g.rec(p);award(ok1?T.ptsFirst:T.ptsLater);g.wrongNow=0};
+ g.rec=p=>{if(p&&p.skill&&typeof ST.recordAnswer==='function')ST.recordAnswer('m:'+p.skill,{ok:!g.ib,tag:g.tag});g.ib=g.tag=0};
  g.result=()=>({stars:starsFor(g.first,n,g.hint),first:g.first,total:n,hint:g.hint,review:g.review});
  return g}
 const choiceBtns=(opts,cls='')=>`<div class="mch ${cls}">${opts.map((o,k)=>`<button class="mc" data-a="mpick" data-k="${k}">${o.html}</button>`).join('')}</div>`;
@@ -139,13 +141,13 @@ async function sheetLevel(host,cfg,api){
   const f=F(w,+nn||0,+dd||p.ans.d);
   if(same(f,p.ans)&&formOK(f,p.form)){g.lock=1;SND.pop();g.done(p);say(`נכון! ${eqn(p)}`,'ok');confetti(undefined,undefined,24);
    return nextT=setTimeout(()=>{if(alive){g.lock=0;next()}},1300)}
-  g.miss();SND.bad();
+  g.miss((p.alts.find(a=>a.tag&&same(a.f,f))||{}).tag);SND.bad();
   if(same(f,p.ans))return say(p.form==='imp'?'הערך נכון, אבל ביקשו שבר גדול מהשלם: בלי שלמים. כמה חלקים יש בסך הכול?':'הערך נכון, אבל צריך להוציא את השלמים: המונה צריך להיות קטן מהמכנה','warn');
   tries++;const known=p.alts.find(a=>same(a.f,f)&&a.why);
   if(tries<2)return say(`לא נכון. ${known?esc(known.why):`רמז: ${mtext(p.steps[0])}`}`,'bad');
   shown=true;$('#pad').classList.add('off');
   say(`<b>כך פותרים:</b>${p.steps.map(s=>`<span class="mst">${mtext(s)}</span>`).join('')}<span class="mst mres">${eqn(p)}</span><button class="btn green sm" data-a="mkey" data-k="ok"><span>הבא ${ico('next')}</span></button>`,'sol')}
- function next(){clearTimeout(nextT);g.i++;if(g.i>=n){alive=false;return api.done(g.result())}round()}
+ function next(){clearTimeout(nextT);if(shown)g.rec(ws[g.i]);g.i++;if(g.i>=n){alive=false;return api.done(g.result())}round()}
  round();
  return{destroy(){alive=false;clearTimeout(nextT);delete window.__lv},
   hint(){if(shown||g.lock)return;const isNew=!g.hint;if(isNew){g.hint=1;g.hud()}const p=ws[g.i];say(`<b>רמז:</b> <span class="mst">${mtext(p.steps[0])}</span>`,'hint');return isNew},
@@ -213,7 +215,7 @@ async function pizzaLevel(host,cfg,api){
    if(s>=d){t.step='merge';foot(`<p class="mq">${parts(s,d)}! זה יותר מפיצה שלמה.<br><b>מאחדים ${parts(d,d)} לפיצה שלמה אחת</b></p>${btn('mmerge','מרכיבים פיצה שלמה','green')}`)}
    else ask();return}
   if(t.step==='ask'){const o=t.opts[k],btns=pf.querySelectorAll('.mc');
-   if(!o.ok){g.miss();SND.bad();btns[k].classList.add('mbad');btns[k].disabled=true;return toast(esc(o.why||'בדקו שוב: ספרו את מה שעל השולחן'),2800)}
+   if(!o.ok){g.miss(o.tag);SND.bad();btns[k].classList.add('mbad');btns[k].disabled=true;return toast(esc(o.why||'בדקו שוב: ספרו את מה שעל השולחן'),2800)}
    g.lock=1;btns[k].classList.add('mgood');SND.pop();g.done(p);confetti(undefined,undefined,30);
    foot(`<p class="mq okq">נכון! ${eqn(p)}</p>`);
    stepT=setTimeout(()=>{if(!alive)return;g.lock=0;g.i++;if(g.i>=n){alive=false;api.done(g.result())}else round()},1500)}}

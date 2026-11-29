@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/jsm/loaders/GLTFLoader.js';
 import {S,award,saveLocal,API,esc,say as sayEn,SET,reduced,push} from './state.js';
+import * as ST from './state.js';
 import {POOL,PIC,shuf} from './xdata.js';
 import {SND,unlock} from './audio.js';
 
@@ -226,6 +227,7 @@ let shownLane=-1;function syncChips(){if(!G||!G.gate||G.lane===shownLane)return;
    so its full stop and question mark stay at its end ("I study English at school." and not ".I study English at school") */
 const mixed=t=>String(t).split(/([A-Za-z0-9](?:[^\u0590-\u05FF()]*[A-Za-z0-9.?!'\u2019\u2026])?)/).map((p,i)=>i%2&&/[A-Za-z]/.test(p)?`<bdi dir="ltr">${esc(p)}</bdi>`:esc(p)).join('');
 function judge(){const q=G.gate,lane=G.lane,pick=q.lanes[lane],ok=pick===q.it.a,ci=q.lanes.indexOf(q.it.a);G.asked++;
+ if(typeof ST.recordAnswer==='function')ST.recordAnswer('x:'+q.it.k,{ok,first:!q.e.again});
  if(ok){G.right++;const p=q.e.again?PTS_LATER:PTS_FIRST;if(!q.e.again)G.firstRight++;
   const r=R(),room=Math.max(0,DAY_CAP-r.dpts),got=Math.min(p,room);if(got){r.dpts+=got;G.pts+=got;award(got)}else saveLocal();
   markBoard(q,lane,'ok');burst(LANE[lane],1.6,0);flash(got?`נכון! +${got}`:'נכון!','ok');SND.star(Math.min(2,G.right%3));
