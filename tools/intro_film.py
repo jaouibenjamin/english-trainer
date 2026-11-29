@@ -12,6 +12,11 @@ connections), and prints their sizes and sha256 for assets/al/sources.tsv.
 A master at another width (the native 704 x 1280 one, kept outside the repo because of its size) gives OUTDIR/share.mp4
 instead: the same film at that size, for sharing (the teacher, a presentation); the title scales with the width.
 
+    python3 tools/intro_film.py MASTER720 OUTDIR --hd
+
+With --hd and a 720 x 1280 master (the paid 4K master of batch k9 scaled down; docs/INTRO.md "Film quality") it
+writes OUTDIR/hd.mp4 instead: the tier played on sharp phone screens, a tight encode (about 2.2 Mbit/s, about 10 MB).
+
 The title: "ברוכים הבאים" in Rubik Bubbles (aqua, glowing), "לניצני אופק!" in Rubik Moonrocks (gold with moon craters),
 each letter popping in, then a glint passing over them. Fonts: Google Fonts, SIL Open Font License, loaded at render
 time; only pictures of them end up in the film. Needs ffmpeg, Playwright and Chrome (/usr/bin/google-chrome).
@@ -65,6 +70,7 @@ def main():
     ap.add_argument('master'); ap.add_argument('outdir')
     ap.add_argument('--l1', default='ברוכים הבאים'); ap.add_argument('--l2', default='לניצני אופק!')
     ap.add_argument('--at', type=float, default=34.0, help='second at which the title starts')
+    ap.add_argument('--hd', action='store_true', help='a 720 x 1280 master: write hd.mp4, the tight encode played on sharp screens')
     o = ap.parse_args()
     os.makedirs(o.outdir, exist_ok=True)
     html = TPL.replace('L1', spans(o.l1, 'a', 0, 0.05)).replace('L2', spans(o.l2, 'b', 0.55, 0.07))
@@ -75,6 +81,13 @@ def main():
         k = W / 540; y = int(H * 0.2 - 165 * k)
         sc = '' if W == 540 else f',scale={round(540 * k / 2) * 2}:-2'
         ov = f"[1:v]format=rgba{sc},setpts=PTS-STARTPTS+{o.at}/TB[t];[0:v][t]overlay=0:{y}:eof_action=repeat:format=auto,format=yuv420p"
+        if o.hd:
+            hd = os.path.join(o.outdir, 'hd.mp4')
+            run('-i', o.master, '-framerate', '30', '-i', os.path.join(td, '%03d.png'), '-filter_complex', ov + '[v]', '-map', '[v]', '-map', '0:a',
+                '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'veryslow', '-tune', 'animation', '-crf', '23', '-maxrate', '2300k', '-bufsize', '4600k',
+                '-c:a', 'aac', '-b:a', '112k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', hd)
+            print(hd, os.path.getsize(hd), hashlib.sha256(open(hd, 'rb').read()).hexdigest())
+            return
         if W != 540:
             big = W >= 1500  # 4K: a higher bit rate, else the upscale is wasted
             share = os.path.join(o.outdir, 'share4k.mp4' if big else 'share.mp4')
