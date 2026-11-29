@@ -61,6 +61,16 @@ export function addressBucket(a: string): string {
   return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
+/** What a failed call may say in the log: the error's kind, then for an Auth step (core.ts StepError) its step, the
+    HTTP status and Auth's error word, or for a database error its SQLSTATE. Each must be a short plain word or a
+    number; anything else is left out. */
+export function errorWords(err: unknown): string {
+  if (!(err instanceof Error)) return "unknown";
+  const e = err as Error & { step?: unknown; status?: unknown; code?: unknown };
+  const safe = (x: unknown) => typeof x === "number" ? (Number.isInteger(x) ? String(x) : "") : typeof x === "string" && /^[A-Za-z0-9_]{1,40}$/.test(x) ? x : "";
+  return [e.name, e.step, e.status, e.code].map(safe).filter(Boolean).join(" ") || "unknown";
+}
+
 export function handler(fn: (d: Deps, body: Body, ctx: Ctx) => Promise<Reply>, deps: () => Promise<Deps> | Deps, origins?: string) {
   const allowed = (origins ?? DEFAULT_ORIGINS).split(",").map((s) => s.trim()).filter(Boolean);
   return async (req: Request): Promise<Response> => {
@@ -82,7 +92,7 @@ export function handler(fn: (d: Deps, body: Body, ctx: Ctx) => Promise<Reply>, d
     try {
       return json(200, await fn(await deps(), body as Body, { ip: clientIp(req), token }));
     } catch (err) {
-      console.error("function error:", err instanceof Error ? err.name : "unknown"); // the kind of error only, never its text or the input
+      console.error("function error:", errorWords(err)); // the kind of error, and for Auth its step, status and word: never a text or the input
       return json(500, { ok: false, e: "server" });
     }
   };

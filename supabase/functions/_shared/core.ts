@@ -44,6 +44,15 @@ export interface Ctx {
 export type Body = Record<string, any>;
 export type Reply = { ok: true; [k: string]: unknown } | { ok: false; e: string; wait?: number; by?: string; help?: string; form?: string };
 
+/** A failed step of Supabase Auth: which step, the HTTP status it answered (0: no answer) and Auth's own error word.
+    Only these three go into the function's log (http.ts), never a value (review of the first sign-in, 2026-11-29). */
+export class StepError extends Error {
+  constructor(public step: string, public status: number, public code?: string) {
+    super("auth: " + step);
+    this.name = "AuthError";
+  }
+}
+
 const ZERO = "00000000-0000-0000-0000-000000000000";
 const fail = (e: string, wait?: number): Reply => (wait === undefined ? { ok: false, e } : { ok: false, e, wait });
 /** a "locked" answer with whom it is for (name, device, address, class, everyone, system) and who can end it (teacher or
@@ -181,13 +190,22 @@ export const register = timed("register", async (d, body, ctx, c) => {
   c.mark("hash");
   const r = (await d.sql`select private.register_pupil(${id}::uuid, ${b.class}::uuid, ${normName(body.name)}, ${next}::text::jsonb, ${dev.hash}, ${k.now}::timestamptz) as v`)[0].v;
   c.mark("write");
+  if (r.s === "taken" && (await d.sql`select 1 from public.pupils where class_id = ${b.class}::uuid and name_key = app.name_key(${normName(body.name)})
+        and created_at > ${k.now}::timestamptz - interval '1 hour'`).length) {
+    // a pupil made in the last hour: most likely this one, whose first answer was lost (the sign-in after the write
+    // failed, or the phone gave up). With the same code it is answered as a sign-in; anything else stays "taken".
+    // It is a sign-in in every way: counted and limited as one, and a wrong code says nothing more than "taken".
+    c.mark("heal");
+    const again = await loginImpl(d, { class_code: body.class_code, name: body.name, code: body.code }, ctx, c);
+    return again.ok || (!again.ok && again.e === "locked") ? again : fail("taken");
+  }
   if (r.s !== "ok") return fail(r.s); // taken | roster | full
   return opened(d, { pupil: id, auth_user: null, name: r.name }, dev.token, c);
 });
 
 /** Sign in with the code. A pupil who came from the Sheet must send `new_code` and `pictures` in the same request;
     without them a right old code answers `setup` and opens nothing. */
-export const login = timed("login", async (d, body, ctx, c) => {
+async function loginImpl(d: Deps, body: Body, ctx: Ctx, c: Clock): Promise<Reply> {
   if (!isClassCode(body.class_code) || !isName(body.name) || !isCode(body.code)) return fail("input");
   const upgrade = body.new_code !== undefined || body.pictures !== undefined;
   if (upgrade && (!isCode(body.new_code) || !picsLike(body.pictures))) return fail("input");
@@ -214,7 +232,8 @@ export const login = timed("login", async (d, body, ctx, c) => {
   c.mark("write");
   if (!r.ok) return fail(r.setup ? "setup" : "pin"); // pin: wrong code, no such pupil, code reset and not set yet: one answer
   return opened(d, r, dev?.token, c);
-});
+}
+export const login = timed("login", loginImpl);
 
 /** "I forgot my code": the secret pictures, or the teacher's one-time code; plus the new code and new pictures. */
 export const recover = timed("recover", async (d, body, ctx, c) => {
