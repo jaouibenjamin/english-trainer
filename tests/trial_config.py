@@ -206,6 +206,35 @@ async def main():
             e = await pg.inner_text('.si-err')
             check('and the screen shows its own calm line', e == 'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.', e)
             await c.close()
+
+            # 29.11, the owner's first try: the new look on (?ds=1) and the welcome film not seen yet in this browser. The film
+            # skips an automated browser (navigator.webdriver), so it is masked here as a real one; nothing but this page's own
+            # address is reached. Before the fix the film made the question inert and the question the film: nothing could be tapped
+            c = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
+            local = f'http://127.0.0.1:{P.PORT}/'
+            await c.route('**/*', lambda r: r.fallback() if r.request.url.startswith(local) else r.abort())
+            await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=keyed))
+            await c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false})")
+            pg = await c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.goto(PAGE + '?new=1&ds=1#map'); await pg.wait_for_selector('#wi-intro .wi-intro__skip', timeout=8000); await pg.wait_for_timeout(1500)
+            m = await pg.evaluate("(()=>{const i=document.getElementById('wi-intro'),s=i.querySelector('.wi-intro__skip').getBoundingClientRect(),h=document.elementFromPoint(s.left+s.width/2,s.top+s.height/2);return {ask:!!document.getElementById('wi-trial-ask'),introInert:i.inert||i.hasAttribute('inert'),skipHit:!!h&&!!h.closest('.wi-intro__skip')}})()")
+            check('a real browser, the new look, the film not seen: the film first, the question waits; the film can be tapped', not m['ask'] and not m['introInert'] and m['skipHit'], m)
+            await pg.locator('#wi-intro .wi-intro__skip').tap(); await pg.wait_for_selector('#wi-trial-ask', timeout=8000); await pg.wait_for_timeout(600)
+            m = await pg.evaluate("(()=>{const d=document.getElementById('wi-trial-ask'),r=d.querySelector('[data-ask=\"go\"]').getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {inert:d.inert||d.hasAttribute('inert'),hit:!!h&&!!h.closest('[data-ask=\"go\"]'),film:!!document.getElementById('wi-intro')}})()")
+            check('the film skipped: the question comes, not inert, its button takes the tap', not m['inert'] and m['hit'] and not m['film'], m)
+            await pg.locator('#wi-trial-ask [data-ask="go"]').tap(); await pg.wait_for_selector('.si', timeout=8000)
+            check('"להמשיך לניסיון" works: the device joins the trial and the sign-in opens; no page error', await pg.evaluate("localStorage.getItem('wi_new')") == '1' and not errs, errs[:2])
+            await c.close()
+            # the film's file never arrives (js/intro.js fails): dsflag lets the cover go after 4 s, and the question comes then
+            c = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
+            await c.route('**/*', lambda r: r.fallback() if r.request.url.startswith(local) and '/js/intro.js' not in r.request.url else r.abort())
+            await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=keyed))
+            await c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false})")
+            pg = await c.new_page(); await pg.goto(PAGE + '?new=1&ds=1#map')
+            await pg.wait_for_selector('#wi-trial-ask', timeout=10000)
+            m = await pg.evaluate("(()=>{const d=document.getElementById('wi-trial-ask');return {inert:d.inert||d.hasAttribute('inert'),open:document.documentElement.classList.contains('wi-intro-open')}})()")
+            check('the film never arrives: the question still comes (after the 4 s fallback), not inert', not m['inert'] and not m['open'], m)
+            await c.close()
             await b.close()
     finally:
         for p in procs: p.terminate()

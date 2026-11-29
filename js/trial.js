@@ -17,6 +17,11 @@ const PITZI='assets/al/pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204
 export function ask(){
  try{if(sessionStorage.getItem('wi_new_ask')!=='1')return}catch(e){return}
  if(document.getElementById('wi-trial-ask')||!document.body)return;
+ /* the welcome film is open (js/dsflag.js, js/intro.js: html.wi-intro-open): it makes everything added to the page inert,
+    and this would make the film inert in turn, so neither could be tapped (the owner's first try, 29.11; an automated
+    browser never sees it, the film skips navigator.webdriver). The question waits for the film to close: dsflag says
+    'wi-intro-closed' also when the film never came (its 4 s fallback), so the question is never lost */
+ if(document.documentElement.classList.contains('wi-intro-open')){addEventListener('wi-intro-closed',()=>setTimeout(ask,0),{once:true});return}
  /* its look: css/ds.css (wi- classes and tokens only, nothing outside them) and css/trial.css. The screen covers the page
     at once (navy, inline), so nothing behind it can be seen or tapped while they load */
  for(const h of['css/ds.css','css/trial.css'])if(!document.querySelector(`link[href="${h}"]`)){const l=document.createElement('link');l.rel='stylesheet';l.href=h;document.head.appendChild(l)}
