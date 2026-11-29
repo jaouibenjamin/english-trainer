@@ -74,12 +74,16 @@ export async function draw(view,c){
  if(!c.live()||!sec.isConnected)return;
  if(info){lvl.replaceChildren('רמה ',ltr(info.level));fill.style.inlineSize=Math.round(100*info.frac)+'%';en.setAttribute('aria-label',`אנרגיה: ${Math.round(100*info.frac)}% עד הרמה הבאה`);lvl.hidden=en.hidden=false}
  hero(fig,info,c);
- if(info&&info.key&&!info.av){goB.dataset.hubTo='avatar';goB.textContent='✦ בוחרים דמות'}   // no character yet: the invitation (docs/mock/hub.html)
+ /* no character yet: the invitation (docs/mock/hub.html), and under it a quiet way to go on learning (the designer, 29.11) */
+ if(info&&info.key&&!info.av){const on=el('button','hub__on','או ממשיכים ללמוד');on.type='button';on.dataset.hubTo=goB.dataset.hubTo;
+  goB.dataset.hubTo='avatar';goB.textContent='✦ בוחרים דמות';goB.after(on);sec.classList.add('hub--invite')}
 }
 
 /* the backdrop figure: the hero poster, else the character's still as large as it holds, else Pitzi */
 function hero(fig,info,c){fig.replaceChildren();
  const av=info&&info.av,h=av&&HERO[av];
  if(h){fig.className='hub__fig hub__fig--hero';fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];return}
- if(av&&info.art){fig.className='hub__fig hub__fig--still';fig.appendChild(img(info.art,'hub__still','הדמות שלי'));return}
+ /* the 640 px still (assets/al/avhero/, the same name as the 256 px one in assets/al/av/); the small one if it is missing */
+ if(av&&info.art){fig.className='hub__fig hub__fig--still';const i=img(info.art.replace('/al/av/','/al/avhero/'),'hub__still','הדמות שלי');
+  i.addEventListener('error',()=>{if(i.src.includes('/al/avhero/'))i.src=info.art},{once:true});fig.appendChild(i);return}
  fig.className='hub__fig hub__fig--pitzi';fig.appendChild(img(PIC.pitzi,'hub__pz','פיצי'))}

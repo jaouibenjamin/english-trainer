@@ -12,8 +12,9 @@ html.calm .hub__bd i{animation:none;opacity:.5}
 .hub__fig{position:absolute;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:flex-end}
 .hub__hero,.hub__loop{position:absolute;bottom:70px;block-size:76%;inline-size:auto;max-inline-size:none;left:50%;transform:translateX(-50%);
  mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%);-webkit-mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%)}
-.hub__still{position:absolute;bottom:calc(30% + 10px);inline-size:240px;block-size:240px;left:50%;transform:translateX(-50%);border-radius:50%;
- mask-image:radial-gradient(50% 50% at 50% 50%,#000 62%,transparent 100%);-webkit-mask-image:radial-gradient(50% 50% at 50% 50%,#000 62%,transparent 100%)}
+/* the designer (29.11): 200 css px, a round soft edge, in the same glow */
+.hub__still{position:absolute;bottom:calc(30% + 30px);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
+ mask-image:radial-gradient(circle,#000 62%,transparent 72%);-webkit-mask-image:radial-gradient(circle,#000 62%,transparent 72%)}
 .hub__pz{position:absolute;bottom:30%;block-size:34%;inline-size:auto;left:50%;transform:translateX(-50%)}
 
 /* the top: the "who" pill (main.js whoChip), then the status strip */
@@ -30,7 +31,7 @@ html.calm .hub__bd i{animation:none;opacity:.5}
 .hub__isl{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hub__pic{inline-size:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .hub__isl--run .hub__pic,.hub__isl--mock .hub__pic{inline-size:64%}
-.hub__lb{margin-top:-6px;min-block-size:44px;min-inline-size:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:2px 12px;border-radius:14px;background:rgba(11,30,63,.92);border:2px solid var(--wi-line,#2A4A7F);text-align:center;line-height:1.1}
+.hub__lb{margin-top:-6px;min-block-size:44px;min-inline-size:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:2px 12px;border-radius:14px;background:rgba(11,30,63,.92);border:2px solid var(--wi-line,#2A4A7F);text-align:center;line-height:1.1;white-space:nowrap}
 .hub__lb b{font-size:var(--wi-fs-sm,15px)}.hub__lb small{font-size:12px;color:var(--wi-text-dim,#B8C7E6)}
 .hub__isl--cur .hub__lb{background:#FFD23F;color:#0B1E3F;border-color:#FFE6A3}.hub__isl--cur .hub__lb small{color:#0B1E3F}
 .hub__isl--en{inset-inline-end:2%;top:calc(var(--hub-top,60px) + 6%);inline-size:34%}
@@ -41,6 +42,12 @@ html.calm .hub__bd i{animation:none;opacity:.5}
 
 /* one big "continue", a calm bar */
 .hub__go{position:absolute;z-index:3;inset-inline:14px;bottom:86px;min-block-size:56px;border-radius:18px;border:0;background:#FFD23F;color:#0B1E3F;font:800 18px var(--wi-font-ui,inherit);box-shadow:inset 0 -4px 0 #E8B91F,0 4px 0 #050E22;cursor:pointer}
+/* no character yet: "בוחרים דמות" goes up a row, "או ממשיכים ללמוד" under it; the places at the bottom go up with it */
+.hub--invite .hub__go{bottom:130px}
+.hub--invite .hub__pz{bottom:34%;block-size:30%}
+.hub--invite .hub__isl--run,.hub--invite .hub__isl--mock{bottom:calc(196px + 4%)}
+.hub__on{position:absolute;z-index:3;inset-inline:14px;bottom:84px;min-block-size:44px;border:0;background:none;color:#2EE6C5;font:700 15px var(--wi-font-ui,inherit);cursor:pointer}
+.hub__on:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .hub__tabs{position:absolute;z-index:3;inset-inline:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-around;padding:4px 4px calc(10px + env(safe-area-inset-bottom,0));background:rgba(5,14,34,.92);border-top:1px solid var(--wi-line,#2A4A7F)}
 .hub__tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-block-size:52px;min-inline-size:44px;font:inherit;font-size:12px;color:var(--wi-text-dim,#B8C7E6);background:none;border:0;cursor:pointer}
 .hub__tab i{font-style:normal;font-size:20px}

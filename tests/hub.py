@@ -68,7 +68,7 @@ async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI
 BOXES = """(()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
  const q=s=>[...document.querySelectorAll(s)];
  return {W:innerWidth,H:innerHeight,isl:q('.hub__isl').map(e=>({k:e.className,lb:r(e.querySelector('.hub__lb')),pic:r(e.querySelector('.hub__pic'))})),
-  go:r(document.querySelector('.hub__go')),tabs:q('.hub__tab').map(r),strip:r(document.querySelector('.hub__strip'))}})()"""
+  go:r(document.querySelector('.hub__go')),on:document.querySelector('.hub__on')&&r(document.querySelector('.hub__on')),tabs:q('.hub__tab').map(r),strip:r(document.querySelector('.hub__strip'))}})()"""
 
 
 def over(a, b, pad=0):
@@ -116,26 +116,29 @@ async def main():
             # ---- a still for a character without hero art, Pitzi and the invitation before one is chosen
             c, pg, hits, errs = await page(b, av='turtle')
             m = await pg.evaluate("[!!document.querySelector('.hub__hero'),(document.querySelector('.hub__still')||{}).src||'']")
-            check('a character without hero art: its still, no hero picture asked for', not m[0] and '/assets/al/av/turtle' in m[1] and not [h for h in hits if '/assets/al/hero/' in h], m)
+            check('a character without hero art: its 640 px still (assets/al/avhero/), no hero picture asked for', not m[0] and '/assets/al/avhero/turtle' in m[1] and not [h for h in hits if '/assets/al/hero/' in h], m)
             await c.close()
             c, pg, hits, errs = await page(b, av=None)
             m = await pg.evaluate("[(document.querySelector('.hub__pz')||{}).src||'',document.querySelector('.hub__go').textContent,document.querySelector('.hub__go').dataset.hubTo]")
             check('no character yet: Pitzi, and the big button invites "✦ בוחרים דמות" (the picker)', '/pitzi/wave' in m[0] and m[1] == '✦ בוחרים דמות' and m[2] == 'avatar', m)
+            m = await pg.evaluate("(()=>{const o=document.querySelector('.hub__on'),g=document.querySelector('.hub__go').getBoundingClientRect(),r=o.getBoundingClientRect();return {t:o.textContent,to:o.dataset.hubTo,h:r.height,under:r.top>=g.bottom-1}})()")
+            check('and under it "או ממשיכים ללמוד" (44 px tall), to the newest open island', m['t'] == 'או ממשיכים ללמוד' and m['to'] == 'island/1' and m['h'] >= 44 and m['under'], m)
+            await pg.locator('.hub__on').tap(); await pg.wait_for_function("location.hash==='#island/1'", timeout=5000)
+            check('"או ממשיכים ללמוד" opens the island', await pg.evaluate('location.hash') == '#island/1')
             await c.close()
 
             # ---- the minimum devices
-            for w, h in SIZES:
-                c, pg, hits, errs = await page(b, w, h)
+            for (w, h), av in [(z, a) for z in SIZES for a in ('girl-braids', None)]:
+                c, pg, hits, errs = await page(b, w, h, av=av, wait='.scr.hub .hub__pz' if av is None else '.scr.hub .hub__fig img')
                 m = await pg.evaluate(BOXES)
-                tg = [x['lb'] for x in m['isl']] + [m['go']] + m['tabs']
+                tg = [x['lb'] for x in m['isl']] + [m['go']] + m['tabs'] + ([m['on']] if m['on'] else [])
                 inside = all(t['l'] >= 0 and t['r'] <= m['W'] + .5 and t['t'] >= 0 and t['b'] <= m['H'] + .5 for t in tg + [m['strip']])
                 big = all(t['w'] >= 44 and t['h'] >= 44 for t in tg)
-                parts = [x['lb'] for x in m['isl']] + [x['pic'] for x in m['isl']]
-                clash = [i for i, a in enumerate(m['isl']) for o in [m['go'], m['strip']] + m['tabs'] if over(a['lb'], o) or over(a['pic'], o, 6)]
+                clash = [i for i, a in enumerate(m['isl']) for o in [m['go'], m['strip']] + m['tabs'] + ([m['on']] if m['on'] else []) if over(a['lb'], o) or over(a['pic'], o, 6)]
                 clash += [(i, j) for i in range(len(m['isl'])) for j in range(i + 1, len(m['isl'])) if over(m['isl'][i]['pic'], m['isl'][j]['pic'], 6) or over(m['isl'][i]['lb'], m['isl'][j]['lb'])]
-                check(f'{w}x{h}: everything on screen, nothing over the strip, the button or the bar, no place over another, every target 44 px or more', inside and big and not clash, (inside, big, clash))
+                check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over the strip, the button or the bar, no place over another, every target 44 px or more', inside and big and not clash, (inside, big, clash))
                 if SHOTS:
-                    os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}.png'))
+                    os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}{"" if av else "-none"}.png'))
                 await c.close()
 
             # ---- cache mix: the last ship's avatar.js (no hubInfo)
