@@ -10,6 +10,7 @@
 .hub__still{position:absolute;top:calc(var(--hub-top) + 9%);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
  mask-image:radial-gradient(circle,#000 62%,transparent 72%);-webkit-mask-image:radial-gradient(circle,#000 62%,transparent 72%)}
 .hub__pz{position:absolute;top:calc(var(--hub-top) + 8%);block-size:28%;inline-size:auto;left:50%;transform:translateX(-50%)}
+.hub__again{position:absolute;z-index:2;inset-inline:24%;top:calc(var(--hub-top) + 24px);bottom:270px;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}   /* the character: a tap plays the clip once more */
 .hub__ghosts{position:absolute;inset:0;pointer-events:none}
 .hub__ghost{position:absolute;top:7%;block-size:34%;inline-size:auto;opacity:.28;mix-blend-mode:screen;filter:saturate(.6) blur(.4px);
  -webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent)}

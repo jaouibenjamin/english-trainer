@@ -198,6 +198,9 @@ async def main():
             await pg.wait_for_selector('.scr.hub .hub__who', timeout=10000)
             m = await pg.evaluate("[document.querySelector('.hub__who').textContent,!!document.querySelector('.hub__tab[data-hub-to=\"board\"]'),document.querySelectorAll('.si-who').length]")
             check('the Sheet\'s class: the hub says who is signed in and the points ("יובל · 0 נקודות", as the subjects screen did), and has the class board', m == ['יובל · 0 נקודות', True, 0], m)
+            await pg.locator('.hub__tab[data-hub-to="board"]').tap(); await pg.wait_for_selector('.scr.board .top [data-a="nav"]', timeout=8000)
+            await pg.locator('.scr.board .top [data-a="nav"]').click(); await pg.wait_for_timeout(800)
+            check('the Sheet\'s class board → its "חזרה": back on the hub', await pg.locator('.scr.hub').count() == 1)
             await c.close()
 
             # ---- the welcome film (a real browser: the film skips navigator.webdriver) over the hub
@@ -231,8 +234,8 @@ async def main():
             m = await pg.evaluate("""(()=>{const v=document.querySelector('.hub__loop'),t=performance.getEntriesByType('resource'),
               p=t.find(e=>/\\/hero\\/girl-braids\\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\\/hero\\/girl-braids-loop\\..*mp4$/.test(e.name));
               return {src:v.currentSrc,muted:v.muted,inline:v.playsInline,loop:v.loop,playing:!v.paused&&v.currentTime>0,after:!!(p&&l&&l.startTime>=p.responseEnd),poster:!!document.querySelector('.hub__hero')}})()""")
-            check('the loop: fetched only after the poster arrived, muted, inline and looping; it plays over the poster (which stays under it)',
-                  '/hero/girl-braids-loop.' in m['src'] and m['muted'] and m['inline'] and m['loop'] and m['playing'] and m['after'] and m['poster'], m)
+            check('the clip: fetched only after the poster arrived, muted, inline, NOT looping (the owner, 29.11); it plays over the poster (which stays under it)',
+                  '/hero/girl-braids-loop.' in m['src'] and m['muted'] and m['inline'] and not m['loop'] and m['playing'] and m['after'] and m['poster'], m)
             await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
             p1 = await pg.evaluate("document.querySelector('.hub__loop').paused")
             await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))")
@@ -240,6 +243,68 @@ async def main():
             p2 = await pg.evaluate("document.querySelector('.hub__loop').paused")
             check('the tab hidden: the loop pauses; back in front: it plays again', p1 is True and p2 is False, (p1, p2))
             await c.close()
+            # played once: it ends and rests on its last frame; a tap on the character plays it once more
+            c, pg, hits, errs = await page(b)
+            await pg.wait_for_selector('.hub__loop.on', timeout=15000)
+            for _ in range(60):   # (a polled evaluate: the page's CSP refuses wait_for_function's string here)
+                if await pg.evaluate("!!(document.querySelector('.hub__loop')&&document.querySelector('.hub__loop').ended)"): break
+                await pg.wait_for_timeout(250)
+            await pg.wait_for_timeout(1500)
+            m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {ended:v.ended,paused:v.paused,shown:getComputedStyle(v).opacity==='1',t:Math.round(v.currentTime*10)/10,d:Math.round(v.duration*10)/10}})()")
+            check('the clip played once and stays on its last frame (no loop)', m['ended'] and m['paused'] and m['shown'] and m['t'] == m['d'], m)
+            await pg.locator('.hub__again').tap(); await pg.wait_for_timeout(600)
+            m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {paused:v.paused,t:v.currentTime,n:document.querySelectorAll('.hub__loop').length}})()")
+            check('a tap on the character: the clip once more, from the start (the same player)', not m['paused'] and 0 < m['t'] < 2 and m['n'] == 1, m)
+            await c.close()
+            c, pg, hits, errs = await page(b, motion='reduce')
+            await pg.wait_for_timeout(2500)
+            if await pg.locator('.hub__again').count():
+                await pg.locator('.hub__again').tap(); await pg.wait_for_timeout(800)
+            check('reduced motion: a tap on the character plays nothing either', await pg.locator('video').count() == 0 and not [h for h in hits if h.endswith('.mp4')])
+            await c.close()
+
+            # ---- back paths (the owner's try, 29.11): what the hub opens comes back to the hub, by its own "חזרה" and by
+            # the phone's Back; inside a subject, back steps up one level, and the subject's top level goes to the hub
+            c, pg, hits, errs = await page(b, w=390, h=844)
+            WALKS = [('.hub__sd--mock', '.scr.mockhub', ['.scr.mockhub .top [data-a="nav"]']),
+                     ('.hub__ban--math', '.scr.mmap,.scr.map', ['.maphead [data-to=""]']),
+                     ('.hub__ban--en', '.scr.map', ['.subjpill']),
+                     ('.hub__go', '.scr.island', ['.scr.island .top [data-a="nav"]', '.subjpill']),
+                     ('.hub__tab[data-hub-to="collection"]', '.scr.coll', ['.scr.coll .top [data-a="nav"]']),
+                     ('.hub__tab[data-hub-to="settings"]', '.scr.settings', ['.scr.settings .top [data-a="nav"]']),
+                     ('.hub__tab[data-hub-to="avatar"]', '.wpick', ['.wpick__back'])]
+            async def open_(sel, dest):
+                await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.scr.hub .hub__go', timeout=8000)
+                loc = pg.locator(sel)
+                await (loc.tap(force=True) if sel == '.hub__go' else loc.tap())
+                await pg.wait_for_selector(dest, timeout=8000); await pg.wait_for_timeout(300)
+            for sel, dest, backs in WALKS:
+                await open_(sel, dest)
+                steps = []
+                for bs in backs:
+                    await pg.locator(bs).first.click(); await pg.wait_for_timeout(500)
+                    steps.append(await pg.evaluate("location.hash||'(none)'"))
+                ok = await pg.locator('.scr.hub').count() == 1
+                check(f'{sel} → {dest.split(",")[0]} → its "חזרה"{" (twice: up to the map, then the subjects pill)" if len(backs) > 1 else ""}: back on the hub', ok, steps)
+                await open_(sel, dest)
+                await pg.go_back(); await pg.wait_for_timeout(500)
+                check(f'{sel} → {dest.split(",")[0]} → the phone\'s Back: back on the hub', await pg.locator('.scr.hub').count() == 1, await pg.evaluate('location.hash'))
+            await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.scr.hub .hub__go', timeout=8000)
+            await pg.locator('.hub__sd--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
+            await pg.locator('a[href="index.html"]:visible').first.click(); await pg.wait_for_selector('.scr.hub', timeout=10000)
+            check('Beach Run → "חזרה למשחק": back on the hub', await pg.locator('.scr.hub').count() == 1, pg.url)
+            await pg.locator('.hub__sd--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
+            await pg.go_back(); await pg.wait_for_selector('.scr.hub', timeout=10000)
+            check('Beach Run → the phone\'s Back: back on the hub', await pg.locator('.scr.hub').count() == 1, pg.url)
+            check('back paths: no page error', not errs, errs[:3])
+            await c.close()
+            # without the hub nothing changes: settings' "חזרה" still goes to the English map
+            c, pg, hits, errs = await page(b, query='?ds=1', wait='.scr.title')
+            await pg.goto(PAGE + '#settings'); await pg.wait_for_selector('.scr.settings', timeout=8000)
+            await pg.locator('.scr.settings .top [data-a="nav"]').click(); await pg.wait_for_selector('.scr.map', timeout=8000)
+            check('without the hub: settings\' "חזרה" goes to the English map, as before', await pg.evaluate('location.hash') == '#map')
+            await c.close()
+
             # review of #178: leaving by a tile and coming back with Back, three times: every loop left behind is ended
             # (paused, no source, so no download goes on), one visibility listener at most; after the last leave, none
             # (the loop's own listener, told by its code: the game has visibility listeners of its own)
