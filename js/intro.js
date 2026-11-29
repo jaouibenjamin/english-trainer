@@ -19,8 +19,8 @@ const FILM_LIGHT='assets/al/intro/intro-light.hf_20261125_164702_e78eef89-88e1-4
    (docs/INTRO.md); adding or removing a tier is one line here, no change to the choice below. An empty file is skipped,
    so a tier can be wired before its file lands. */
 const TIERS=[
- [900,''],   // 1080 x 1920, about 11.6 MB (3x phones, the 2.625x Android): 'assets/al/intro/intro-fhd.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4' once the art PR lands it
- [600,''],   // 720 x 1280, about 10.6 MB (2x phones): 'assets/al/intro/intro-hd.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4' once the art PR lands it
+ [900,'assets/al/intro/intro-fhd.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4'],   // 1080 x 1920, 12.0 MiB (3x phones, the 2.625x Android)
+ [600,'assets/al/intro/intro-hd.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4'],    // 720 x 1280, 10.1 MiB (2x phones)
  [0,FILM]];  // 540 x 982, about 8.4 MB
 /* Which film, best first (review of the owner's iPhone test: Safari reports no connection, and the light film looked
    blurred on a 3x screen). The film fills the screen with object-fit: contain, so it needs (its drawn width) x (device
