@@ -37,6 +37,31 @@ stored (it is offered again next time). Never a trap: "דלגו" and Esc work in
 Fits 390 x 844, 360 x 740 and 320 x 568 (the logo and both buttons stay inside 320 px with 16 px gutters). Hebrew
 strings: "צפייה בסרטון", "עם קול", "דלגו", "מתחילים" (existing), and the failure line (new).
 
+## After the film: "מה זה ניצני אופק?" (proposal, the owner's ask of 2026-11-29)
+
+Not a tutorial: four short lines on what the platform is for, once on a device's first open, right after the film
+(before the first screen of the game), with "דלגו" from the first second and "הבנתי, מתחילים" at the bottom; always
+reachable afterwards from the bottom bar's "מה זה?" (or the help screen), where the film card also lives. Mock:
+`docs/mock/explainer.html`. The four lines (ours, for the teacher's review, `docs/TEACHER_REVIEW.md` rows 218 to 221):
+
+1. ניצני אופק הוא מקום לתרגל את מה שלומדים בכיתה: אנגלית, חשבון, ובהמשך עוד מקצועות.
+2. כל משימה קצרה. טעות היא חלק מהלימוד: מקבלים הסבר, והשאלה חוזרת עד שזה יושב.
+3. המורה רואה מה כבר קל לכם ומה עוד קשה, כדי לעזור בדיוק במה שצריך.
+4. אין כאן ציונים. מתרגלים קצת כל יום, ומרגישים איך זה נעשה קל יותר.
+
+## Film quality (measured 2026-11-29)
+
+- The blur the owner saw on an iPhone: `js/intro.js` gives the full film only when the browser reports a 4G link, and
+  Safari reports nothing, so every iPhone got the light one (390 x 710, 0.48 Mbit/s). Choosing by the screen (device
+  pixel ratio and width) instead fixes most of it for free.
+- A sharper tier needs no credits: the 4K master of batch k9 (2160 x 3840, title-less, the same edit) scales down to
+  720 x 1280 (about 18 MB at CRF 24, less with a tighter encode) or 1080 x 1920 (about 24 MB at CRF 27, 5.4 Mbit/s);
+  the title is re-rendered by `tools/intro_film.py`, the sound comes from the current film. Size cap and hosting are
+  the lead's decision (git keeps every version).
+- The laughing shot: the generated clip's camera pans right and the girl leaves the frame; no re-crop brings her back.
+  Only a regenerated 5 s shot fixes it (about 16.5 credits with its 4K upscale, about 24 with one retake): the film is
+  locked, so that needs the owner's own number.
+
 ## Name
 
 The platform is **ניצני אופק**. The closing title, "ברוכים הבאים לניצני אופק!", is drawn into the film from about 32 s (rebuilt for free by the script below).

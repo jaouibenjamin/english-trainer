@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="he" dir="rtl" class="ds">
+<head>
+<meta charset="utf-8">
+<!-- MOCK ONLY (the owner's ask of 2026-11-29: a game-style hub). Not linked from the game, no script, nothing wired. Names and numbers are placeholders. Same Content-Security-Policy as the game. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>שרטוט: מסך הבית</title>
+<link rel="stylesheet" href="../../css/ds.css">
+<link rel="stylesheet" href="mock-frames.css">
+<style>
+.hub{position:relative}
+.hb-top{display:flex;align-items:center;gap:6px;padding:10px 10px 0}
+.hb-top .sp{flex:1}
+.chipx{display:inline-flex;align-items:center;gap:4px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.82);border:1px solid var(--wi-line);font:700 var(--wi-fs-sm) var(--wi-font-en)}
+.chipx img{inline-size:22px;block-size:22px}
+.icb{inline-size:44px;block-size:44px;border-radius:50%;background:rgba(11,30,63,.82);border:1px solid var(--wi-line);display:grid;place-items:center}
+.icb img{inline-size:28px;block-size:28px}
+.hero{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:0;flex:1;min-block-size:0}
+.hero .me{block-size:min(42vh,300px);max-block-size:100%;inline-size:auto;border-radius:24px;mask-image:radial-gradient(75% 80% at 50% 45%,#000 70%,transparent 100%);-webkit-mask-image:radial-gradient(75% 80% at 50% 45%,#000 70%,transparent 100%)}
+.hero .pz{position:absolute;inset-inline-start:6%;bottom:4px;inline-size:30%;max-inline-size:120px}
+.bubble{position:absolute;z-index:2;top:6px;inset-inline-start:8%;max-inline-size:56%;padding:8px 12px;border-radius:16px;background:var(--wi-paper,#fff4de);color:#0B1E3F;font-weight:700;font-size:var(--wi-fs-sm);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.daily{margin:0 14px;padding:8px 12px;border-radius:16px;background:rgba(11,30,63,.86);border:1px solid var(--wi-line);display:flex;align-items:center;gap:10px}
+.daily .bar2{flex:1;block-size:12px;border-radius:6px;background:var(--wi-navy-700);overflow:hidden}
+.daily .bar2 i{display:block;inline-size:66%;block-size:100%;background:linear-gradient(90deg,#FFD23F,#FF9A3C)}
+.daily b{font-size:var(--wi-fs-sm)}
+.go{margin:10px 14px 0;min-block-size:64px;border-radius:20px;border:0;background:#FFD23F;color:#0B1E3F;font:800 22px var(--wi-font-ui);box-shadow:inset 0 -5px 0 #E8B91F,0 5px 0 #050E22;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.go small{font-size:14px;font-weight:700;opacity:.8}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px}
+.mode{position:relative;min-block-size:84px;border-radius:18px;border:2px solid var(--wi-line);background:rgba(11,30,63,.9);color:var(--wi-text);display:flex;align-items:center;gap:6px;padding:6px 8px;font:inherit;text-align:start;overflow:hidden}
+.mode img{inline-size:58px;block-size:58px;object-fit:contain;flex:0 0 58px}
+.mode b{display:block;font-size:var(--wi-fs-md)}.mode small{display:block;color:var(--wi-text-dim);font-size:var(--wi-fs-xs)}
+.mode .pill{position:absolute;bottom:6px;inset-inline-start:8px;padding:0 6px;border-radius:999px;background:var(--wi-magenta,#e0407b);font-size:11px;font-weight:800}
+.tabbar{position:absolute;inset-inline:0;bottom:0;display:flex;justify-content:space-around;padding:6px 4px 10px;background:rgba(5,14,34,.95);border-top:1px solid var(--wi-line)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-block-size:52px;justify-content:center;font-size:12px;color:var(--wi-text-dim);border-radius:14px}
+.tab.on{color:var(--wi-gold);background:rgba(255,210,63,.08)}
+.tab i{font-style:normal;font-size:20px}
+.spacer{block-size:76px;flex:0 0 76px}
+/* B: the sea is the menu */
+.isle{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;font:inherit;color:var(--wi-text);background:none;border:0}
+.isle img{inline-size:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.isle .lb{padding:2px 12px;border-radius:999px;background:rgba(11,30,63,.9);border:1px solid var(--wi-line);font-weight:800;font-size:var(--wi-fs-sm);white-space:nowrap}
+.isle.cur .lb{background:#FFD23F;color:#0B1E3F;border-color:#FFD23F}
+.boat{position:absolute;inline-size:64px;block-size:64px;border-radius:50%;object-fit:cover;border:3px solid #FFD23F;box-shadow:0 0 0 4px rgba(255,210,63,.25)}
+.dock{position:absolute;inset-inline:0;bottom:78px;display:flex;gap:8px;padding:0 14px}
+.dock .go{flex:1;margin:0}
+.dock .mini{flex:0 0 64px;min-block-size:64px;border-radius:20px;background:rgba(11,30,63,.92);border:2px solid var(--wi-line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.dock .mini img{inline-size:30px;block-size:30px}
+.soonlbl{opacity:.7}
+/* explainer */
+.exp{display:flex;flex-direction:column;gap:12px;padding:0 18px}
+.exp p{margin:0;display:flex;gap:10px;align-items:flex-start;font-size:var(--wi-fs-md);line-height:1.45}
+.exp p span{flex:0 0 34px;block-size:34px;border-radius:50%;display:grid;place-items:center;background:var(--wi-navy-700);font-size:18px}
+.dots3{display:flex;gap:6px;justify-content:center}.dots3 i{inline-size:8px;block-size:8px;border-radius:50%;background:var(--wi-navy-700)}.dots3 i.on{background:var(--wi-gold)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="wi-root">
+<p class="note">שרטוט בלבד: שני כיוונים למסך "במה מתאמנים היום" שירגיש כמו כניסה למשחק. רק דפוסים כלליים של תפריט משחק, בלי שום דמות, מותג או עיצוב של משחק קיים. האמנות שלנו בלבד.</p>
+<div class="wall"><section class="frame" style="--w:390px;--h:844px"><p class="cap">כיוון א: "הבית" עם הדמות · 390×844</p><div class="scr hub" style="position:relative;background:url(../../assets/al/bg/world.hf_20261124_204628_1e3550f7-2092-4fef-bb11-e3fd187d71bf.webp) center/cover"><div class="hb-top"><span class="chipx"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">42</span><span class="chipx"><img src="../../assets/al/ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp" alt="">130</span><span class="sp"></span><span class="icb" aria-label="הגדרות"><img src="../../assets/al/ui/gear.hf_20261124_204754_5c2c044b-27ad-4163-bd88-d7a7167def82.webp" alt=""></span></div><div class="hero"><div class="bubble">היום עוד משימה אחת, ותגיעו ליעד!</div><img class="me" src="../../assets/al/av/girl-braids.hf_20261126_114148_38dca9f1-0da6-423e-a075-f98a039d0973.webp" alt="הדמות שלי"><img class="pz" src="../../assets/al/pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204c981203c3.webp" alt=""></div><div class="daily"><b>היעד של היום</b><span class="bar2"><i></i></span><b dir="ltr">2/3</b></div><button type="button" class="go">▶ ממשיכים<small>אנגלית · משימה 4</small></button><div class="modes"><button type="button" class="mode"><img src="../../assets/al/map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp" alt=""><span><b>אנגלית</b><small>איי המילים</small></span></button><button type="button" class="mode"><img src="../../assets/al/map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp" alt=""><span><b>חשבון</b><small>מפרץ השברים</small></span></button><button type="button" class="mode"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt=""><span><b>מבחן דמו</b><small>אנגלית</small></span><span class="pill">עוד 5 ימים</span></button><button type="button" class="mode soonlbl"><img src="../../assets/al/map/island-soon1.hf_20261124_204629_e5ab673e-c11b-4d70-acfa-4d87a746a26b.webp" alt=""><span><b>בקרוב</b><small>עוד מקצועות</small></span></button></div><div class="spacer"></div><nav class="tabbar" aria-label="תפריט"><span class="tab on"><i>⌂</i>בית</span><span class="tab"><i>✦</i>הדמות שלי</span><span class="tab"><i>☰</i>הלוח</span><span class="tab"><i>?</i>מה זה?</span></nav></div></section>
+<section class="frame" style="--w:360px;--h:740px"><p class="cap">כיוון א: "הבית" עם הדמות · 360×740</p><div class="scr hub" style="position:relative;background:url(../../assets/al/bg/world.hf_20261124_204628_1e3550f7-2092-4fef-bb11-e3fd187d71bf.webp) center/cover"><div class="hb-top"><span class="chipx"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">42</span><span class="chipx"><img src="../../assets/al/ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp" alt="">130</span><span class="sp"></span><span class="icb" aria-label="הגדרות"><img src="../../assets/al/ui/gear.hf_20261124_204754_5c2c044b-27ad-4163-bd88-d7a7167def82.webp" alt=""></span></div><div class="hero"><div class="bubble">היום עוד משימה אחת, ותגיעו ליעד!</div><img class="me" src="../../assets/al/av/girl-braids.hf_20261126_114148_38dca9f1-0da6-423e-a075-f98a039d0973.webp" alt="הדמות שלי"><img class="pz" src="../../assets/al/pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204c981203c3.webp" alt=""></div><div class="daily"><b>היעד של היום</b><span class="bar2"><i></i></span><b dir="ltr">2/3</b></div><button type="button" class="go">▶ ממשיכים<small>אנגלית · משימה 4</small></button><div class="modes"><button type="button" class="mode"><img src="../../assets/al/map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp" alt=""><span><b>אנגלית</b><small>איי המילים</small></span></button><button type="button" class="mode"><img src="../../assets/al/map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp" alt=""><span><b>חשבון</b><small>מפרץ השברים</small></span></button><button type="button" class="mode"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt=""><span><b>מבחן דמו</b><small>אנגלית</small></span><span class="pill">עוד 5 ימים</span></button><button type="button" class="mode soonlbl"><img src="../../assets/al/map/island-soon1.hf_20261124_204629_e5ab673e-c11b-4d70-acfa-4d87a746a26b.webp" alt=""><span><b>בקרוב</b><small>עוד מקצועות</small></span></button></div><div class="spacer"></div><nav class="tabbar" aria-label="תפריט"><span class="tab on"><i>⌂</i>בית</span><span class="tab"><i>✦</i>הדמות שלי</span><span class="tab"><i>☰</i>הלוח</span><span class="tab"><i>?</i>מה זה?</span></nav></div></section>
+<section class="frame" style="--w:390px;--h:844px"><p class="cap">כיוון ב: הים הוא התפריט · 390×844</p><div class="scr hub" style="position:relative;background:url(../../assets/al/bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp) center/cover"><div class="hb-top"><span class="chipx"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">42</span><span class="chipx"><img src="../../assets/al/ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp" alt="">130</span><span class="sp"></span><span class="icb" aria-label="הגדרות"><img src="../../assets/al/ui/gear.hf_20261124_204754_5c2c044b-27ad-4163-bd88-d7a7167def82.webp" alt=""></span></div><button type="button" class="isle cur" style="inset-inline-end:6%;top:13%;inline-size:46%"><img src="../../assets/al/map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp" alt=""><span class="lb">אנגלית · 4/8</span></button><img class="boat" src="../../assets/al/av/girl-braids.hf_20261126_114148_38dca9f1-0da6-423e-a075-f98a039d0973.webp" alt="הדמות שלי" style="inset-inline-end:52%;top:17%"><button type="button" class="isle" style="inset-inline-start:5%;top:34%;inline-size:42%"><img src="../../assets/al/map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp" alt=""><span class="lb">חשבון · שברים</span></button><button type="button" class="isle soonlbl" style="inset-inline-end:10%;top:54%;inline-size:28%"><img src="../../assets/al/map/island-soon1.hf_20261124_204629_e5ab673e-c11b-4d70-acfa-4d87a746a26b.webp" alt=""><span class="lb">בקרוב</span></button><div class="dock"><button type="button" class="go">▶ ממשיכים<small>אנגלית · משימה 4</small></button><span class="mini"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">מבחן דמו</span></div><nav class="tabbar" aria-label="תפריט"><span class="tab on"><i>⌂</i>בית</span><span class="tab"><i>✦</i>הדמות שלי</span><span class="tab"><i>☰</i>הלוח</span><span class="tab"><i>?</i>מה זה?</span></nav></div></section>
+<section class="frame" style="--w:360px;--h:740px"><p class="cap">כיוון ב: הים הוא התפריט · 360×740</p><div class="scr hub" style="position:relative;background:url(../../assets/al/bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp) center/cover"><div class="hb-top"><span class="chipx"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">42</span><span class="chipx"><img src="../../assets/al/ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp" alt="">130</span><span class="sp"></span><span class="icb" aria-label="הגדרות"><img src="../../assets/al/ui/gear.hf_20261124_204754_5c2c044b-27ad-4163-bd88-d7a7167def82.webp" alt=""></span></div><button type="button" class="isle cur" style="inset-inline-end:6%;top:13%;inline-size:46%"><img src="../../assets/al/map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp" alt=""><span class="lb">אנגלית · 4/8</span></button><img class="boat" src="../../assets/al/av/girl-braids.hf_20261126_114148_38dca9f1-0da6-423e-a075-f98a039d0973.webp" alt="הדמות שלי" style="inset-inline-end:52%;top:17%"><button type="button" class="isle" style="inset-inline-start:5%;top:34%;inline-size:42%"><img src="../../assets/al/map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp" alt=""><span class="lb">חשבון · שברים</span></button><button type="button" class="isle soonlbl" style="inset-inline-end:10%;top:54%;inline-size:28%"><img src="../../assets/al/map/island-soon1.hf_20261124_204629_e5ab673e-c11b-4d70-acfa-4d87a746a26b.webp" alt=""><span class="lb">בקרוב</span></button><div class="dock"><button type="button" class="go">▶ ממשיכים<small>אנגלית · משימה 4</small></button><span class="mini"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">מבחן דמו</span></div><nav class="tabbar" aria-label="תפריט"><span class="tab on"><i>⌂</i>בית</span><span class="tab"><i>✦</i>הדמות שלי</span><span class="tab"><i>☰</i>הלוח</span><span class="tab"><i>?</i>מה זה?</span></nav></div></section>
+</div>
+<div class="note" style="max-inline-size:900px">
+<h2>כיוון א: "הבית" עם הדמות</h2>
+<p><b>Why it suits 10 to 11 year olds:</b> the child's own character greets them, one big "continue" button
+takes them straight back to where they stopped (no choosing every day), and the daily goal bar shows the day's
+progress at a glance; the subjects are four large tiles with our island art. Patterns are the common ones of any
+mobile game hub (a home screen with a character, one main play button, mode tiles, a bottom bar), nothing from a
+particular game. <b>Accessibility:</b> every button is 56 px or more (the main one 64 px), text on solid panels, the
+bottom bar's tabs are labelled words, not icons alone; reduced motion and calm mode: the character and Pitzi stand
+still (no bob), the bubble just appears. <b>Build cost:</b> small to medium: one new screen replacing the title's
+three buttons, using art we already have; "continue" needs the last mission (already in the pupil's state); the
+daily goal needs a small count of today's missions. About 1 to 2 days of client work, 0 credits.</p>
+<h2>כיוון ב: הים הוא התפריט</h2>
+<p><b>Why:</b> the subjects are places on the sea, the child's character sails next to the current one, and the same
+"continue" button sits in a dock at the bottom; it feels most like entering a world. <b>Accessibility:</b> each
+island is a button with a label (48 px), the labels never depend on the picture; "continue" is the same big button
+for a child who does not want to explore; reduced motion: no sailing, the boat just sits there; the layout needs
+positions per screen size (checked at 390 and 360; at 320 the islands shrink and the "soon" one hides). <b>Build
+cost:</b> medium: much of it exists in world.html (the sea, islands, positions); the hub needs the islands to be real
+buttons, the dock and the tab bar. About 2 to 3 days, 0 credits.</p>
+<p><b>Recommendation:</b> A first (faster, clearest for a child, works at 320), with B's sea as its background later.</p>
+</div></body>
+</html>
