@@ -151,12 +151,14 @@ let off=()=>{};
    replaced with no change of address (review of #178) */
 export function leave(){off()}
 function later(fig,sec){if(still())return;
- let v=null,vis=null,was=false;
- const end=()=>{removeEventListener('hashchange',end);if(vis)document.removeEventListener('visibilitychange',vis);vis=null;
+ let v=null,vis=null,was=false,dead=false;
+ /* ended for good (the hub left, or a clip that cannot play): nothing starts again from this hub, so a tap never makes a
+    player or a listener that nothing would tear down, nor fetches the 3 MB again (review of #188) */
+ const end=()=>{dead=true;removeEventListener('hashchange',end);if(vis)document.removeEventListener('visibilitychange',vis);vis=null;
   if(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();v=null}off=()=>{}};
  off=end;addEventListener('hashchange',end);
  const poster=fig.querySelector('.hub__hero');
- const start=()=>{if(!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
+ const start=()=>{if(dead||!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
   v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=false;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
   const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')},{once:true});
@@ -168,6 +170,6 @@ function later(fig,sec){if(still())return;
   if(!document.hidden)v.play().catch(()=>{})};
  /* a tap on the character: once more (from the start), or the first time if the page has not been idle yet */
  const again=el('button','hub__again');again.type='button';again.setAttribute('aria-label','הדמות שלי: עוד פעם');sec.appendChild(again);
- again.addEventListener('click',()=>{if(still()||!sec.isConnected)return;if(!v)return start();try{v.currentTime=0}catch(e){}if(!document.hidden)v.play().catch(()=>{})});
+ again.addEventListener('click',()=>{if(dead||still()||!sec.isConnected)return;if(!v)return start();try{v.currentTime=0}catch(e){}if(!document.hidden)v.play().catch(()=>{})});
  const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:3000});else setTimeout(start,1200)};
  if(poster&&!poster.complete)poster.addEventListener('load',idle,{once:true});else idle()}
