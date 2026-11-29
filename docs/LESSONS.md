@@ -102,3 +102,9 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **Rule:** before a status or a forecast goes to the owner, ask the people who own the work and read the repository; say what is verified and what is assumed; never show a fixed slot as an estimate. It is in `CLAUDE.md` ("Who works on this").
 - **How it is checked:** after any stop (a night, Shabbat, a usage limit), the lead's first step is one message to each session asking where it stopped, and the answer to the owner waits for the replies.
 
+
+## 19. A key from a saved record read as a property finds what every object inherits (review of #194, S3)
+
+- **What happened:** `mergeHist` joined two devices' mistake tags with `mx[t] ? max(mx[t], e) : e` on a fresh `{}`. The tag names come from the saved record, which anyone can edit. A tag named `constructor` found `Object.prototype.constructor` (a function, so truthy) and the merge wrote `[NaN, NaN]`, which JSON saves as `[null, null]`.
+- **Rule:** a key that comes from data (a saved record, a server answer, an address) is looked up with `Object.prototype.hasOwnProperty.call(o, k)` (or on an `Object.create(null)` map), never by truthiness or `in`. Keys that could be `__proto__` are refused by their format before they are used at all.
+- **How to test it:** put `constructor` (and any name the key format allows that an object inherits) into the random inputs of the merge test, and check a merge of one side with such a key and of two sides without it (`tests/hist_check.mjs`).
