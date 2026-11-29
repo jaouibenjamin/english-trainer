@@ -699,6 +699,8 @@ secret pictures come four to a job (each drawn as a sheet of four, then cut).
 | `assets/al/hub/tab-settings.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp` | home screen tab icon, settings (הגדרות): gear in a seashell; cut from one sheet of five (not used yet) | 2026-11-29 | a6b441a1-c89c-4bd7-a203-3db9d6d1c07b | gpt_image_2_5 |
 | `assets/al/hub/ban-en.hf_20261129_145613_57e6aa44-3917-4277-ba44-88ece6208bbb.webp` | home screen banner, English: girl-curls with letters flying from a book (her hero still as reference; not used yet) | 2026-11-29 | 57e6aa44-3917-4277-ba44-88ece6208bbb | gpt_image_2_5 |
 | `assets/al/hub/ban-math.hf_20261129_145612_b3a91a72-7e71-47fa-88a8-f7487669be24.webp` | home screen banner, Math: the fox with fraction pieces, mirrored so the fox sits on the left, clear of the round button (his hero still as reference; not used yet) | 2026-11-29 | b3a91a72-7e71-47fa-88a8-f7487669be24 | gpt_image_2_5 |
+| `assets/al/hub/ban-science.hf_20261129_215633_0870adce-6f57-4f37-9003-ed24d2a2fdaa.webp` | home screen banner, Science (locked, "בקרוב"): girl-glasses with a glowing flask, a ringed planet, an atom swirl, a magnifier and a small rocket; mirrored so she sits on the outer edge (her hero still and ban-en as references; not used yet) | 2026-11-29 | 0870adce-6f57-4f37-9003-ed24d2a2fdaa | gpt_image_2_5 |
+| `assets/al/hub/ban-language.hf_20261129_215632_e997badf-a3c9-4cf3-b847-14349ae3c1e4.webp` | home screen banner, Language (locked, "בקרוב"): boy-scarf telling a story from an open glowing book, blank speech bubbles, a quill and paper birds; nothing written (his hero still and ban-en as references; not used yet) | 2026-11-29 | e997badf-a3c9-4cf3-b847-14349ae3c1e4 | gpt_image_2_5 |
 
 ### Island themes
 
