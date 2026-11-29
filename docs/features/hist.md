@@ -7,20 +7,25 @@ base of the daily review, recall for mastery and the fraction-mistake memory (`d
 model, its settings (intervals `[0,1,3,7,14,30]` days, a wrong answer 2 boxes down) and the size limits are in
 `js/hist.js`, in one table.
 
-- **The switch:** open the game once with `?hist=1` on a device; `?hist=0` takes it away. Only the owner's devices and
+- **The switch:** open the game once with `?hist=1` on a device; `?hist=0` takes it away. Either leaves the address
+  at once, so a copied link never switches another device. Only the owner's devices and
   the Trial class get it until the owner says otherwise. The live class's record is not touched.
 - **Without the switch** the device loads nothing new, stores nothing new and saves exactly what it saved before
   (`pack()` byte for byte). One exception, on purpose: a record that already has a history (the same pupil plays on a
   second device that has the switch) keeps it on every save, so no device erases it.
 - **The first time** (with the switch), the history starts from what the record already knows: words answered before
-  start at their knowledge, never above box 2; Beach Run misses start at box 0. Their first reviews are spread over 5
-  days. The old fields are never changed.
+  start at their knowledge, never above box 2, and the unknown days they were answered on do not count: a word is
+  mastered only after right answers on two real days. Beach Run misses start at box 0. The first reviews are spread
+  over 5 days. The old fields are never changed.
 - **Two devices:** the histories are joined item by item, the same in any order. An old copy of the game (from the
   browser's cache) that saves a record without a history does not erase it: the next save from a device with the
   history puts it back.
 - **Size:** all words and skills, the 100 most recently answered exam and runner items, mistake tags of the last 60
   days; entries hold offsets, not dates. The heaviest realistic record with the fullest history is 22,689 characters,
-  under the 24,000 the brief asks for (the Sheet takes 30,000).
+  under the 24,000 the brief asks for (the Sheet takes 30,000). The device keeps the same pruned history it saves. A
+  record already heavy without it (many typed mock-exam answers) gets a smaller history so the whole stays under
+  28,000: the oldest exam items go first, then the mistake tags; if even words and skills do not fit, the record is
+  saved without a history (the device keeps its own).
 - **Privacy:** keys are the content's own words (an English word, an item id, a skill), never a pupil's name. Nothing
   new is sent anywhere: the history travels inside the record the game already saves.
 - **In this version** the history is made from the record and saved, but no answer adds to it yet (PR-B wires the

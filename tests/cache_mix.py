@@ -31,7 +31,9 @@ from the previous ship as the device with old cached code:
     and nothing new is stored on the device;
   - the switch on: the history is saved; a device with the old js/state.js then saves the record without it (the backend
     keeps only the last save), and the device with the history, opened again, saves it back by itself;
-  - a device without the switch that signs in to a record with a history keeps it in its own saves.
+  - a device without the switch that signs in to a record with a history keeps it in its own saves;
+  - past the kept items, the device keeps what it saves, so opening it again saves nothing new; ?hist=1 and ?hist=0
+    leave the address.
 Needs the previous ship in the local clone (`git fetch origin main`; the test says so and fails if it is missing)."""
 import asyncio, json, os, re, subprocess, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -157,7 +159,7 @@ def serve(body, typ):
 
 # ---------- the learning history across a cache mix (mock backend) ----------
 CLASS, PIN = 'EN-1234', '2468'   # the mock backend's test class; the pupils below are made-up names
-HIST_PUPILS = {'off_new': 'בודק כבוי', 'off_old': 'בודק ישן', 'on': 'בודק זוכר'}
+HIST_PUPILS = {'off_new': 'בודק כבוי', 'off_old': 'בודק ישן', 'on': 'בודק זוכר', 'trim': 'בודק גוזם'}
 RECORD = {'w': {'goal': 2, 'far': 1}, 'st': {'goal': [3, 0], 'far': [2, 1]}, 'pts': 50, 'day': '2026-11-20', 'streak': 2,
           'g': {'st': {'1-sling': 2}, 'ball': 0, 'ob': {'sling': 1}, 'plays': 3}, 'x': {'tries': [], 'prac': {}, 'seen': ['pic:guitar']}}
 
@@ -231,6 +233,27 @@ async def history_mix(b, api):
     kept = await until(lambda: (lambda s: s.get('pts') == 90 and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
     check('history, switch off, a record with a history: the device keeps it in its saves', bool(kept), on_server(api, name))
     await cf.close()
+    # review of #194, S4: a history past the kept items is kept pruned on the device, as saved: a pull then finds nothing
+    # new and the device does not save again at every pull
+    name = HIST_PUPILS['trim']
+    big = {'v': 1, 'i': {f'x:item-{j:03d}': [1, 300 + j, 1, 1, 0, 2, 0] for j in range(150)}, 'mx': {}}
+    ct, t, st_, _ = await hist_device(b, api, name, dict(RECORD, h=big), switch=True, errs=errs)
+    saved = await until(lambda: len((on_server(api, name).get('h') or {}).get('i', {})))
+    local = await t.evaluate("Object.keys((JSON.parse(localStorage.getItem('aam-unit1-v1')||'{}').h||{}).i||{}).length")
+    check('history, 150 exam items: the device keeps the 100 it saves', saved == 100 and local == 100, [saved, local])
+    await asyncio.sleep(3); n0 = len(st_)
+    await t.reload(); await t.wait_for_selector('#view .scr', timeout=20000); await asyncio.sleep(5)
+    check('history: opened again, the pull finds nothing new, so no save', len(st_) == n0, [n0, len(st_)])
+    await ct.close()
+    # review of #194, S2: the switch does not stay in the address (a copied link must not switch another device on)
+    cs, sw = await new_page(b, 390, 844, errs=errs)
+    addr = {}
+    for v in ('1', '0'):
+        await sw.goto(P.BASE + f'?hist={v}&x=y#map'); await sw.wait_for_selector('#view .scr', timeout=20000)
+        addr[v] = await sw.evaluate("[location.search+location.hash, localStorage.getItem('wi_hist')]")
+    check('history: ?hist=1 switches the device on and leaves the address; ?hist=0 switches it off and leaves too',
+          addr == {'1': ['?x=y#map', '1'], '0': ['?x=y#map', None]}, addr)
+    await cs.close()
     check('history: no page errors, console errors or failed requests', not errs, errs[:6])
 
 

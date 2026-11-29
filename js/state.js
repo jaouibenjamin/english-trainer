@@ -23,6 +23,8 @@ function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}c
    js/hist.js is loaded only then: with the switch, or once a record with a history is seen. */
 const HON=(()=>{let q=null,on=false;try{q=new URLSearchParams(location.search).get('hist')}catch(e){}
  try{if(q==='1')localStorage.setItem('wi_hist','1');else if(q==='0')localStorage.removeItem('wi_hist');on=localStorage.getItem('wi_hist')==='1'}catch(e){on=q==='1'}
+ /* review of #194, S2: the switch leaves the address, so a copied link never switches another device on (as ?new=1) */
+ if(q!==null)try{const sp=new URLSearchParams(location.search);sp.delete('hist');const r=sp.toString();history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash)}catch(e){}
  return on})();
 let H=null,hWait=null;const hPend=[];   // hPend: histories that came before js/hist.js did, each with the record (S) it is for
 const isH=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -31,16 +33,25 @@ function hReady(){
  if(gone)return;const before=sig(S);
  for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
  if(HON&&typeof H.migrateHist==='function')H.migrateHist(S);
+ hTrim();
  if(sig(S)!==before){saveLocal();touch()}}
 const hJoin=rh=>{if(!isH(rh))return;   // a record without a history (an old device's save) is nothing: this one is kept
  if(!isH(S.h)){S.h=JSON.parse(JSON.stringify(rh));hLoad();return}
- if(H&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,rh)||S.h;else{hPend.push({s:S,h:rh});hLoad()}};
-const hPack=()=>H&&typeof H.pruneHist==='function'?H.pruneHist(S.h)||S.h:S.h;
+ if(H&&typeof H.mergeHist==='function'){S.h=H.mergeHist(S.h,rh)||S.h;hTrim()}else{hPend.push({s:S,h:rh});hLoad()}};
+/* review of #194, S4: the history kept on the device is the pruned one, the same that is saved; otherwise a device past
+   the kept items would differ from the server's copy at every pull and save again each time */
+function hTrim(){if(isH(S.h)&&H&&typeof H.pruneHist==='function')S.h=H.pruneHist(S.h)||S.h}
+/* what is saved of the history, in at most room characters (S1: the whole record stays under HMAX); the device keeps
+   what it saves. Without js/hist.js (not loaded yet) a carried history goes as it is if it fits. null: saved without. */
+const HMAX=28000;
+function hPack(room){
+ if(H&&typeof H.fitHist==='function'){const p=H.fitHist(S.h,room);if(p)S.h=p;return p}
+ return JSON.stringify(S.h).length<=room?S.h:null}
 /* one answer of one item (PR-B wires the answer sites): key a content key (w:goal, x:pic:guitar, m:<skill>), never a
    name; o {ok, first, mode, tag}. Nothing without the switch. The caller saves, as it does today. */
 export function recordAnswer(key,o){
  if(!HON||gone||!H||typeof H.recordHist!=='function'||typeof H.migrateHist!=='function')return;
- H.migrateHist(S);H.recordHist(S.h,key,o)}
+ H.migrateHist(S);H.recordHist(S.h,key,o);hTrim()}
 function fix(){if('h'in S&&!isH(S.h))delete S.h;   // a history that is not an object (an edited record) is not kept
  if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
  for(const k of['w','read','st'])if(!S[k]||typeof S[k]!=='object')S[k]={};S.pts=+S.pts||0;
@@ -63,7 +74,10 @@ export const ERR={class:'קוד הכיתה לא נכון.',pin:'הקוד הסו�
 // 'supabase': the code is never kept, so it is never sent again; the session does the rest
 export const cred=()=>NEW?{c:S.u.c,n:S.u.n}:{c:S.u.c,n:S.u.n,p:S.u.p};
 export const wordsKnown=()=>WORDS.filter(w=>w.p<6&&(S.w[w.en]||0)>=2).length;
-const pack=()=>({w:S.w,read:S.read,st:S.st,pts:S.pts,day:S.day,streak:S.streak,me:S.me,g:S.g,m:S.m,x:S.x,...(S.h?{h:hPack()}:{}),k:{words:wordsKnown(),reads:TEXTS.filter(t=>S.read[t.id]===t.qs.length).length}});
+/* the saved record. Without a history it is exactly what it always was; with one, h goes before k, in the room left */
+const pack=()=>{const b={w:S.w,read:S.read,st:S.st,pts:S.pts,day:S.day,streak:S.streak,me:S.me,g:S.g,m:S.m,x:S.x},k={words:wordsKnown(),reads:TEXTS.filter(t=>S.read[t.id]===t.qs.length).length};
+ if(!S.h)return{...b,k};
+ const h=hPack(HMAX-JSON.stringify({...b,k}).length-5);return h?{...b,h,k}:{...b,k}};
 let dirty=0,syncT=0,retryT=0,retryN=0,inflight=null,fatal=false;
 const FATAL=['pin','nouser','class','input','big','setup','signin'];   // signin: 'supabase' only, the session is gone   // the server will never take this save: do not keep trying
 /* ---------- is the class table up to date? ----------

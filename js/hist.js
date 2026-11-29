@@ -36,6 +36,8 @@ export const dayNo=(d=new Date())=>Math.round((Date.UTC(d.getFullYear(),d.getMon
 export const blankHist=()=>({v:V,i:{},mx:{}});
 
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+/* own keys only: a tag such as 'constructor' must never read what every object inherits (docs/LESSONS.md 19) */
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const int=(x,lo,hi)=>{x=Math.round(+x);return Number.isFinite(x)?Math.max(lo,Math.min(hi,x)):null};
 /* a content key: a short lowercase subject, a colon, then up to 40 characters with no control character */
 const KEYRE=/^[a-z]{1,3}:[^\u0000-\u001f\u007f]{1,40}$/;
@@ -76,11 +78,11 @@ export function recordHist(h,key,o,day=dayNo()){
  due=ok?d+IV[box]:d;
  const e=[box,d,due-d,okd,lo===NEVER?NEVER:d-lo,n,w];
  h.i[key]=e;
- if(typeof o.tag==='string'&&TAGRE.test(o.tag)&&!ok){if(!h.mx||typeof h.mx!=='object'||Array.isArray(h.mx))h.mx={};const t=cleanMx(h.mx[o.tag])||[0,NEVER];h.mx[o.tag]=[Math.min(CAP,t[0]+1),Math.max(t[1],d)]}
+ if(typeof o.tag==='string'&&TAGRE.test(o.tag)&&!ok){if(!h.mx||typeof h.mx!=='object'||Array.isArray(h.mx))h.mx={};const t=cleanMx(own(h.mx,o.tag)?h.mx[o.tag]:null)||[0,NEVER];h.mx[o.tag]=[Math.min(CAP,t[0]+1),Math.max(t[1],d)]}
  return e}
 /* stored entry -> the days themselves: [box, last, due, okDays, lastOk, n, wrong] */
 const abs=e=>[e[B],e[L],e[L]+e[DI],e[OK],e[OA]<0?NEVER:e[L]-e[OA],e[N],e[W]];
-export const hget=(h,key)=>valid(h)?clean(obj(h.i)[key]):null;
+export const hget=(h,key)=>valid(h)&&own(obj(h.i),key)?clean(h.i[key]):null;
 export const item=(h,key)=>{const e=hget(h,key);return e&&abs(e)};
 export const isDue=(h,key,day=dayNo())=>{const e=hget(h,key);return!!e&&e[L]+e[DI]<=day};
 export const isMastered=(h,key)=>{const e=hget(h,key);return!!e&&e[B]>=MASTER_BOX&&e[OK]>=MASTER_DAYS};
@@ -107,8 +109,8 @@ export function mergeHist(a,b){
  if(!va&&!vb)return null;
  const i={},mx={};
  for(const s of[va?a:null,vb?b:null]){if(!s)continue;
-  for(const k in obj(s.i)){if(!okKey(k))continue;const e=clean(s.i[k]);if(e)i[k]=later(i[k],e)}
-  for(const t in obj(s.mx)){if(!TAGRE.test(t))continue;const e=cleanMx(s.mx[t]);if(e)mx[t]=mx[t]?[Math.max(mx[t][0],e[0]),Math.max(mx[t][1],e[1])]:e}}
+  for(const k in obj(s.i)){if(!okKey(k))continue;const e=clean(s.i[k]);if(e)i[k]=later(own(i,k)?i[k]:null,e)}
+  for(const t in obj(s.mx)){if(!TAGRE.test(t))continue;const e=cleanMx(s.mx[t]);if(e)mx[t]=own(mx,t)?[Math.max(mx[t][0],e[0]),Math.max(mx[t][1],e[1])]:e}}
  return{v:V,i:sorted(i),mx:sorted(mx)}}
 
 /* ---------- size ---------- */
@@ -122,10 +124,25 @@ export function pruneHist(h,day=dayNo()){
  for(const t in all.mx)if(all.mx[t][1]>=day-MX_DAYS)mx[t]=all.mx[t];
  return{v:V,i,mx}}
 
+/* what fits in max characters (js/state.js keeps the whole saved record under 28,000; the Sheet refuses 30,000): the
+   pruned history, then without its oldest exam items, then without mistake tags; null when even words and skills alone
+   do not fit (the record is then saved without a history, as an old device would; this device keeps its own).
+   Review of #194, S1: a record full of typed mock-exam answers can be near the Sheet's limit without any history. */
+export function fitHist(h,max,day=dayNo()){
+ const p=pruneHist(h,day),size=()=>JSON.stringify(p).length;
+ if(!p)return null;if(newer(p))return size()<=max?p:null;
+ if(size()<=max)return p;
+ const xs=Object.keys(p.i).filter(k=>!wm(k)).sort((a,b)=>p.i[a][L]-p.i[b][L]||(a<b?1:-1));   // the oldest first
+ while(xs.length&&size()>max)for(const k of xs.splice(0,10))delete p.i[k];
+ if(size()>max)p.mx={};
+ return size()<=max?p:null}
+
 /* ---------- the first time, from what the record already has ---------- */
 const spread=k=>{let x=2166136261;for(let j=0;j<k.length;j++)x=Math.imul(x^k.charCodeAt(j),16777619)>>>0;return x%SPREAD};
 /* Once, on a record with no history (or one it cannot read): a word answered before (S.st) starts at its knowledge
-   (S.w) but never above box 2, since separate days cannot be proven; okDays 1 if it is known at all. Its last day is 0
+   (S.w) but never above box 2, since separate days cannot be proven. The day(s) it was answered right are unknown,
+   maybe today, so they do not count: okDays 0, no last right day (review of #194, S5); mastered still needs right
+   answers on two real days. Its last day is 0
    (a guess, so any real answer from another device wins the merge over it); its first review is spread over SPREAD
    days. A Beach Run miss (S.r.miss) starts at box 0, due today. Nothing else is read; the old fields are never changed.
    Returns true when it made a history (S.h), false when S already had one (idempotent). */
@@ -135,7 +152,7 @@ export function migrateHist(S,day=dayNo()){
  const h=blankHist(),st=obj(S.st),w=obj(S.w);
  for(const en in st){const t=st[en],key='w:'+en;if(!Array.isArray(t)||!(+t[0]>0)||!okKey(key))continue;
   const box=int(w[en],0,2)??0;
-  h.i[key]=[box,0,day+spread(key),box?1:0,box?0:NEVER,int(t[0],0,CAP)??0,int(t[1],0,CAP)??0]}   // last 0: due on day+spread, okAgo 0
+  h.i[key]=[box,0,day+spread(key),0,NEVER,int(t[0],0,CAP)??0,int(t[1],0,CAP)??0]}   // last 0: due on day+spread
  for(const k of S.r&&Array.isArray(S.r.miss)?S.r.miss:[]){const key='x:'+k;if(typeof k!=='string'||!okKey(key))continue;
   const e=h.i[key];h.i[key]=e?[0,e[L],day-e[L],e[OK],e[OA],e[N],e[W]]:[0,0,day,0,NEVER,1,1]}
  S.h=valid(S.h)?mergeHist(S.h,h):mergeHist(h,null);   // a broken or older one: what can be read of it is kept

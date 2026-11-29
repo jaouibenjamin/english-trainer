@@ -75,7 +75,7 @@ const csvStates=()=>{const t=readFileSync(path.join(ROOT,'tests/fixtures/sheet_s
   check('migrated: content keys only, never above box 2, last day 0 (a guess), due within 5 days',ent.every(([k,e])=>H.okKey(k)&&e[0]<=2&&e[1]===0&&e[2]>=D&&e[2]<D+5),h);
   const again=J(S);check('a second migration changes nothing',!H.migrateHist(S,D+7)&&J(S)===again)}
  const S=deep(recs.at(-4));H.migrateHist(S,D);
- check('migrated words: box from knowledge (at most 2), okDays, answers and misses from st',J(H.hget(S.h,'w:goal'))===J([2,0,H.hget(S.h,'w:goal')[2],1,0,9,2])&&H.hget(S.h,'w:far')[0]===0&&H.hget(S.h,'w:far')[4]===-1&&H.hget(S.h,'w:years old')[0]===1);
+ check('migrated words: box from knowledge (at most 2), no proven right day, answers and misses from st',J(H.hget(S.h,'w:goal'))===J([2,0,H.hget(S.h,'w:goal')[2],0,-1,9,2])&&H.hget(S.h,'w:far')[0]===0&&H.hget(S.h,'w:far')[4]===-1&&H.hget(S.h,'w:years old')[0]===1);
  check('migrated: a word never answered (st 0) and a broken st entry are left out',!H.hget(S.h,'w:never')&&!H.hget(S.h,'w:bad'));
  check('migrated runner misses: x: keys at box 0, due today; a number in the list is skipped',J(H.hget(S.h,'x:pic:guitar'))===J([0,0,D,0,-1,1,1])&&!!H.hget(S.h,'x:he:Israel')&&Object.keys(S.h.i).filter(k=>k.startsWith('x:')).length===2);
  const T=deep(recs.at(-3));H.migrateHist(T,D);check('numbers stored as text are read',J(H.hget(T.h,'w:goal').slice(0,1).concat(H.hget(T.h,'w:goal').slice(5)))===J([2,5,1]));
@@ -93,7 +93,7 @@ const KEYS=['w:goal','w:far','w:sea',"w:o'clock",'x:pic:guitar','x:he:Israel','x
 function randHist(){const h={v:1,i:{},mx:{}},nk=Math.floor(rnd()*KEYS.length);
  for(let j=0;j<nk;j++){const k=pick(KEYS),last=390+Math.floor(rnd()*6);   // narrow ranges, so ties are common
   h.i[k]=[Math.floor(rnd()*6),last,last+Math.floor(rnd()*4),Math.floor(rnd()*3),last-Math.floor(rnd()*3),Math.floor(rnd()*4),Math.floor(rnd()*3)]}
- for(const t of['add-dens','borrow-abs'])if(rnd()<.5)h.mx[t]=[Math.floor(rnd()*4),380+Math.floor(rnd()*20)];
+ for(const t of['add-dens','borrow-abs','constructor','tostring'])if(rnd()<.5)h.mx[t]=[Math.floor(rnd()*4),380+Math.floor(rnd()*20)];
  if(rnd()<.1)h.i['w:junk']='x';if(rnd()<.05)h.i['Dana']=[1,1,1,1,1,1,1];
  return h}
 /* a is not older than b in the merge's order: the later last day, then more answers, then field by field */
@@ -107,7 +107,7 @@ const ge=(a,b)=>{if(a[1]!==b[1])return a[1]>b[1];if(a[5]!==b[5])return a[5]>b[5]
   let ok=J(a)===A&&J(b)===B;   // neither side is changed
   for(const s of[a,b])for(const k in s.i){const e=H.hget(s,k);if(!e||!H.okKey(k))continue;const m=ab.i[k];if(!m||!ge(m,e))ok=false}
   for(const k in ab.i)if(!H.okKey(k)||!(k in a.i||k in b.i))ok=false;
-  for(const g in ab.mx){const x=[a.mx[g],b.mx[g]].filter(Boolean);if(ab.mx[g][0]!==Math.max(...x.map(y=>y[0]))||ab.mx[g][1]!==Math.max(...x.map(y=>y[1])))ok=false}
+  for(const g in ab.mx){const x=[a,b].filter(s=>Object.hasOwn(s.mx,g)).map(s=>s.mx[g]);if(ab.mx[g][0]!==Math.max(...x.map(y=>y[0]))||ab.mx[g][1]!==Math.max(...x.map(y=>y[1])))ok=false}
   if(ok)keep++;
   if(J(H.mergeHist(a,null))===J(H.mergeHist(a,undefined))&&J(H.mergeHist(null,a))===J(H.mergeHist(a,'junk'))&&J(H.mergeHist(a,{v:1,i:'x'}))===J(H.mergeHist(a,null)))old++;
   if(J(H.pruneHist(H.mergeHist(H.pruneHist(a,400),b),400))===J(H.pruneHist(H.mergeHist(b,H.pruneHist(a,400)),400)))prune++}
@@ -120,6 +120,10 @@ const ge=(a,b)=>{if(a[1]!==b[1])return a[1]>b[1];if(a[5]!==b[5])return a[5]>b[5]
  check('nothing on either side: nothing',H.mergeHist(null,undefined)===null&&H.mergeHist('x',{v:0})===null);
  const nw={v:2,i:{q:1}},cur={v:1,i:{'w:goal':[1,1,1,1,1,1,1]},mx:{}};
  check('a newer format wins as it is, in either order',H.mergeHist(nw,cur)===nw&&H.mergeHist(cur,nw)===nw);
+ /* review of #194, S3: a tag named like what every object inherits */
+ const ct=H.mergeHist({v:1,i:{},mx:{constructor:[2,5]}},{v:1,i:{},mx:{}}),cb=H.mergeHist({v:1,i:{},mx:{}},{v:1,i:{},mx:{}});
+ check("a mistake tag named 'constructor' merges as any other, and is never made up",J(ct.mx)==='{"constructor":[2,5]}'&&J(cb.mx)==='{}'&&J(H.mergeHist({v:1,i:{},mx:{constructor:[1,9]}},{v:1,i:{},mx:{constructor:[3,2]}}).mx)==='{"constructor":[3,9]}');
+ const rc=H.blankHist();H.recordHist(rc,'m:add-mm',{ok:false,tag:'constructor'},400);check("recording a tag named 'constructor' counts from 0",J(rc.mx.constructor)==='[1,400]'&&H.hget(rc,'constructor')===null&&H.item({v:1,i:{}},'w:constructor')===null);
  /* an old device saved without h: the next join on a device that has it gives the history back unchanged */
  const mine=H.mergeHist(randHist(),randHist())||H.blankHist();check('an old record without h does not erase the history (join)',J(H.mergeHist(mine,undefined))===J(mine));
 }
@@ -138,6 +142,12 @@ const ge=(a,b)=>{if(a[1]!==b[1])return a[1]>b[1];if(a[5]!==b[5])return a[5]>b[5]
  check('pruning does not change the history it is given, and its result is in key order',h.i['w:big'][0]===9&&J(ks)===J([...ks].sort()));
  check('pruning twice changes nothing',J(H.pruneHist(p,D))===J(p));
 }
+
+/* ---------- a migrated word: the unproven day does not count (review of #194, S5) ---------- */
+{const D=400,S={st:{goal:[5,1]},w:{goal:3}};H.migrateHist(S,D);
+ H.recordHist(S.h,'w:goal',{ok:true},D);check('a migrated word (box 2) right on the day of the migration: box 3 but not mastered',H.item(S.h,'w:goal')[0]===3&&!H.isMastered(S.h,'w:goal'),H.item(S.h,'w:goal'));
+ H.recordHist(S.h,'w:goal',{ok:true},D);check('right again the same day: still not mastered',!H.isMastered(S.h,'w:goal'));
+ H.recordHist(S.h,'w:goal',{ok:true},D+3);check('right on a later day: mastered (two real days)',H.isMastered(S.h,'w:goal'),H.item(S.h,'w:goal'))}
 
 /* ---------- size: the heaviest realistic record, the fullest history ---------- */
 {const D=999,levels=[];for(const i of ISLANDS)for(const t of['sling','listen','read','bridge','tf','pairs','scramble'])levels.push(i.id+'-'+t);
@@ -159,6 +169,24 @@ const ge=(a,b)=>{if(a[1]!==b[1])return a[1]>b[1];if(a[5]!==b[5])return a[5]>b[5]
   const p=H.pruneHist(h,D),size=J({...rec,h:p}).length;
  console.log(`size: the heaviest record without a history ${before} characters; its history ${J(p).length} (${WORDS.length} words, 20 skills, ${H.KEEP_X} exam items, 20 tags, every number at its cap); together ${size}`);
  check('the heaviest realistic record with the fullest history stays under 24,000 characters',size<24000,size);
+}
+/* ---------- the size guard (review of #194, S1): 20 papers of 20 wrong typed answers ---------- */
+{const D=999,xkeys=[];const walk=o=>{if(Array.isArray(o))o.forEach(walk);else if(o&&typeof o==='object'){if(typeof o.k==='string')xkeys.push(o.k);else Object.values(o).forEach(walk)}};
+ for(const o of[POOL,PIC,TRIP,INVITE,KIDS])walk(o);
+ const tries=Array.from({length:20},(_,j)=>({at:1800000000000+j,sc:{words:[0,5],grammar:[0,5],reading:[0,5],writing:[0,5]},total:[0,20],miss:xkeys.slice(j,j+20),wrong:xkeys.slice(j,j+20).map(k=>[k,'twelve chars'])}));
+ const rec={w:Object.fromEntries(WORDS.map(w=>[w.en,3])),read:{},st:Object.fromEntries(WORDS.map(w=>[w.en,[999,999]])),pts:9999999,day:'2033-12-31',streak:999,me:[],g:{st:{},ball:0,ob:{},plays:9},m:{st:{},plays:9},x:{tries,prac:{},seen:[...xkeys]},k:{words:99,reads:9}};
+ const h={v:1,i:{},mx:{}},full=[5,D,30,999,999,999,999];
+ for(const w of WORDS)h.i['w:'+w.en]=[...full];for(let j=0;j<20;j++)h.i['m:skill-'+j]=[...full];for(const k of xkeys)h.i['x:'+k]=[...full];for(let j=0;j<20;j++)h.mx['tag-'+j]=[999,D];
+ const base=J(rec).length,room=28000-base-5,f=H.fitHist(h,room,D),tot=J({...rec,h:f}).length;
+ console.log(`size guard: a record of 20 papers with 20 wrong typed answers is ${base} characters without a history; with the fitted one ${tot}`);
+ check('the size guard: with the history fitted, the record stays at or under 28,000 characters',!!f&&tot<=28000,[base,tot]);
+ check('the size guard drops exam items first: every word and skill kept',!!f&&WORDS.every(w=>f.i['w:'+w.en])&&Object.keys(f.i).filter(k=>k.startsWith('m:')).length===20&&Object.keys(f.i).filter(k=>k.startsWith('x:')).length<H.KEEP_X);
+ const keptX=Object.keys(f.i).filter(k=>k.startsWith('x:')).map(k=>f.i[k][1]),droppedX=Object.keys(H.pruneHist(h,D).i).filter(k=>k.startsWith('x:')&&!f.i[k]);
+ check('the size guard drops the oldest exam items',droppedX.length>0);
+ check('a history that fits is not cut',J(H.fitHist(h,1e6,D))===J(H.pruneHist(h,D)));
+ const t2=H.fitHist(h,J(H.pruneHist({v:1,i:Object.fromEntries(Object.entries(h.i).filter(([k])=>!k.startsWith('x:'))),mx:{}},D)).length,D);
+ check('then the mistake tags go, words and skills stay',!!t2&&J(t2.mx)==='{}'&&WORDS.every(w=>t2.i['w:'+w.en]));
+ check('nothing fits: no history (null), never a broken one',H.fitHist(h,100,D)===null);
 }
 console.log(`\n${fails?fails+' FAILED of '+n:'ALL PASSED ('+n+' checks)'}`);
 process.exit(fails?1:0);
