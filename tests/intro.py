@@ -294,7 +294,7 @@ async def run(film):
             # table as it is now; the owner's devices (2026-11-29): current Android phones and iPhone 14 and up
             M = await pg.evaluate("""import('./js/intro.js').then(m=>{const out={};
               const T=[[900,'T1080'],[600,'T720'],[0,'assets/al/intro/intro.hf_x.mp4']];
-              const name=u=>u==='T1080'?'1080':u==='T720'?'720':/intro-light/.test(u)?'light':'540';
+              const name=u=>u==='T1080'||/intro-fhd/.test(u)?'1080':u==='T720'||/intro-hd/.test(u)?'720':/intro-light/.test(u)?'light':'540';
               const C={none:undefined,'4g':{effectiveType:'4g',saveData:false},odd:{},'3g':{effectiveType:'3g',saveData:false},'2g':{effectiveType:'2g',saveData:false},save:{effectiveType:'4g',saveData:true}};
               const S={'360x800@3':[360,800,3],'412x915@2.625':[412,915,2.625],'360x740@2':[360,740,2],'393x852@3':[393,852,3],'430x932@3':[430,932,3],
                        '390x844@3':[390,844,3],'390x844@2':[390,844,2],'390x844@1':[390,844,1],'1366x768@1':[1366,768,1],'768x1024@1.5':[768,1024,1.5]};
@@ -309,7 +309,7 @@ async def run(film):
             for k in ('none', '4g', 'odd'):
                 for sn, v in sample.items():
                     want[f'{k} {sn}'] = v
-                    want[f'real {k} {sn}'] = '540>light'   # the real table until the designer's files land (empty tiers are skipped)
+                    want[f'real {k} {sn}'] = v   # the real table (#170's files): the same as the sample
             for k in ('3g', '2g', 'save'):
                 for sn in sample:
                     want[f'{k} {sn}'] = want[f'real {k} {sn}'] = 'light'
