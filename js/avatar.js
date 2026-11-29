@@ -79,10 +79,10 @@ function keep(id,rec){if(!id.key||!same(id))return false;try{const all=readAll()
    null when none was chosen yet. The choice lives on the device only, as the rest of this record */
 export async function avatarSrc(){const id=await ident();const m=mine(id);return m.av&&ART['av/'+m.av]||null}
 
-/* the home hub (js/hub.js): the chosen character (id and still), the level, and how far the energy is to the next
-   level (0 to 1); key false where nothing can be kept (no digest), so the hub does not invite a choice it cannot keep */
+/* the home hub (js/hub.js): the chosen character (id and still), the level, how far the energy is to the next
+   level (0 to 1), and today's focus (as the map's dock has it, or null); key false where nothing can be kept (no digest), so the hub does not invite a choice it cannot keep */
 export async function hubInfo(){const id=await ident(),m=mine(id),E=energyOf(id);
- return{key:!!id.key,av:m.av,art:m.av&&ART['av/'+m.av]||null,level:E.level,frac:E.next>E.from?Math.min(1,Math.max(0,(E.points-E.from)/(E.next-E.from))):1}}
+ return{key:!!id.key,av:m.av,art:m.av&&ART['av/'+m.av]||null,level:E.level,frac:E.next>E.from?Math.min(1,Math.max(0,(E.points-E.from)/(E.next-E.from))):1,focus:focus()}}
 
 /* ---------- energy: only goes up ---------- */
 export const earned=()=>WORTH.star*totalStars()+WORTH.word*wordsKnown()+WORTH.story*Object.values(S.read||{}).filter(v=>v>0).length+WORTH.mstar*mathStars();
