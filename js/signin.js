@@ -263,8 +263,9 @@ export function mount(root,o){
  const nameForm=(r,scr)=>{if(r.form==='first_initial'){st.needL=true;st.needLc=normC(st.c);keepForm(st.needLc,r.form)
    // a letter typed into the first name ("דנה כ") goes into its box now that the class takes one
    if(!st.l){const w=whoName(st.n,'',true);if(w.l){st.n=w.f;st.l=w.l;return fail(T.eCheck,scr,'n')}}}
-  if(r.form==='first')keepForm(normC(st.c),'first');
-  if(r.form==='first')return fail(T.eFirst,scr,st.l?'l':'n');
+  /* the class takes first names (also one this device remembered as taking the letter): the box and the letter go, so
+     the next try goes out with the first name only */
+  if(r.form==='first'){keepForm(normC(st.c),'first');st.needL=false;st.needLc='';st.l='';return fail(T.eFirst,scr,'n')}
   return fail(st.needL&&!st.l?T.eLetter:T.eForm,scr,st.needL&&!st.l?'l':'n')};
  const nm=()=>whoName(st.n,L(),st.needL).n;
  const flowDone=()=>{st.busy=false;wipe()};

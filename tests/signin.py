@@ -494,7 +494,13 @@ async def letter_form(b):
     # the server says this class takes first names: the device forgets the class's letter
     await pg.evaluate("__next.push({ok:false,e:'name',form:'first'})"); await pg.evaluate('__mount(true)'); await tap(pg, '[data-si="start"][data-f="in"]')
     await typ(pg, 'c', CLASS); await typ(pg, 'l', 'כ'); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg)
-    check('form "first" answered for a remembered class: the device forgets it', await pg.evaluate("localStorage.getItem('wi-si-form')") is None)
+    check('form "first" answered for a remembered class: the device forgets it, the box goes, the first name in focus',
+          await pg.evaluate("localStorage.getItem('wi-si-form')") is None and await pg.locator('#si-l').count() == 0 and await err(pg) == 'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.'
+          and await pg.evaluate("document.activeElement&&document.activeElement.id") == 'si-n')
+    await pg.evaluate("__form=''")   # the stand-in as that class now is: first names
+    await main_btn(pg)
+    last = (await pg.evaluate('__calls'))[-1]
+    check('... and the next try goes out, with the first name only (no "חסרה האות" held on the screen)', last['f']['n'] == 'דנה' and 'חסרה האות' not in await err(pg), [last, await err(pg)])
     # a class of first names answers e:name with form 'first' (a letter typed where the list has none): its own message
     await pg.evaluate("__form=''; __mount()"); await tap(pg, '[data-si="start"][data-f="in"]')
     check('a class of first names, before any answer: no letter box', await pg.locator('#si-l').count() == 0)
