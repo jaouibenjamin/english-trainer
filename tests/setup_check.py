@@ -405,10 +405,11 @@ def fresh():
         outg = rg.stdout + rg.stderr
         check('Google switched on for the teacher: a real run leaves it on, says "on, client id set", masks the secret; GitHub is still forced off',
               rg.returncode == 0 and fake.auth['external_google_enabled'] is True and fake.auth['external_github_enabled'] is False
-              and 'Google sign-in (for the teacher): on, client id set' in outg and gsec not in outg.replace('::add-mask::' + gsec, ''), outg[-500:])
-        fake.auth.update({'external_google_client_id': ''})
+              and 'Google sign-in (for the teacher): on, client id set, secret set' in outg and gsec not in outg.replace('::add-mask::' + gsec, ''), outg[-500:])
+        fake.auth.update({'external_google_client_id': '', 'external_google_secret': ''})
         rg2, _ = run(srv, fake)
-        check('Google on without a client id: said, and on the owner\'s list (T3)', 'client id MISSING' in rg2.stdout and 'step T3' in rg2.stdout, rg2.stdout[-500:])
+        check('Google on without a client id or secret: said (yes/no only), and on the owner\'s list (T3)',
+              'client id MISSING, secret MISSING' in rg2.stdout and 'step T3' in rg2.stdout, rg2.stdout[-500:])
         fake.auth.update({'external_google_enabled': False, 'external_google_secret': ''})
         # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
         db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
