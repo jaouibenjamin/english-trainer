@@ -25,8 +25,17 @@ and, with the design flag off and on, the title, the map, the four level types, 
 collection, the mock exam, and the teacher, Beach Run and worksheet pages: each must be drawn with no page error, console
 error or failed request, and with the flag on no picture may be left as a blank stand-in. Self-tests: a ui.js without a
 named export must break the page; a ui.js that writes stand-ins for a main.js that cannot put them back must be seen.
+The learning history (js/hist.js, docs/features/hist.md), against the mock backend (tests/mock.js), with js/state.js
+from the previous ship as the device with old cached code:
+  - the switch off: a save is the same bytes as the previous ship's save of the same record, js/hist.js is not loaded
+    and nothing new is stored on the device;
+  - the switch on: the history is saved; a device with the old js/state.js then saves the record without it (the backend
+    keeps only the last save), and the device with the history, opened again, saves it back by itself;
+  - a device without the switch that signs in to a record with a history keeps it in its own saves;
+  - past the kept items, the device keeps what it saves, so opening it again saves nothing new; ?hist=1 and ?hist=0
+    leave the address.
 Needs the previous ship in the local clone (`git fetch origin main`; the test says so and fails if it is missing)."""
-import asyncio, os, re, subprocess, sys
+import asyncio, json, os, re, subprocess, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import play as P
 import jsmods
@@ -37,7 +46,7 @@ from playwright.async_api import async_playwright
 QUICK = '--quick' in sys.argv
 WANT = tuple(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else ()
 # THE PREVIOUS SHIP: main's commit as the class has it now. Bump it with every ship (CLAUDE.md, "Branches and deploy").
-PREV_SHIP = '03a6c72'
+PREV_SHIP = '8c5be46'
 PREV = sys.argv[sys.argv.index('--prev') + 1] if '--prev' in sys.argv else PREV_SHIP
 ROOT = P.ROOT
 SCREENS = [('title', 'index.html#', '.scr.title .btn'), ('map', 'index.html#map', '.map .isl'), ('collection', 'index.html#collection', '.scr.coll'),
@@ -148,6 +157,106 @@ def serve(body, typ):
     return h
 
 
+# ---------- the learning history across a cache mix (mock backend) ----------
+CLASS, PIN = 'EN-1234', '2468'   # the mock backend's test class; the pupils below are made-up names
+HIST_PUPILS = {'off_new': 'בודק כבוי', 'off_old': 'בודק ישן', 'on': 'בודק זוכר', 'trim': 'בודק גוזם'}
+RECORD = {'w': {'goal': 2, 'far': 1}, 'st': {'goal': [3, 0], 'far': [2, 1]}, 'pts': 50, 'day': '2026-11-20', 'streak': 2,
+          'g': {'st': {'1-sling': 2}, 'ball': 0, 'ob': {'sling': 1}, 'plays': 3}, 'x': {'tries': [], 'prac': {}, 'seen': ['pic:guitar']}}
+
+
+def post(api, d):
+    with urllib.request.urlopen(urllib.request.Request(api, data=json.dumps(d).encode(), method='POST'), timeout=10) as r:
+        return json.loads(r.read())
+
+
+def on_server(api, name):
+    return post(api, {'a': 'login', 'c': CLASS, 'n': name, 'p': PIN}).get('s') or {}
+
+
+async def until(f, secs=15):
+    for _ in range(secs * 4):
+        v = f()
+        if v: return v
+        await asyncio.sleep(.25)
+    return None
+
+
+async def hist_device(b, api, name, record, old_state=None, switch=False, errs=None):
+    """a device of the pupil, signed in, with `record` on it; old_state: js/state.js served from the previous ship.
+    Returns (context, page, the save bodies' s parts as sent, the paths it loaded)"""
+    c, pg = await new_page(b, 390, 844, api=api, errs=errs)
+    rec = dict(record, u={'c': CLASS, 'n': name, 'p': PIN})
+    await pg.add_init_script("try{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aam-unit1-v1'," + json.dumps(json.dumps(rec)) + ")" + (";localStorage.setItem('wi_hist','1')" if switch else '') + "}}catch(e){}")
+    if old_state is not None:
+        await pg.route('**/js/state.js', serve(old_state, 'text/javascript'))
+    saves, paths = [], []
+    def req(r):
+        paths.append(r.url.split('?')[0].rsplit('/', 1)[-1])
+        if r.method == 'POST' and r.url.startswith(api) and r.post_data and r.post_data.startswith('{"a":"save"'):
+            body = r.post_data; saves.append(body[body.index(',"s":') + 5:-1])
+    pg.on('request', req)
+    await pg.goto(P.BASE); await pg.wait_for_selector('.title .sb', timeout=20000)
+    return c, pg, saves, paths
+
+
+async def history_mix(b, api):
+    errs = []
+    for n in HIST_PUPILS.values():
+        r = post(api, {'a': 'register', 'c': CLASS, 'n': n, 'p': PIN})
+        check(f'history, test setup: a made-up pupil is on the mock backend', r.get('ok') or r.get('e') == 'taken', r)
+    old_state = git('show', f'{PREV}:js/state.js').stdout
+    # the switch off: the same record saved by this checkout and by the previous ship's js/state.js, byte for byte
+    ca, a, sa, pa = await hist_device(b, api, HIST_PUPILS['off_new'], RECORD, errs=errs)
+    cb, bb, sb, _ = await hist_device(b, api, HIST_PUPILS['off_old'], RECORD, old_state=old_state, errs=errs)
+    await until(lambda: sa and sb)
+    check('history, switch off: the save is the same bytes as the previous ship\'s save of the same record', bool(sa) and sa[:1] == sb[:1], [x[:1] and x[0][:120] for x in (sa, sb)])
+    stored = await a.evaluate("({keys:Object.keys(localStorage).sort(),rec:JSON.parse(localStorage.getItem('aam-unit1-v1')||'{}')})")
+    check('history, switch off: js/hist.js is not loaded, the switch is not stored, the record holds no history', 'hist.js' not in pa and 'wi_hist' not in stored['keys'] and 'h' not in stored['rec'], [stored['keys'], 'hist.js' in pa])
+    await ca.close(); await cb.close()
+    # the switch on: the history is made from the record and saved
+    name = HIST_PUPILS['on']
+    cn, n, sn, _ = await hist_device(b, api, name, RECORD, switch=True, errs=errs)
+    h = await until(lambda: (on_server(api, name).get('h') or {}).get('i'))
+    check('history, switch on: the device makes the history from the record and saves it', bool(h) and 'w:goal' in h and 'w:far' in h, h)
+    # a device with the previous ship's js/state.js, of the same pupil, with more progress: its save has no h
+    co, o, so, _ = await hist_device(b, api, name, dict(RECORD, pts=80, st={'goal': [3, 0], 'far': [2, 1], 'sea': [1, 0]}, w={'goal': 2, 'far': 1, 'sea': 1}), old_state=old_state, errs=errs)
+    gone = await until(lambda: (lambda s: s.get('pts') == 80 and 'h' not in s)(on_server(api, name)))
+    check('history, test setup: the old device\'s save replaced the record on the server without the history', bool(gone), on_server(api, name))
+    await co.close()
+    # the device with the history comes back: it joins the server's record and saves the history back by itself
+    await n.reload(); await n.wait_for_selector('#view .scr', timeout=20000)
+    back = await until(lambda: (lambda s: s.get('pts') == 80 and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
+    check('history, switch on: the device with the history saves it back after an old device erased it', bool(back), on_server(api, name).get('h'))
+    await cn.close()
+    # a device without the switch, the same pupil: it keeps the history in its own saves
+    cf, f, sf, pf = await hist_device(b, api, name, dict(RECORD, pts=90), errs=errs)
+    kept = await until(lambda: (lambda s: s.get('pts') == 90 and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
+    check('history, switch off, a record with a history: the device keeps it in its saves', bool(kept), on_server(api, name))
+    await cf.close()
+    # review of #194, S4: a history past the kept items is kept pruned on the device, as saved: a pull then finds nothing
+    # new and the device does not save again at every pull
+    name = HIST_PUPILS['trim']
+    big = {'v': 1, 'i': {f'x:item-{j:03d}': [1, 300 + j, 1, 1, 0, 2, 0] for j in range(150)}, 'mx': {}}
+    ct, t, st_, _ = await hist_device(b, api, name, dict(RECORD, h=big), switch=True, errs=errs)
+    saved = await until(lambda: len((on_server(api, name).get('h') or {}).get('i', {})))
+    local = await t.evaluate("Object.keys((JSON.parse(localStorage.getItem('aam-unit1-v1')||'{}').h||{}).i||{}).length")
+    check('history, 150 exam items: the device keeps the 100 it saves', saved == 100 and local == 100, [saved, local])
+    await asyncio.sleep(3); n0 = len(st_)
+    await t.reload(); await t.wait_for_selector('#view .scr', timeout=20000); await asyncio.sleep(5)
+    check('history: opened again, the pull finds nothing new, so no save', len(st_) == n0, [n0, len(st_)])
+    await ct.close()
+    # review of #194, S2: the switch does not stay in the address (a copied link must not switch another device on)
+    cs, sw = await new_page(b, 390, 844, errs=errs)
+    addr = {}
+    for v in ('1', '0'):
+        await sw.goto(P.BASE + f'?hist={v}&x=y#map'); await sw.wait_for_selector('#view .scr', timeout=20000)
+        addr[v] = await sw.evaluate("[location.search+location.hash, localStorage.getItem('wi_hist')]")
+    check('history: ?hist=1 switches the device on and leaves the address; ?hist=0 switches it off and leaves too',
+          addr == {'1': ['?x=y#map', '1'], '0': ['?x=y#map', None]}, addr)
+    await cs.close()
+    check('history: no page errors, console errors or failed requests', not errs, errs[:6])
+
+
 async def main():
     if git('cat-file', '-e', PREV + '^{commit}').returncode:
         check(f'the previous ship ({PREV}) is in this clone (run: git fetch origin main)', False)
@@ -171,7 +280,7 @@ async def main():
             print(f'  new since the previous ship: js/{m} exports {n}; used: ' + ('; '.join(uses) or 'by no other module'))
     check(f'no export added since the previous ship is bound by name or read unguarded ({sum(len(v) for v in added.values())} added)', not bad, bad)
     # ---------- in the browser ----------
-    procs = P.start_servers()
+    procs = P.start_servers(mock=True)
     try:
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
@@ -224,6 +333,7 @@ async def main():
                     held = {'error': str(e).splitlines()[0][:80]}
                 await c.close()
                 check('js/intro.js from the previous ship, flag on, the film closed at 6 s: the hold is let go and the game makes sound', bool(held) and held.get('open') is False and held.get('sounds', 0) > 0, held)
+            await history_mix(b, f'http://127.0.0.1:{P.API_PORT}/')
             await b.close()
     finally:
         for p in procs: p.terminate()
