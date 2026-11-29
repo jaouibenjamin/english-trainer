@@ -662,6 +662,13 @@ secret pictures come four to a job (each drawn as a sheet of four, then cut).
 | `assets/al/ui/panel.hf_20261125_075118_18d17d0b-a2d1-4c77-a6fa-d9e5c3368dca.webp` | painted panel frame, aqua rim (9-slice, border-image) | 2026-11-25 | 18d17d0b-a2d1-4c77-a6fa-d9e5c3368dca | gpt_image_2_5 |
 | `assets/al/ui/button.hf_20261125_075122_cc6e3e5f-f91a-4a1a-84fa-df545ab8aa3f.webp` | painted gold primary button (9-slice, border-image) | 2026-11-25 | cc6e3e5f-f91a-4a1a-84fa-df545ab8aa3f | gpt_image_2_5 |
 | `assets/al/ui/pill.hf_20261125_075119_050c516b-9715-499a-b981-3306dd6a4694.webp` | painted HUD pill frame, gold rim (9-slice, border-image) | 2026-11-25 | 050c516b-9715-499a-b981-3306dd6a4694 | gpt_image_2_5 |
+| `assets/al/hub/tab-board.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp` | home screen tab icon, board (לוח): gold trophy; cut from one sheet of five (not used yet) | 2026-11-29 | a6b441a1-c89c-4bd7-a203-3db9d6d1c07b | gpt_image_2_5 |
+| `assets/al/hub/tab-characters.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp` | home screen tab icon, characters (דמויות): three friends; cut from one sheet of five (not used yet) | 2026-11-29 | a6b441a1-c89c-4bd7-a203-3db9d6d1c07b | gpt_image_2_5 |
+| `assets/al/hub/tab-home.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp` | home screen tab icon, home (בית): hut on an island; cut from one sheet of five (not used yet) | 2026-11-29 | a6b441a1-c89c-4bd7-a203-3db9d6d1c07b | gpt_image_2_5 |
+| `assets/al/hub/tab-collection.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp` | home screen tab icon, collection (אוסף): treasure chest; cut from one sheet of five (not used yet) | 2026-11-29 | a6b441a1-c89c-4bd7-a203-3db9d6d1c07b | gpt_image_2_5 |
+| `assets/al/hub/tab-settings.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp` | home screen tab icon, settings (הגדרות): gear in a seashell; cut from one sheet of five (not used yet) | 2026-11-29 | a6b441a1-c89c-4bd7-a203-3db9d6d1c07b | gpt_image_2_5 |
+| `assets/al/hub/ban-en.hf_20261129_145613_57e6aa44-3917-4277-ba44-88ece6208bbb.webp` | home screen banner, English: girl-curls with letters flying from a book (her hero still as reference; not used yet) | 2026-11-29 | 57e6aa44-3917-4277-ba44-88ece6208bbb | gpt_image_2_5 |
+| `assets/al/hub/ban-math.hf_20261129_145612_b3a91a72-7e71-47fa-88a8-f7487669be24.webp` | home screen banner, Math: the fox with fraction pieces (his hero still as reference; not used yet) | 2026-11-29 | b3a91a72-7e71-47fa-88a8-f7487669be24 | gpt_image_2_5 |
 
 ### Island themes
 
