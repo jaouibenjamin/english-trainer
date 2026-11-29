@@ -35,6 +35,23 @@ model, its settings (intervals `[0,1,3,7,14,30]` days, a wrong answer 2 boxes do
   sentence bridge, the extra games and `trainer.html` (its own record has no history: it saves like an old device,
   and the game's next save puts the history back). Nothing is shown yet.
 
+## In js/state.js (the comments live here, so the code the map loads stays light: tests/weight.py)
+
+- `HON`: the switch, read once; `?hist=1` / `?hist=0` also leave the address (`history.replaceState`), so a copied link
+  never switches another device (review of #194, S2).
+- `hLoad()`: `js/hist.js` is imported only with the switch or once a record with a history is seen. `hPend` keeps the
+  histories that came before it did, each with the record (`S`) it is for; `hReady()` joins them, migrates (switch only)
+  and trims.
+- `hJoin(r.h)` in `merge()`: a record without a history (an old device's save) is nothing, and this device's is kept.
+- `hTrim()`: the device keeps the pruned history, the same that is saved; otherwise a device past the kept items
+  differs from the server's copy at every pull and saves again each time (S4).
+- `pack()`: without a history exactly what it always was; with one, `h` goes before `k`, in the room left under `HMAX`
+  (28,000) by `hPack()` / `fitHist()` (S1). Without `js/hist.js` loaded yet, a carried history goes as it is if it fits.
+- `recordAnswer(key, o)`: `key` a content key (`w:goal`, `x:pic:guitar`, `m:<skill>`), never a name; `o {ok, first,
+  tag}`; nothing without the switch; the caller saves, as before.
+- `hSig()`: the history's part of `sig()` (items, answers, boxes, days), only for a record that has one.
+- `fix()` drops a history that is not an object (an edited record).
+
 `python3 tests/hist_play.py` plays the levels with the switch and counts one update per answer (and none without
 it); `tests/run.py` does the same for Beach Run; `node tests/mdata_check.mjs` checks every exercise's skill and tags.
 `node tests/hist_check.mjs` checks the boxes, the days over summer time, the merge (random cases), the migration, the
