@@ -17,7 +17,9 @@ alone, one tester each.
    **redeploy**; approve it. **Done when** green, and the log says `migrations 0001 to … applied; new in this run: …` (the last one
    is the newest on `main`; or "already applied"), `… deployed` for the five functions, `roster of Trial: Test, Tester, Alpha, …`, and under `8. a sign-in round trip`
    lines `register: PASS`, `the sign-in user holds no password: yes`, `sign in: PASS`, `I forgot my code: PASS`. A `FAIL` there makes the run red: send the
-   lead its STOPPED line (it holds no secret).
+   lead its STOPPED line (it holds no secret). If it says `the sign-in user holds no password: no`, the run is red too:
+   then a pupil signed in on two devices is signed out of the other one at each sign-in with the code; tell the lead
+   before the demo.
 3. **The Trial class's code:** it is in your password manager as "Trial" (copied after the first setup). If not, it
    may still be in the Vault from then: Supabase → Project Settings → Vault → `wi_trial_class_code` → reveal, copy it
    into the password manager as "Trial", **delete that secret**. Only if it is in neither: run the workflow with mode
@@ -46,7 +48,7 @@ alone, one tester each.
 Supabase → Edge Functions → `pupil-register` (or `pupil-login`, `pupil-recover`) → Logs: each call writes one line
 `timing register {"begin":…,"hash":…,"write":…,"auth_user":…,"link":…,"session":…,"total":…,"outcome":"ok"}`:
 how many milliseconds each step took, and the answer's word. It holds no name, code or key, so it can be sent to the
-lead as it is. A `total` above 8000 means the phone gave up before the server answered. A failed call also writes
+lead as it is. A `total` above 30000 means the phone gave up before the server answered (it waits 30 s for the three sign-in calls, `FN_TIMEOUT` in `js/api.js`). A failed call also writes
 `function error: AuthError <step> <status> <word>` (for example `AuthError create_user 401 bad_jwt`): which step of
 Supabase Auth refused, its HTTP status and Auth's own error word; send that line too. A tester whose sign-up failed
 after this point can simply sign up again with the same name and code within the hour: it signs them in.
