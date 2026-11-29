@@ -9,11 +9,19 @@ In Chrome, on this checkout's own server, with every other address refused:
     file of the hub is asked for (js/hub.js, css/hub.css, a hero picture); ?hub=0 removes the device's flag;
   - the hub: the character as the backdrop (the hero poster for the ten that have one, the still for the others,
     Pitzi with "בוחרים דמות" before a character is chosen), the level and the energy, the stars;
-  - every button opens what it opens today: English (the map), חשבון (Fraction Bay), the mock exam, Beach Run
-    (run.html), "ממשיכים" (the newest open island with stars to collect), the tabs (characters, collection, settings);
-    the class board only for a signed-in pupil (tests/supabase_mode.py, with the "who" pill on top of the hub);
-  - the minimum devices (360x740, 360x800, 390x844, 412x915, 430x932): every button on screen, none over another,
-    every tap target at least 44 px;
+  - every button opens what it opens today: English (the map), חשבון (Fraction Bay), "ממשיכים" (the newest open island
+    with stars to collect), the tabs (characters, collection, settings); the class board only for a signed-in pupil
+    (tests/supabase_mode.py, with the "who" pill on top of the hub);
+  - four banners, two by two: English, Fraction Bay, and Science and Language locked: each a button named "{subject} ·
+    בקרוב", aria-disabled, a tap says "בקרוב! עוד מעט נפתח כאן אי חדש" (the game's toast, read by a screen reader) and
+    goes nowhere;
+  - the side column (the mock exam, Beach Run) is off (js/hub.js SIDE): neither is on the hub, both still open by their
+    address (#mock, run.html); with SIDE turned back on (the file rewritten in the test) both are there again and come
+    back to the hub, by their "חזרה" and the phone's Back;
+  - the minimum devices (360x740, 360x800, 390x844, 412x915, 430x932, with and without a character): every button on
+    screen, none over another (the round button only over the banners' inner corners), every tap target at least 44 px,
+    and nothing of the banners or the round button higher than the round button's top with two banners (H - 258 px:
+    no more over the character's face than before);
   - a phone that still holds the last ship's js/avatar.js (no hubInfo): the hub still draws, Pitzi and the stars;
   - js/hub.js cannot be loaded: the subjects screen instead;
   - the hero's loop: fetched only after the poster arrived and the page is idle, muted, inline, looping, over the
@@ -115,7 +123,7 @@ async def main():
             check('the status strip: the level ("רמה 3" at 130 energy), the energy bar, the stars', m['lvlShown'] and m['lvl'] == 'רמה 3' and re.match(r'^\d+%$', m['fill']) and m['stars'] == '0', m)
             check('the round "ממשיכים" (named for the newest open island); the bar from the right: דמויות · בית (current) · אוסף · הגדרות (no לוח when nobody is signed in)',
                   m['go'] == '▶ממשיכים' and m['goLabel'] == 'ממשיכים · אי התחביבים' and m['tabs'] == ['דמויות', 'בית', 'אוסף', 'הגדרות'] and m['home'] == 'page', m)
-            for sel, want in (('.hub__ban--en', '#map'), ('.hub__ban--math', '#math'), ('.hub__sd--mock', '#mock'), ('.hub__go', '#island/1'),
+            for sel, want in (('.hub__ban--en', '#map'), ('.hub__ban--math', '#math'), ('.hub__go', '#island/1'),
                               ('.hub__tab[data-hub-to="avatar"]', '#avatar'), ('.hub__tab[data-hub-to="collection"]', '#collection'), ('.hub__tab[data-hub-to="settings"]', '#settings')):
                 await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
                 if sel == '.hub__go':   # it pulses (never "stable" for Playwright): checked as on top at its centre, then tapped there
@@ -127,9 +135,21 @@ async def main():
                 await until(pg, f"location.hash==={json.dumps(want)}", 5000)
                 await pg.wait_for_timeout(300)
                 check(f'tap {sel}: opens {want} (the screen the game already has)', await pg.evaluate('location.hash') == want and await pg.locator('.scr.hub').count() == 0)
+            # the subjects still to come: locked, named, a friendly line, no move
             await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
-            await pg.locator('.hub__sd--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
-            check('tap ריצת החוף: Beach Run (run.html)', '/run.html' in pg.url, pg.url)
+            m = await pg.evaluate("[...document.querySelectorAll('.hub__big .hub__ban')].map(b=>[b.className.match(/hub__ban--(en|math|sci|lang)/)[1],b.tagName,b.getAttribute('aria-disabled'),b.getAttribute('aria-label')||b.textContent])")
+            check('four banners, from the right: English, Fraction Bay, then מדעים and שפה locked (buttons, aria-disabled, named "… · בקרוב")',
+                  [x[0] for x in m] == ['en', 'math', 'sci', 'lang'] and all(x[1] == 'BUTTON' for x in m) and m[2][2:] == ['true', 'מדעים · בקרוב'] and m[3][2:] == ['true', 'שפה · בקרוב'] and m[0][2] is None and m[1][2] is None, m)
+            for k in ('sci', 'lang'):
+                await pg.locator(f'.hub__ban--{k}').tap(force=True); await pg.wait_for_timeout(400)   # aria-disabled: Playwright calls it not enabled; a finger taps it
+                t = await pg.evaluate("[document.querySelector('#toast').classList.contains('on'),document.querySelector('#toast').textContent,document.querySelector('#toast').getAttribute('aria-live'),location.hash,!!document.querySelector('.scr.hub')]")
+                check(f'tap the locked {k}: "בקרוב! עוד מעט נפתח כאן אי חדש" (the toast, aria-live), still on the hub', t == [True, 'בקרוב! עוד מעט נפתח כאן אי חדש', 'polite', '#title', True], t)
+            m = await pg.evaluate("[document.querySelectorAll('.hub__side,.hub__sd').length,[...document.querySelectorAll('.scr.hub [data-hub-to]')].map(b=>b.dataset.hubTo).filter(t=>t==='mock'||t==='run')]")
+            check('the side column is off: no mock exam and no Beach Run on the hub', m == [0, []], m)
+            await pg.goto(PAGE + '#mock'); await pg.wait_for_selector('.scr.mockhub', timeout=8000)
+            check('the mock exam still opens by its address (#mock)', await pg.locator('.scr.mockhub').count() == 1)
+            await pg.goto(LOCAL + 'run.html'); await pg.wait_for_selector('#menu', timeout=10000)
+            check('Beach Run still opens by its address (run.html)', await pg.locator('#menu').count() == 1)
             check('the hub: no page error', not errs, errs[:3])
             await c.close()
 
@@ -153,7 +173,8 @@ async def main():
             await c.close()
 
             # ---- the minimum devices
-            for (w, h), av in [(z, a) for z in SIZES for a in ('girl-braids', None)]:
+            FIVE = [(360, 740), (360, 800), (390, 844), (412, 915), (430, 932)]   # the five, in the quick form too (the banners' grid)
+            for (w, h), av in [(z, a) for z in FIVE for a in ('girl-braids', None)]:
                 c, pg, hits, errs = await page(b, w, h, av=av, wait='.scr.hub .hub__card' if av is None else '.scr.hub .hub__fig img')
                 m = await pg.evaluate(BOXES)
                 tg = m['ban'] + m['side'] + [m['go']] + m['tabs'] + ([m['card']] if m['card'] else [])
@@ -164,6 +185,8 @@ async def main():
                 clash = [(a, b2) for i, (a, x) in enumerate(parts) for (b2, y) in parts[i + 1:] if not (a.startswith('ban') and b2.startswith('ban')) and not (a.startswith('tab') and b2.startswith('tab')) and over(x, y, 1)]
                 clash += [(n, 'go') for n, x in parts if not n.startswith('ban') and over(x, m['go'], 1)]
                 check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over anything (the round button only between the banners), every target 44 px or more', inside and big and not clash, (inside, big, clash))
+                hi = min([x['t'] for x in m['ban']] + [m['go']['t']])
+                check(f'{w}x{h}{"" if av else ", no character yet"}: four banners; none of them nor the round button higher than H - 258 px (no more over the face than with two)', len(m['ban']) == 4 and hi >= m['H'] - 258 - 1, (len(m['ban']), round(hi), m['H'] - 258))
                 if SHOTS:
                     os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}{"" if av else "-none"}.png'))
                 await c.close()
@@ -208,6 +231,8 @@ async def main():
             await pg.wait_for_selector('.scr.hub .hub__who', timeout=10000)
             m = await pg.evaluate("[document.querySelector('.hub__who').textContent,!!document.querySelector('.hub__tab[data-hub-to=\"board\"]'),document.querySelectorAll('.si-who').length]")
             check('the Sheet\'s class: the hub says who is signed in and the points ("יובל · 0 נקודות", as the subjects screen did), and has the class board', m == ['יובל · 0 נקודות', True, 0], m)
+            m = await pg.evaluate(BOXES)
+            check('the Sheet\'s class: the four banners, no side column, nothing over the "who" line or the strip', len(m['ban']) == 4 and not m['side'] and not any(over(x, m['strip'], 1) for x in m['ban']), m['ban'])
             await pg.locator('.hub__tab[data-hub-to="board"]').tap(); await pg.wait_for_selector('.scr.board .top [data-a="nav"]', timeout=8000)
             await pg.locator('.scr.board .top [data-a="nav"]').click(); await pg.wait_for_timeout(800)
             check('the Sheet\'s class board → its "חזרה": back on the hub', await pg.locator('.scr.hub').count() == 1)
@@ -291,8 +316,7 @@ async def main():
             # ---- back paths (the owner's try, 29.11): what the hub opens comes back to the hub, by its own "חזרה" and by
             # the phone's Back; inside a subject, back steps up one level, and the subject's top level goes to the hub
             c, pg, hits, errs = await page(b, w=390, h=844)
-            WALKS = [('.hub__sd--mock', '.scr.mockhub', ['.scr.mockhub .top [data-a="nav"]']),
-                     ('.hub__ban--math', '.scr.mmap,.scr.map', ['.maphead [data-to=""]']),
+            WALKS = [('.hub__ban--math', '.scr.mmap,.scr.map', ['.maphead [data-to=""]']),
                      ('.hub__ban--en', '.scr.map', ['.subjpill']),
                      ('.hub__go', '.scr.island', ['.scr.island .top [data-a="nav"]', '.subjpill']),
                      ('.hub__tab[data-hub-to="collection"]', '.scr.coll', ['.scr.coll .top [data-a="nav"]']),
@@ -314,14 +338,30 @@ async def main():
                 await open_(sel, dest)
                 await pg.go_back(); await pg.wait_for_timeout(500)
                 check(f'{sel} → {dest.split(",")[0]} → the phone\'s Back: back on the hub', await pg.locator('.scr.hub').count() == 1, await pg.evaluate('location.hash'))
-            await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.scr.hub .hub__go', timeout=8000)
+            check('back paths: no page error', not errs, errs[:3])
+            await c.close()
+            # the side column turned back on (js/hub.js SIDE = true, rewritten here): the mock exam and Beach Run are there
+            # again, and each comes back to the hub
+            async def side_on(r):
+                if '/js/hub.js' in r.request.url:
+                    resp = await r.fetch(); body = await resp.text()
+                    await r.fulfill(response=resp, body=body.replace('const SIDE=false;', 'const SIDE=true;')); return True
+                return False
+            c, pg, hits, errs = await page(b, w=390, h=844, route=side_on)
+            check('SIDE back on: the column with the mock exam and Beach Run', await pg.locator('.hub__sd--mock').count() == 1 and await pg.locator('.hub__sd--run').count() == 1)
+            await pg.locator('.hub__sd--mock').tap(); await pg.wait_for_selector('.scr.mockhub', timeout=8000); await pg.wait_for_timeout(300)
+            await pg.locator('.scr.mockhub .top [data-a="nav"]').first.click(); await pg.wait_for_timeout(500)
+            check('SIDE back on: the mock exam → its "חזרה": back on the hub', await pg.locator('.scr.hub').count() == 1)
+            await pg.locator('.hub__sd--mock').tap(); await pg.wait_for_selector('.scr.mockhub', timeout=8000); await pg.wait_for_timeout(300)
+            await pg.go_back(); await pg.wait_for_timeout(500)
+            check('SIDE back on: the mock exam → the phone\'s Back: back on the hub', await pg.locator('.scr.hub').count() == 1)
             await pg.locator('.hub__sd--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
             await pg.locator('a[href="index.html"]:visible').first.click(); await pg.wait_for_selector('.scr.hub', timeout=10000)
-            check('Beach Run → "חזרה למשחק": back on the hub', await pg.locator('.scr.hub').count() == 1, pg.url)
+            check('SIDE back on: Beach Run → "חזרה למשחק": back on the hub', await pg.locator('.scr.hub').count() == 1, pg.url)
             await pg.locator('.hub__sd--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
             await pg.go_back(); await pg.wait_for_selector('.scr.hub', timeout=10000)
-            check('Beach Run → the phone\'s Back: back on the hub', await pg.locator('.scr.hub').count() == 1, pg.url)
-            check('back paths: no page error', not errs, errs[:3])
+            check('SIDE back on: Beach Run → the phone\'s Back: back on the hub', await pg.locator('.scr.hub').count() == 1, pg.url)
+            check('SIDE back on: no page error', not errs, errs[:3])
             await c.close()
             # without the hub nothing changes: settings' "חזרה" still goes to the English map
             c, pg, hits, errs = await page(b, query='?ds=1', wait='.scr.title')

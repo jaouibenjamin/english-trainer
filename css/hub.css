@@ -61,6 +61,22 @@
 .hub__go{position:absolute;z-index:4;left:50%;bottom:176px;transform:translateX(-50%);inline-size:82px;block-size:82px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui,inherit);cursor:pointer;animation:hub-pulse 2s ease-in-out infinite;padding:0}
 .hub__go i{font-style:normal;font-size:26px;line-height:1}
 @keyframes hub-pulse{50%{transform:translateX(-50%) scale(1.06);box-shadow:0 4px 0 #0B1E3F,0 0 40px rgba(255,210,63,1)}}
+/* four banners, two by two (the owner, 29.11 evening): two rows of 78 px, so the grid's top is where the round button's
+   top was with two banners (H - 258): nothing comes further up over the character's face. The round button sits in the
+   middle of the four; every title and chip keeps to its banner's outer side, clear of it */
+.hub__big--4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:78px 78px;gap:6px 4px;block-size:162px}
+.hub__big--4 .hub__ban .hub__ol{font-size:24px;inset-block-end:6px}
+.hub__big--4 .hub__ban:nth-child(odd) .hub__ol,.hub__big--4 .hub__ban:nth-child(odd) .hub__pr{inset-inline-start:10%;inset-inline-end:auto}
+.hub__big--4 .hub__ban:nth-child(even) .hub__ol,.hub__big--4 .hub__ban:nth-child(even) .hub__pr{inset-inline-end:10%;inset-inline-start:auto}
+.hub__big--4 .hub__ban .hub__pr{inset-block-start:auto;inset-block-end:38px}
+.hub__big--4~.hub__go{bottom:136px}   /* the grid's middle: 96 + 162/2 - 82/2 */
+/* a subject still to come: a quiet navy plate, a lock, "בקרוב"; its art (when the designer's lands) dimmed */
+.hub__ban--soon{background:linear-gradient(150deg,#2A3B5C,#121F38);cursor:default}
+.hub__ban--soon .hub__art{filter:grayscale(.6) brightness(.6)}
+.hub__ban--soon .hub__ol{color:#D5DEEF}
+.hub__ban--soon .hub__pr{background:#B8C7E6}
+.hub__ban--soon .hub__pr{display:inline-flex;align-items:center;gap:3px}
+.hub__lk{inline-size:14px;block-size:14px}
 
 /* the bar of slanted tiles; home in gold, larger */
 .hub__tabs{position:absolute;z-index:3;inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom,0));block-size:82px;display:flex;align-items:flex-end;gap:3px}
