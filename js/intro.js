@@ -13,11 +13,25 @@
    - Captions of the narration are live text; a hidden tab pauses the film, and only a tap goes on.
    - Calm mode or prefers-reduced-motion: fades only (css/ds-intro.css).
    DOM is built with createElement and textContent only. The narration text is flagged for the teacher (docs/INTRO.md). */
-const FILM='assets/al/intro/intro.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';
-/* the same film, lighter (390 x 710, about 2.6 MB): the default. The full one only when the browser says the link is
-   fast (4g) and data saving is off; Safari does not say, so iPhones get the light one */
-const FILM_LIGHT='assets/al/intro/intro-light.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';
-const full=()=>{try{const c=navigator.connection;return !!c&&!c.saveData&&c.effectiveType==='4g'}catch(e){return false}};
+const FILM='assets/al/intro/intro.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 540 x 982, about 8.4 MB
+const FILM_LIGHT='assets/al/intro/intro-light.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 390 x 710, about 2.6 MB
+const FILM_HD='';   // 720 x 1280, about 10 MB: the designer's art PR fills this in; while it is empty the tier is skipped
+/* Which film, best first (review of the owner's iPhone test: Safari reports no connection, and the light film looked
+   blurred on a 3x screen). The film fills the screen with object-fit: contain, so it needs (its drawn width) x (device
+   pixel ratio) pixels across. The screen decides: 600 or more (every phone at 2x or 3x, a wide 1.5x) wants the 720 film,
+   anything less the 540 one. The connection only lowers that when the browser actually says it is slow (2g, 3g) or
+   data saving is on; a browser that says nothing gets what its screen wants, never the light film by default.
+   The rest of the list is the way down if a file fails before it plays. */
+export function films(o){
+ const env=o||{};const c=env.conn;
+ const slow=!!c&&(c.saveData===true||['slow-2g','2g','3g'].includes(c.effectiveType));
+ const w=+env.w||390,h=+env.h||844,dpr=+env.dpr||1;
+ const need=Math.min(w,h*540/982)*dpr;
+ const hd=env.hd!==undefined?env.hd:FILM_HD;
+ if(slow)return[FILM_LIGHT];
+ return(need>=600&&hd?[hd]:[]).concat(FILM,FILM_LIGHT);
+}
+const pick=()=>{try{return films({conn:navigator.connection,w:innerWidth,h:innerHeight,dpr:devicePixelRatio})}catch(e){return[FILM,FILM_LIGHT]}};
 const LOGO='assets/al/intro/logo.webp';
 const SOUND='assets/al/ui/sound-on.hf_20261124_204752_b82c7717-fa0a-4eef-b50e-de204f3e78e6.webp';
 const START_MS=10000;   // the film has not started this long after the tap: say so and let the child in
@@ -59,7 +73,7 @@ export function showIntro(){
  [...document.body.children].forEach(hold);document.body.appendChild(box);
  const late=new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(hold)});late.observe(document.body,{childList:true});
  H.classList.add('wi-intro-open');H.classList.remove('wi-intro-pending');   // the overlay is the cover from now on
- let closed=false,failed=false,timer=0;
+ let closed=false,failed=false,timer=0,played=false,list=[];
  const state=s=>{box.dataset.s=s};
  function close(){
   if(closed)return;closed=true;clearTimeout(timer);
@@ -77,7 +91,7 @@ export function showIntro(){
  function key(e){if(e.key==='Escape')close()}
  function start(){
   if(closed||box.dataset.s==='load'||box.dataset.s==='film')return;
-  state('load');if(!v.getAttribute('src'))v.src=full()?FILM:FILM_LIGHT;
+  state('load');if(!v.getAttribute('src')){list=pick();v.src=list.shift()}
   clearTimeout(timer);timer=setTimeout(broken,START_MS);
   const p=v.play();if(p&&p.catch)p.catch(()=>{if(!closed&&box.dataset.s==='load'&&v.paused)state(v.currentTime>0?'pause':'splash')});
  }
@@ -87,8 +101,12 @@ export function showIntro(){
  document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
  skip.addEventListener('click',close);done.addEventListener('click',close);
  play.addEventListener('click',start);logo.addEventListener('click',start);
- v.addEventListener('playing',()=>{clearTimeout(timer);if(!closed)state('film')});
- v.addEventListener('error',()=>{if(v.getAttribute('src'))broken()});
+ v.addEventListener('playing',()=>{played=true;clearTimeout(timer);if(!closed)state('film')});
+ /* a file that fails before the film plays: the next one down the list (720, 540, light), the same tap; only when none
+    is left does the line show */
+ v.addEventListener('error',()=>{if(!v.getAttribute('src'))return;
+  if(!played&&!closed&&list.length){v.src=list.shift();clearTimeout(timer);timer=setTimeout(broken,START_MS);const p=v.play();if(p&&p.catch)p.catch(()=>{});return}
+  broken()});
  v.addEventListener('timeupdate',()=>{
   const t=v.currentTime,c=CUES.find(q=>t>=q[0]&&t<q[1]);
   /* one element per line, each with its own direction: an English first line must not turn the Hebrew line around */
