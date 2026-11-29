@@ -397,6 +397,19 @@ def fresh():
         check('a sign-in user that keeps its password: "no", and the run is red with a Next line; still cleaned up',
               rw.returncode == 1 and '  the sign-in user holds no password: no' in rw.stdout and 'still holds the password' in rw.stdout
               and rt_left() == [['0', '0', '0', '0', '0']], (rw.stdout[-500:], rt_left()))
+        # the teacher's Google: switched on by the owner (docs/owner/TEACHER.md); a real run leaves it on, never prints its secret
+        gsec = 'gsec_' + secrets.token_hex(16)
+        fake.auth.update({'external_google_enabled': True, 'external_google_client_id': 'gid-12345.apps.example', 'external_google_secret': gsec,
+                          'external_github_enabled': True})
+        rg, _ = run(srv, fake)
+        outg = rg.stdout + rg.stderr
+        check('Google switched on for the teacher: a real run leaves it on, says "on, client id set", masks the secret; GitHub is still forced off',
+              rg.returncode == 0 and fake.auth['external_google_enabled'] is True and fake.auth['external_github_enabled'] is False
+              and 'Google sign-in (for the teacher): on, client id set' in outg and gsec not in outg.replace('::add-mask::' + gsec, ''), outg[-500:])
+        fake.auth.update({'external_google_client_id': ''})
+        rg2, _ = run(srv, fake)
+        check('Google on without a client id: said, and on the owner\'s list (T3)', 'client id MISSING' in rg2.stdout and 'step T3' in rg2.stdout, rg2.stdout[-500:])
+        fake.auth.update({'external_google_enabled': False, 'external_google_secret': ''})
         # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
         db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
         r2b, _ = run(srv, fake)
@@ -445,6 +458,20 @@ def fresh():
         check('add-teacher: by user id, the home teacher of that class', r9.returncode == 0 and t == [['ה׳2']], (r9.stdout[-400:], t))
         r9b, _ = run(srv, fake, extra=['--add-teacher', tid, '--class', 'ה׳2'])
         check('add-teacher again: "already", nothing changed', r9b.returncode == 0 and 'already the teacher' in r9b.stdout and 'nothing changed' in r9b.stdout)
+        check('add-teacher says, yes or no only, whether her user is confirmed and her Google sign-in has landed on it, and the callback address',
+              'her user is confirmed: no; her Google sign-in has landed on it: no' in r9.stdout and f'http://127.0.0.1:{srv.server_address[1]}/auth/v1/callback' in r9.stdout
+              and 'confirm it' in r9.stdout, r9.stdout[-600:])
+        db.psql(f"update auth.users set email_confirmed_at = now() where id = '{tid}'; "
+                f"insert into auth.identities (user_id, provider, provider_id) values ('{tid}', 'google', 'g-teacher')", user='supabase_admin')
+        r9c, _ = run(srv, fake, extra=['--add-teacher', tid, '--class', 'ה׳2'])
+        check('after her first Google sign-in, add-teacher again shows it: confirmed yes, landed on it yes',
+              'her user is confirmed: yes; her Google sign-in has landed on it: yes' in r9c.stdout, r9c.stdout[-400:])
+        pup = db.psql("insert into auth.users (email) values ('p-' || gen_random_uuid() || '@pupils.invalid') returning id", user='supabase_admin')[0][0][0]
+        n_t = db.psql('select count(*) from public.teachers', user='supabase_admin')[0]
+        r9d, _ = run(srv, fake, extra=['--add-teacher', pup, '--class', 'ה׳2'])
+        check("a pupil's sign-in user is never made a teacher: refused, nothing changed",
+              r9d.returncode == 1 and "pupil's sign-in user" in r9d.stdout and db.psql('select count(*) from public.teachers', user='supabase_admin')[0] == n_t, r9d.stdout[-300:])
+        db.psql(f"delete from auth.users where id = '{pup}'", user='supabase_admin')
         check('add-class and add-teacher say what they are about to do before doing it',
               'about to make ה׳2 in grade ה׳' in out7 and 'about to add the user' in r9.stdout)
         nreq0 = len(fake.requests)
