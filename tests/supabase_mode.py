@@ -376,6 +376,8 @@ async def main():
             check('the hub: one pill with the character, on top of the status strip; the class board in the bar; the fox as the backdrop', m['n'] == 1 and m['first'] and m['above'] and m['board'] and '/hero/fox.' in m['hero'], m)
             await pg.locator('.hub__tab[data-hub-to="board"]').click(); await pg.wait_for_function("location.hash==='#board'", timeout=5000)
             check('the hub\'s טבלה tab: the class board', await pg.evaluate('location.hash') == '#board')
+            await pg.wait_for_selector('.bd-back', timeout=8000); await pg.locator('.bd-back').click(); await pg.wait_for_selector('.scr.hub', timeout=8000)
+            check('the board\'s "חזרה" (js/boards.js) with the hub: back on the hub', await pg.locator('.scr.hub').count() == 1)
             await pg.goto(PAGE + '?hub=0#title'); await pg.wait_for_selector('.scr.title', timeout=8000)
             # the map: the pill in its own row under the header (docs/SIGNIN.md), at every width, in both looks
             for ds in ('?ds=1', '?ds=0'):

@@ -50,6 +50,12 @@ const BRAND='ניצני אופק';
 let HUB=false,hubFail=false,HUBM=null;   // HUBM: js/hub.js once it was loaded
 try{const v=new URLSearchParams(location.search).get('hub');if(v==='1')localStorage.setItem('wi_hub','1');else if(v==='0')localStorage.removeItem('wi_hub');HUB=localStorage.getItem('wi_hub')==='1'}catch(e){}
 const hubOn=()=>HUB&&!hubFail&&dsOn();
+/* with the hub, it is home: the screens its bar and buttons open (collection, settings, the board, the character picker)
+   go back to it, not to the English map (the owner's try, 29.11). Inside a subject, back still steps up one level, and a
+   subject's top level (the English map, Fraction Bay, the mock exam) already goes to '' (the hub). Without the hub,
+   nothing changes */
+const HUB_TOP=['collection','settings','board','avatar'];
+const up=t=>hubOn()&&t==='map'&&HUB_TOP.includes(V.name)?'':t;
 function hub(){setBg('title','bottom');const my=navId,tot=totalStars();
  const cur=ISLANDS.filter(i=>isOpen(i)&&islandStars(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;   // the map's own "continue here" island
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5);
@@ -349,7 +355,7 @@ function teacher(){setBg('paper','center');const back=API&&!S.u?'login':'map';
 /* ---------- actions ---------- */
 const A={
  cardsave(){SND.tap();cardSave()},cardshare(){SND.tap();cardShare()},
- nav(d){SND.tap();if(d.force&&location.hash==='#'+d.to)route();else go(d.to)},
+ nav(d){SND.tap();const to=up(d.to);if(d.force&&location.hash==='#'+to)route();else go(to)},
  quit(){SND.tap();const m=location.hash.match(/(m?)play\/(\d+)/);go(m?(m[1]?'misland/':'island/')+m[2]:'map')},
  hint(){if(level&&level.hint){SND.tap();if(level.hint()===true)toast(HINT_NOTE,2800)}},   // the first hint in a level says what it costs
  locked(d,el){SND.bad();el.classList.remove('nope');void el.offsetWidth;el.classList.add('nope');const left=d.need-(d.m?M.mTotal():totalStars());toast(`עוד ${nst(left)} ${el.classList.contains('ball')?'והכדור שלכם':'והאי נפתח'}!<br>אוספים כוכבים בכל שלב שפתוח`,2600)},
@@ -408,7 +414,7 @@ function route(){navId++;if(HUBM&&typeof HUBM.leave==='function')HUBM.leave();  
   case'extra':{const i=isl(a),G=extraGame(b);if(!extraOn()||!i||!isOpen(i)||!G)return go('map');const my=navId;setBg('paper','center');loader();
    G.load().then(m=>my===navId?m.start(view,{island:i,parts:partsOf(i)},{}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('island/'+i.id)});break}case'login':login();break;case'board':board();break;case'teacher':teacher();break;
   /* the character picker of the new world (js/avatar.js), behind the design flag; without the flag it is an unknown address like any other */
-  case'avatar':if(dsOn()){const my=navId;setBg('paper','center');loader();import('./avatar.js').then(m=>{if(my===navId)return m.picker(view,go,()=>my===navId)}).catch(()=>{if(my===navId)go('map')});break}   // falls through
+  case'avatar':if(dsOn()){const my=navId;setBg('paper','center');loader();import('./avatar.js').then(m=>{if(my===navId)return m.picker(view,t=>go(up(t)),()=>my===navId)}).catch(()=>{if(my===navId)go('map')});break}   // falls through
   default:V.name='title';stage.dataset.scr='title';title()}syncBar()}
 initCard();   // the progress card (js/card.js) is behind a switch a device gets with ?card=1
 initHelp();   // word help and the slowly button: only on a device that was given them (?help=1), see js/help.js
