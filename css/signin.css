@@ -91,3 +91,4 @@ p.si-hint{padding:0 16px}
 /* why the code and the pictures (docs/SIGNIN.md): one short line each; the second A3 line only on a screen 700 px tall or more */
 .si-why{margin-block:-4px 0}
 @media (max-height:699px){.si-tall{display:none}}
+.si-slow{margin:0 0 8px;text-align:center;font-size:var(--wi-fs-sm);font-weight:700}

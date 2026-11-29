@@ -45,7 +45,7 @@ const formOk = n => { const w = n.split(' '); return w.length === 2 && !w[0].inc
 const otc = {'דנה': 'k319284'}, tries = {};   // the teacher's code, already in the stand-in's form (the code itself written here would stay in the page's own source)
 W.__enter = async (kind, f) => {
   if (!W.__quiet) W.__calls.push({kind, f: JSON.parse(JSON.stringify(f))});
-  await new Promise(r => setTimeout(r, 120));
+  await new Promise(r => setTimeout(r, W.__delay || 120));
   if (W.__next.length) return W.__next.shift();
   if (f.c !== '""" + CLASS + """') return {ok: false, e: 'class'};
   if (W.__form === 'first_initial' && !formOk(f.n)) return {ok: false, e: 'name', form: 'first_initial'};
@@ -233,7 +233,23 @@ async def sign_in(b):
         await keys(pg, '1111'); await main_btn(pg)
         got = await err(pg)
         check(f'wait {ans["by"]}/{ans["help"]} {ans["wait"]}: its own message', got in (want.replace('{T}', T), want.replace('{T}', T[:-1] + str((int(T[-1]) + 1) % 10))), (got, want))
-    await keys(pg, '5831'); await main_btn(pg)
+    for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('net', 'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.')):
+        await pg.evaluate(f"__next.push({{ok:false,e:'{e}'}})"); await pg.fill('#si-p', ''); await keys(pg, '1111'); await main_btn(pg)
+        check(f'e:{e}: the code is kept for the retry', await pg.input_value('#si-p') == '1111', await pg.input_value('#si-p'))
+        check(f'e:{e}: its own line ("{want[:20]}…"); a server fault is not told as "no connection"', await err(pg) == want, await err(pg))
+    # a slow answer (up to 30 s, js/api.js FN_TIMEOUT): the button stays busy, after 3 s one line says it is on its way
+    await pg.evaluate("__delay=5000;__next.push({ok:false,e:'server'})"); await pg.fill('#si-p', ''); await keys(pg, '1111')
+    n0 = len(await pg.evaluate('__calls')); await tap(pg, '.si-bar .wi-btn--block'); await pg.wait_for_timeout(1500)
+    slow = "(()=>{const s=document.querySelector('.si-slow'),b=document.querySelector('.si-bar .wi-btn--block');return {line:s?s.textContent:'',role:s?s.getAttribute('role'):'',off:!!(b&&b.disabled),btn:b?b.textContent:''}})()"
+    m = await pg.evaluate(slow)
+    check('slow answer, 1.5 s: the button busy ("רגע…"), no line yet', m['off'] and m['btn'] == 'רגע…' and not m['line'], m)
+    await pg.wait_for_timeout(2100); m = await pg.evaluate(slow)
+    check('slow answer, 3.6 s: "עוד רגע… לא צריך ללחוץ שוב." (role status), the button still busy', m['line'] == 'עוד רגע… לא צריך ללחוץ שוב.' and m['role'] == 'status' and m['off'], m)
+    await shot(pg, '10-b-slow'); await pg.locator('.si-bar .wi-btn--block').dispatch_event('click'); await pg.keyboard.press('Enter')
+    await pg.wait_for_function("!document.querySelector('.si-slow')", timeout=6000); m = await pg.evaluate(slow)
+    check('slow answer: one request only (a second tap or Enter sends nothing); when it ends the line goes and the answer shows', len(await pg.evaluate('__calls')) == n0 + 1 and not m['line'] and await err(pg) == 'משהו השתבש בשרת. נסו שוב מאוחר יותר.', (len(await pg.evaluate('__calls')) - n0, m))
+    await pg.evaluate('__delay=0')
+    await pg.fill('#si-p', ''); await keys(pg, '5831'); await main_btn(pg)
     check('the right code: handed over to the game; the request had no more than class, name and code', await pg.evaluate('__done') == 1 and (await pg.evaluate('__calls'))[-1] == {'kind': 'login', 'f': {'c': CLASS, 'n': 'דנה', 'code': '5831'}})
     check('no page error', not errs, errs)
     await c.close()

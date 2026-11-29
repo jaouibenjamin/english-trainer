@@ -106,4 +106,4 @@ jobs:
             add-teacher) args+=(--add-teacher "$TEACHER_ID" --class "$CLASS_NAME") ;;
             *) echo "unknown mode"; exit 1 ;;
           esac
-          python3 tools/supabase_setup.py "${args[@]}"
+          exec python3 tools/supabase_setup.py "${args[@]}"
