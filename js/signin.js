@@ -77,7 +77,7 @@ const T={
  // NEW (not in docs/SIGNIN.md; for the teacher's review)
  eNet:'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.',
  // review of #117: the project answered 404 (its sign-in is not set up yet), and the way back from a trial device
- eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',   // the line of js/state.js ERR.server, for the new screens too
+ eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',eMany:'השרת עמוס כרגע. נסו שוב בעוד כמה דקות.',   // the line of js/state.js ERR.server, for the new screens too
  eUnset:'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.',trial:'חזרה למשחק הרגיל',trialTag:'מצב ניסיון',eFull:'אי אפשר להירשם לכיתה הזאת כרגע. בקשו מהמורה.',busy:'רגע…',slow:'עוד רגע… לא צריך ללחוץ שוב.',
  slot:(k,w)=>w?`תמונה ${k===1?'ראשונה':'שנייה'}: ${w}. הקישו כדי להוריד`:`משבצת ${k}, ריקה`,picked:(w,k)=>`${w}, נבחרה ${k===1?'ראשונה':'שנייה'}`,
  dot:k=>`תמונה ${k===1?'ראשונה':'שנייה'} נבחרה. הקישו כדי להוריד`,del:'מחיקה',
@@ -249,6 +249,8 @@ export function mount(root,o){
  function draw(){if(!alive)return;
   root.innerHTML=`<section class="si wi-root" dir="rtl" lang="he" data-scr="${st.scr}">${S[st.scr]()}</section>`;
   for(const id of['p','p2','otc'])fill(id);
+  /* while a request is on its way (up to 30 s) the fields are locked: what goes is what was typed (review of #158) */
+  if(st.busy)for(const i of root.querySelectorAll('input'))i.readOnly=true;
   const f=focusId&&root.querySelector('#si-'+focusId)||root.querySelector('.si-h,.si-logo');if(f)f.focus({preventScroll:true})
   // the class code drawn again while typed into (the letter box appearing or going): the caret stays where it was
   if(f&&focusId==='c'&&f.setSelectionRange&&caret)try{f.setSelectionRange(caret[0],caret[1])}catch(e){}
@@ -288,14 +290,14 @@ export function mount(root,o){
   if(r.e==='weak'){st.p=st.p2='';return fail(T.eWeak,'a2')}
   if(r.e==='name')return nameForm(r,'a1');
   const m={class:[T.eClass,'a1'],roster:[T.eRoster,'a1'],taken:[T.eTaken,'a1'],full:[T.eFull,'a1'],input:[T.eRoster,'a1']}[r.e];
-  return m?fail(m[0],m[1]):fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
+  return m?fail(m[0],m[1]):fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:r.e==='many'?T.eMany:T.eNet)}
  async function login(){const r=await send('login',{c:normC(st.c),n:nm(),code:st.p});if(!r)return;
   if(r.ok){flowDone();draw();return o.done()}
   if(r.e==='locked'){st.p='';return fail(waitText(r))}
   if(r.e==='class')return fail(T.eClass);
   if(r.e==='name')return nameForm(r);
   if(r.e==='pin'||r.e==='input'){st.p='';return fail(T.ePin)}
-  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
+  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:r.e==='many'?T.eMany:T.eNet)}
  async function recover(){const byOtc=!!st.otc;
   const r=await send('recover',{c:normC(st.c),n:nm(),...(byOtc?{otc:st.otc}:{pics:st.proof.slice()}),newCode:st.p,newPics:st.pics.slice()});if(!r)return;
   if(r.ok){flowDone();return to('done')}
@@ -309,7 +311,7 @@ export function mount(root,o){
   if(r.e==='class')return fail(T.eClass,'e1');
   if(r.e==='name')return nameForm(r,'e1');
   if(r.e==='input')return fail(T.eRoster,'e1');
-  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
+  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:r.e==='many'?T.eMany:T.eNet)}
  /* ---------- what each button does ---------- */
  /* the fields are tidied to what will be sent (the hyphen, a letter moved to its field), so the child sees it */
  const nameOk=()=>{const c=normC(st.c),w=whoName(st.n,L(),st.needL);if(!classOk(c)){st.err=T.eClass;focusId='c';return false}
@@ -348,6 +350,7 @@ export function mount(root,o){
  };
  const onClick=e=>{const el=e.target.closest('[data-si]');if(!el||!root.contains(el)||el.disabled)return;const f=A[el.dataset.si];if(f&&!st.busy)f(el.dataset)};
  const onInput=e=>{const el=e.target,id=el.dataset&&el.dataset.sin;if(!id)return;
+  if(st.busy){if(typeof st[id]==='string')el.value=st[id];return}
   if(id==='p'||id==='p2'||id==='otc'){const n=id==='otc'?6:4,v=digits(el.value,n);if(v!==el.value)el.value=v;st[id]=v;
    fill(id);
    const btn=root.querySelector('.si-bar [data-si]');if(btn&&(st.scr==='a2'||st.scr==='e3'))btn.disabled=!(st.scr==='a2'?st.p.length===4&&st.p2.length===4:st.otc.length===6);

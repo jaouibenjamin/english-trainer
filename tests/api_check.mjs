@@ -1050,7 +1050,10 @@ locks(false);
   // 'net'; a 4xx or a readable answer without a known word stays as before
   for (const [raw, want] of [[{ status: 546, badJson: true }, 'server'], [{ status: 504, json: { message: 'timeout' } }, 'server'], [{ status: 500, json: null }, 'server'],
     [{ status: 500, json: { code: 'EDGE_FUNCTION_ERROR', message: 'Function failed' } }, 'server'],   // the platform's own body, as on the owner's logs
-    [{ status: 502, json: { ok: false, e: 'locked', wait: 60, by: 'name', help: 'wait' } }, 'locked'], [{ status: 403, json: { message: 'no' } }, 'net']]) {
+    [{ status: 502, json: { ok: false, e: 'locked', wait: 60, by: 'name', help: 'wait' } }, 'locked'], [{ status: 403, json: { message: 'no' } }, 'net'],
+    // review of #158: a 429 (the platform's limit) is 'many'; a known word in it wins; a 200 that cannot be read stays 'net'
+    [{ status: 429, json: { message: 'Too many requests' } }, 'many'], [{ status: 429, badJson: true }, 'many'],
+    [{ status: 429, json: { ok: false, e: 'locked', wait: 60, by: 'name', help: 'wait' } }, 'locked'], [{ status: 200, badJson: true }, 'net']]) {
     const st = fresh9({ register: () => ({ __raw: raw }) });
     const { m } = await load(BASE, project(st));
     const r = await m.api('register', { c: 'EN-0000', n: 'נועה', p: '5831', pics: [2, 9] });

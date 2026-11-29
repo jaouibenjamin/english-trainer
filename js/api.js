@@ -407,7 +407,7 @@ async function run(a,d,r){
   if(!o.live()&&!j.ok)return;
   note('signin',{e:j.ok?'ok':String(j.e||'net').slice(0,12)});
   // a network error, or the sign-in paused (locked, with the seconds to wait): try again later, not tomorrow (G4)
-  if(!j.ok){if(!j.e||j.e==='net'||j.e==='server'||j.e==='locked')o.put(K.netfail,{owner,at:Date.now(),ms:1000*num(j.wait)});else o.put(K.stop,{owner,day:today()});return}
+  if(!j.ok){if(!j.e||j.e==='net'||j.e==='server'||j.e==='many'||j.e==='locked')o.put(K.netfail,{owner,at:Date.now(),ms:1000*num(j.wait)});else o.put(K.stop,{owner,day:today()});return}
   o=op()}                                               // the new session
  if(a==='save'){if(!o.live())return;note('sheet',{pts:num(d.s&&d.s.pts)});await flush(false)}}
 
@@ -420,11 +420,13 @@ async function run(a,d,r){
    this device played waits for them. */
 const BY=['name','device','address','class','everyone','system'];   // whom a lock is for (0008_lock_scope.sql); a wait of -1: until the teacher opens it
 // 'name' (docs/GRADES_V1.md 0011): the name is not in the class's form, with that form ('first' | 'first_initial')
-const ERRS=['input','weak','class','pin','taken','roster','full','picture','otc','locked','name','net','server'],FORMS=['first','first_initial'];
+const ERRS=['input','weak','class','pin','taken','roster','full','picture','otc','locked','name','net','server','many'],FORMS=['first','first_initial'];
 const err=(j,status)=>{if(status===404)return{ok:false,e:'unset'};   // the project's functions are not there yet (review of #117)
  /* the server answered, but not with its own word: a 5xx (a crash, a CPU or memory limit: 546, a gateway 502/504) is
-    'server', not 'net', so the screen does not tell a pupil whose internet works to check it */
- const e=j&&typeof j.e==='string'&&ERRS.includes(j.e)?j.e:status>=500?'server':'net';
+    'server', not 'net', so the screen does not tell a pupil whose internet works to check it; a 429 (too many requests,
+    the platform's own limit) is 'many': try again in a few minutes. Any other answer without a known word, a 2xx or a
+    4xx, readable or not, stays 'net' (review of #158); a 5xx whose body cannot be read is 'server' */
+ const e=j&&typeof j.e==='string'&&ERRS.includes(j.e)?j.e:status>=500?'server':status===429?'many':'net';
  if(e==='name')return{ok:false,e,...(FORMS.includes(j.form)?{form:j.form}:{})};
  return e==='locked'?{ok:false,e,wait:num(j.wait)<0?-1:Math.max(0,Math.floor(num(j.wait))),by:BY.includes(j.by)?j.by:'name',help:j.help==='teacher'?'teacher':'wait'}:{ok:false,e}};
 /* who signed in: the pupil's id and class id, read with the new session (RLS: the pupil's own row only). The device
