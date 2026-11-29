@@ -37,6 +37,29 @@ stored (it is offered again next time). Never a trap: "דלגו" and Esc work in
 Fits 390 x 844, 360 x 740 and 320 x 568 (the logo and both buttons stay inside 320 px with 16 px gutters). Hebrew
 strings: "צפייה בסרטון", "עם קול", "דלגו", "מתחילים" (existing), and the failure line (new).
 
+## After the film: "מה זה ניצני אופק?" (proposal, the owner's ask of 2026-11-29)
+
+Not a tutorial: four short lines on what the platform is for, once on a device's first open, right after the film
+(before the first screen of the game), with "דלגו" from the first second and "הבנתי, מתחילים" at the bottom; always
+reachable afterwards from the bottom bar's "מה זה?" (or the help screen), where the film card also lives. Mock:
+`docs/mock/explainer.html`. The four lines (ours, for the teacher's review, `docs/TEACHER_REVIEW.md` rows 218 to 221):
+
+1. ניצני אופק הוא מקום לתרגל את מה שלומדים בכיתה: אנגלית, חשבון, ובהמשך עוד מקצועות.
+2. כל משימה קצרה. טעות היא חלק מהלימוד: מקבלים הסבר, והשאלה חוזרת עד שזה יושב.
+3. המורה רואה מה כבר קל לכם ומה עוד קשה, כדי לעזור בדיוק במה שצריך.
+4. אין כאן ציונים. מתרגלים קצת כל יום, ומרגישים איך זה נעשה קל יותר.
+
+## Film quality (measured 2026-11-29)
+
+- The blur the owner saw on an iPhone: `js/intro.js` gives the full film only when the browser reports a 4G link, and
+  Safari reports nothing, so every iPhone got the light one (390 x 710, 0.48 Mbit/s). Choosing by the screen (device
+  pixel ratio and width) instead fixes most of it for free.
+- A sharper tier needs no credits: the 4K master of batch k9 (2160 x 3840, title-less, the same edit) scales down to
+  720 x 1280 (about 18 MB at CRF 24, less with a tighter encode) or 1080 x 1920 (about 24 MB at CRF 27, 5.4 Mbit/s);
+  the title is re-rendered by `tools/intro_film.py`, the sound comes from the current film. Size cap and hosting are
+  the lead's decision (git keeps every version).
+- The laughing shot: fixed by one regenerated 10 s shot with the owner's approval (batch l6, 35 credits; see Files).
+
 ## Name
 
 The platform is **ניצני אופק**. The closing title, "ברוכים הבאים לניצני אופק!", is drawn into the film from about 32 s (rebuilt for free by the script below).
@@ -48,10 +71,38 @@ The platform is **ניצני אופק**. The closing title, "ברוכים הבא
 - `tools/intro_film.py MASTER OUTDIR [--l1 ... --l2 ...]` renders the title and writes the two played files:
   `intro.*.mp4` (540 x 982, about 1.8 Mbit/s, the default) and `intro-light.*.mp4` (390 x 710, about 3 MB).
   A rename is a re-run of this script: no credits.
+- Four tiers, chosen by the screen (client: `js/intro.js`, the rows are min(width, height x 540/982) x device pixel
+  ratio): `intro-fhd.*.mp4` 1080 x 1920 (about 3 Mbit/s, about 12 MB) for 900 px and up (every 3x phone, 2.6x
+  Android); `intro-hd.*.mp4` 720 x 1280 (about 2.2 Mbit/s, about 10 MB) for 600 px and up (2x); then `intro.*.mp4`
+  540 x 982 and `intro-light.*.mp4` 390 x 710 (a reported slow link or data saving gets the light one). The 1080 tier
+  was compared at real size on a 1170 px screen against 720: crisper eyes, fur and fabric, so it stays.
+- Every tier plays on the device floor (current Android, iPhone 14 and up) at the first attempt: H.264 High (light:
+  Main), yuv420p, level 3.1 (4.0 for 1080), no B-frame pyramid, constant 30 fps, AAC-LC stereo 48 kHz, +faststart.
+- Built once, from a 1080 x 1920 title-less master: the paid 4K master (batch k9) with 11.2 to 21.2 s replaced by the
+  new shot (batch l6, below), each tier by `tools/intro_film.py` (`--fhd`, `--hd`, then the 540 master for intro and
+  light). The sound is the current film's, unchanged.
+- The laughing shot (batch l6, 2026-11-29): the old clips lost the girl at the frame edge; one new 10 s shot keeps all
+  four children in frame while they laugh (small Pitzi peeks out behind them) and then turn as the island rises. Its
+  first 2.6 s are slowed and the rest sped up slightly so the turn lands on "ופתאום".
 - A share version for the teacher or a presentation (704 x 1280, the clips' native size, about 20 MB) is built the same
   way from a native-size master; it is not in the repo (too large, not played).
-- The player (`js/intro.js`) plays the light one by default, the full one only when the browser reports a 4G link with
-  data saving off (Safari reports nothing, so iPhones get the light one).
+- The player (`js/intro.js`, `films()`) chooses by the screen. The film fills it with `object-fit: contain`, so it
+  needs (drawn width) x (device pixel ratio) pixels across.
+  - The tiers are a small table in `js/intro.js`, `TIERS`, best first: [the screen's pixels at least, file]. Adding
+    or removing a tier is one line, and a tier whose file is empty is skipped. The designer fixes the list. Today it
+    is 900 → the 1080 film (12.0 MiB), 600 → the 720 film (10.1 MiB), 0 → the 540 film (8.1 MiB), then light (2.5 MiB).
+  - The choice is the first tier the screen reaches, then every smaller one, then light.
+  - The connection lowers this only when the browser says it is slow (2g, 3g) or data saving is on: then light only.
+    A browser that says nothing (Safari, so every iPhone) gets what its screen wants. Before the owner's iPhone test
+    (2026-11-29), a browser that said nothing got the light film, which looked blurred on a 3x screen.
+  - A file that fails before the film plays hands over to the next one down, with the same tap.
+  - Nothing is fetched before the tap (`preload="none"`). The tap costs about 12.6 MB on a 3x phone (every iPhone
+    14 and up, most current Androids), about 10.6 MB on a 2x screen and 8.5 MB on a 1x laptop. Before the owner's
+    iPhone test an iPhone got 2.6 MB, the light film. Slow or saved-data links still get 2.6 MB.
+- **A new edit of the film keeps the same file names** (only the bytes and the sha256 in `assets/al/sources.tsv`
+  change, as in #170 and #174). GitHub Pages serves the files with `max-age=600`, so a browser that fetched the old
+  film in the last 10 minutes may still play it once. That is fine for a film; for a change that must reach every
+  device at once, give the file a new name.
 - The sound starts with a 1 s fade-in (the school bell no longer jumps in at full level).
 - A hidden tab pauses the film; it goes on only when the child taps "watch" again. While it is open the rest of the
   page is inert; on close, focus goes back where it was.

@@ -58,7 +58,8 @@ def lit(v):
         raise Stop('a name with characters that are not allowed')
     return "'" + v + "'"
 # The settings of DAY0.md section 1 that the Management API can set. Every external_*_enabled other than email is
-# switched off too (Google is switched on later, at the teacher's step).
+# switched off too, except Google: the owner switches it on in the dashboard for the teacher (docs/owner/TEACHER.md),
+# and a run leaves it exactly as it finds it and says which (KEEP).
 AUTH = {
     'external_email_enabled': True, 'mailer_autoconfirm': False, 'mailer_secure_email_change_enabled': True,
     'external_anonymous_users_enabled': False, 'external_phone_enabled': False,
@@ -67,6 +68,7 @@ AUTH = {
     'jwt_exp': 3600, 'refresh_token_rotation_enabled': True, 'security_refresh_token_reuse_interval': 10,
     'site_url': GAME, 'uri_allow_list': GAME + 'teacher.html',
 }
+KEEP = {'external_google_enabled'}   # left as the owner set it; its client id is checked, its secret masked, never printed
 RATE_VERIFY = 150          # token verifications per 5 minutes: at least this (A7); a higher value is left as it is
 
 
@@ -201,10 +203,21 @@ class Setup:
         else:
             self.say('  sign-ups already OFF')
         cfg = self.api('GET', path)
+        for k, v in cfg.items():                     # a provider's secret, whatever it is called, is hidden from the log
+            if re.fullmatch(r'external_[a-z0-9_]+_secret', k) and isinstance(v, str) and v:
+                self.mask(v)
         want = dict(AUTH)
         for k, v in cfg.items():
-            if re.fullmatch(r'external_[a-z0-9_]+_enabled', k) and k not in want and v is True:
+            if re.fullmatch(r'external_[a-z0-9_]+_enabled', k) and k not in want and k not in KEEP and v is True:
                 want[k] = False
+        google = cfg.get('external_google_enabled') is True
+        has_id = bool(str(cfg.get('external_google_client_id') or '').strip())
+        has_secret = bool(str(cfg.get('external_google_secret') or '').strip())      # yes or no only, the value never
+        self.say(f'  Google sign-in (for the teacher): {"on" if google else "off"}'
+                 + (f', client id {"set" if has_id else "MISSING"}, secret {"set" if has_secret else "MISSING"}' if google
+                    else ' (docs/owner/TEACHER.md switches it on)'))
+        if google and not (has_id and has_secret):
+            self.manual.append('Authentication → Google is on but its client id or secret is missing: docs/owner/TEACHER.md, step T3')
         if not isinstance(cfg.get('rate_limit_verify'), int) or cfg['rate_limit_verify'] < RATE_VERIFY:
             want['rate_limit_verify'] = RATE_VERIFY
         diff = {k: v for k, v in want.items() if cfg.get(k) != v}
@@ -453,6 +466,9 @@ class Setup:
     def add_teacher(self, user_id, class_name):
         self.say(f'add the home teacher of {class_name}')
         self.week_guard()
+        if self.one(f"select count(*) as n from auth.users where id = '{user_id}' and email like 'p-%@pupils.invalid'"):
+            raise Stop('that user id is a pupil\'s sign-in user, not a teacher\'s. Next: copy the id of the user made with her address '
+                       '(docs/owner/TEACHER.md, step T4)')
         self.say(f'  about to add the user {user_id} as the home teacher of {class_name} (if she is not already)')
         r = self.one(f"select private.teacher_add('{user_id}', {lit(class_name)}) as r")
         if r == 'class':
@@ -461,10 +477,26 @@ class Setup:
             raise Stop('there is no user with that id. Next: Supabase → Authentication → Add user (her address), then copy its user id')
         if r == 'already':
             self.say(f'  she is already the teacher of {class_name}: nothing to do')
-            return
-        if r != 'ok':
+        elif r != 'ok':
             raise Stop(f'teacher_add answered {r!r}')
-        self.change(f'the teacher of {class_name} added (by user id)')
+        else:
+            self.change(f'the teacher of {class_name} added (by user id)')
+        self.teacher_state(user_id)
+
+    def teacher_state(self, uid):
+        """What the owner can check about the teacher's sign-in, yes or no only (never her address): her user is
+        confirmed, and her Google sign-in has landed on it. The second is the one thing no local test can show
+        (sign-ups are off, so Google must find the user made for her); it turns yes at her first sign-in, and running
+        add-teacher again then says so."""
+        st = (self.rows(f"""select u.email_confirmed_at is not null as confirmed,
+            exists (select 1 from auth.identities i where i.user_id = u.id and i.provider = 'google') as google
+            from auth.users u where u.id = '{uid}'""") or [{}])[0]
+        yn = lambda v: 'yes' if v is True else 'no'
+        self.say(f'  her user is confirmed: {yn(st.get("confirmed"))}; her Google sign-in has landed on it: {yn(st.get("google"))}'
+                 + ('' if st.get('google') is True else ' (yes after her first sign-in at teacher.html?tsb=1; run add-teacher again to see it)'))
+        self.say(f'  Google sends her back to: {self.a.project_url}/auth/v1/callback (the redirect URI of the OAuth client in Google Cloud)')
+        if st.get('confirmed') is not True:
+            self.manual.append('her user is not confirmed: Supabase → Authentication → Users → her row → confirm it (docs/owner/TEACHER.md, T4)')
 
     # ---------- rotate-trial: a new code for the trial class ----------
     def rotate_trial(self):

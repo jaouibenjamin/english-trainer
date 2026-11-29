@@ -48,7 +48,7 @@ alone, one tester each.
 Supabase → Edge Functions → `pupil-register` (or `pupil-login`, `pupil-recover`) → Logs: each call writes one line
 `timing register {"begin":…,"hash":…,"write":…,"auth_user":…,"link":…,"session":…,"total":…,"outcome":"ok"}`:
 how many milliseconds each step took, and the answer's word. It holds no name, code or key, so it can be sent to the
-lead as it is. A `total` above 8000 means the phone gave up before the server answered. A failed call also writes
+lead as it is. A `total` above 30000 means the phone gave up before the server answered (it waits 30 s for the three sign-in calls, `FN_TIMEOUT` in `js/api.js`). A failed call also writes
 `function error: AuthError <step> <status> <word>` (for example `AuthError create_user 401 bad_jwt`): which step of
 Supabase Auth refused, its HTTP status and Auth's own error word; send that line too. A tester whose sign-up failed
 after this point can simply sign up again with the same name and code within the hour: it signs them in.

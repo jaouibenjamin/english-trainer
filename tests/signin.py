@@ -233,7 +233,7 @@ async def sign_in(b):
         await keys(pg, '1111'); await main_btn(pg)
         got = await err(pg)
         check(f'wait {ans["by"]}/{ans["help"]} {ans["wait"]}: its own message', got in (want.replace('{T}', T), want.replace('{T}', T[:-1] + str((int(T[-1]) + 1) % 10))), (got, want))
-    for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('net', 'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.')):
+    for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('many', 'השרת עמוס כרגע. נסו שוב בעוד כמה דקות.'), ('net', 'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.')):
         await pg.evaluate(f"__next.push({{ok:false,e:'{e}'}})"); await pg.fill('#si-p', ''); await keys(pg, '1111'); await main_btn(pg)
         check(f'e:{e}: the code is kept for the retry', await pg.input_value('#si-p') == '1111', await pg.input_value('#si-p'))
         check(f'e:{e}: its own line ("{want[:20]}…"); a server fault is not told as "no connection"', await err(pg) == want, await err(pg))
@@ -245,6 +245,9 @@ async def sign_in(b):
     check('slow answer, 1.5 s: the button busy ("רגע…"), no line yet', m['off'] and m['btn'] == 'רגע…' and not m['line'], m)
     await pg.wait_for_timeout(2100); m = await pg.evaluate(slow)
     check('slow answer, 3.6 s: "עוד רגע… לא צריך ללחוץ שוב." (role status), the button still busy', m['line'] == 'עוד רגע… לא צריך ללחוץ שוב.' and m['role'] == 'status' and m['off'], m)
+    await pg.locator('#si-n').type('X'); await pg.locator('#si-p').type('9')
+    m2 = await pg.evaluate("[document.querySelector('#si-n').value,document.querySelector('#si-p').value,document.querySelector('#si-n').readOnly]")
+    check('slow answer: the fields are locked while it is on its way (the name and the code typed stay as sent)', m2 == ['דנה', '1111', True], m2)
     await shot(pg, '10-b-slow'); await pg.locator('.si-bar .wi-btn--block').dispatch_event('click'); await pg.keyboard.press('Enter')
     await pg.wait_for_function("!document.querySelector('.si-slow')", timeout=6000); m = await pg.evaluate(slow)
     check('slow answer: one request only (a second tap or Enter sends nothing); when it ends the line goes and the answer shows', len(await pg.evaluate('__calls')) == n0 + 1 and not m['line'] and await err(pg) == 'משהו השתבש בשרת. נסו שוב מאוחר יותר.', (len(await pg.evaluate('__calls')) - n0, m))
@@ -568,6 +571,15 @@ async def sizes(b):
                   return {sideways:document.documentElement.scrollWidth>W,bar:!!b&&b.bottom<=H&&b.top>=0,small,row,dir:getComputedStyle(document.querySelector('.si')).direction}}""")
                 check(f'{w}x{h} {s}: right to left, no sideways scroll, the main button on screen, every target at least 44 px' + (f', {cols} tiles across' if s in ('a3', 'e2') else ''),
                       m['dir'] == 'rtl' and not m['sideways'] and m['bar'] and not m['small'] and (s not in ('a3', 'e2') or m['row'] == cols), m)
+                if s in ('a2', 'a3', 'e2'):
+                    # why the code and the pictures (docs/SIGNIN.md): on screen above the bar, nothing cut; the second A3 line only 700 px tall or more
+                    y = await pg.evaluate("""()=>{const bar=document.querySelector('.si-bar').getBoundingClientRect();return [...document.querySelectorAll('.si-why')].map(e=>{const r=e.getBoundingClientRect(),v=getComputedStyle(e).display!=='none';
+                      return [e.textContent,v,!v||(r.top>=0&&r.bottom<=bar.top&&e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)]})}""")
+                    want = {'a2': ['עם הקוד הזה נכנסים למשחק, מכל מחשב או טלפון.'], 'e2': ['הקישו על שתי התמונות שבחרתם בהרשמה. כך נדע שזה אתם.'],
+                            'a3': ['אם תשכחו את הקוד, שתי התמונות יוכיחו שזה אתם.', 'בחרו תמונות שתזכרו, ואל תגלו אותן לאף אחד.']}[s]
+                    shown = [t for t, v, _ in y if v]
+                    check(f'{w}x{h} {s}: why the code / the pictures, on screen above the bar, nothing cut' + (' (the second line only 700 px tall or more)' if s == 'a3' else ''),
+                          [t for t, _, _ in y] == want and all(ok for _, _, ok in y) and shown == (want if s != 'a3' or h >= 700 else want[:1]), y)
                 if s in ('a2', 'a3') and w == 320: await shot(pg, f'30-{s}-320')
                 if s == 'b':
                     check(f'{w}x{h} b on a phone: no on-screen keypad (the system keyboard types the code)', not await pg.locator('.si-pad').is_visible())

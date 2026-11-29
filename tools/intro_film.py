@@ -12,6 +12,15 @@ connections), and prints their sizes and sha256 for assets/al/sources.tsv.
 A master at another width (the native 704 x 1280 one, kept outside the repo because of its size) gives OUTDIR/share.mp4
 instead: the same film at that size, for sharing (the teacher, a presentation); the title scales with the width.
 
+    python3 tools/intro_film.py MASTER720 OUTDIR --hd
+
+    python3 tools/intro_film.py MASTER1080 OUTDIR --fhd
+
+With --hd and a 720 x 1280 master it writes OUTDIR/hd.mp4 (2x screens, about 2.2 Mbit/s, about 10 MB); with --fhd and
+a 1080 x 1920 master, OUTDIR/fhd.mp4 (3x screens, about 3 Mbit/s, about 12 MB). Every output plays on the device floor
+(current Android, iPhone 14 and up) at the first attempt: H.264 High, yuv420p, level 3.1 (540, 720) or 4.0 (1080),
+no B-frame pyramid, constant 30 fps, AAC-LC stereo 48 kHz, +faststart (docs/INTRO.md).
+
 The title: "ברוכים הבאים" in Rubik Bubbles (aqua, glowing), "לניצני אופק!" in Rubik Moonrocks (gold with moon craters),
 each letter popping in, then a glint passing over them. Fonts: Google Fonts, SIL Open Font License, loaded at render
 time; only pictures of them end up in the film. Needs ffmpeg, Playwright and Chrome (/usr/bin/google-chrome).
@@ -65,6 +74,8 @@ def main():
     ap.add_argument('master'); ap.add_argument('outdir')
     ap.add_argument('--l1', default='ברוכים הבאים'); ap.add_argument('--l2', default='לניצני אופק!')
     ap.add_argument('--at', type=float, default=34.0, help='second at which the title starts')
+    ap.add_argument('--hd', action='store_true', help='a 720 x 1280 master: write hd.mp4, the tier for 2x screens')
+    ap.add_argument('--fhd', action='store_true', help='a 1080 x 1920 master: write fhd.mp4, the tier for 3x screens')
     o = ap.parse_args()
     os.makedirs(o.outdir, exist_ok=True)
     html = TPL.replace('L1', spans(o.l1, 'a', 0, 0.05)).replace('L2', spans(o.l2, 'b', 0.55, 0.07))
@@ -75,6 +86,15 @@ def main():
         k = W / 540; y = int(H * 0.2 - 165 * k)
         sc = '' if W == 540 else f',scale={round(540 * k / 2) * 2}:-2'
         ov = f"[1:v]format=rgba{sc},setpts=PTS-STARTPTS+{o.at}/TB[t];[0:v][t]overlay=0:{y}:eof_action=repeat:format=auto,format=yuv420p"
+        SAFE = ['-pix_fmt', 'yuv420p', '-r', '30', '-x264-params', 'b-pyramid=none', '-movflags', '+faststart']
+        if o.hd or o.fhd:
+            out = os.path.join(o.outdir, 'fhd.mp4' if o.fhd else 'hd.mp4')
+            rate = ['-b:v', '2900k', '-maxrate', '3300k', '-bufsize', '6600k', '-level', '4.0'] if o.fhd else ['-crf', '23', '-maxrate', '2300k', '-bufsize', '4600k', '-level', '3.1']
+            run('-i', o.master, '-framerate', '30', '-i', os.path.join(td, '%03d.png'), '-filter_complex', ov + '[v]', '-map', '[v]', '-map', '0:a',
+                '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'veryslow', '-tune', 'animation', *rate,
+                '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '112k', '-ar', '48000', '-ac', '2', *SAFE, out)
+            print(out, os.path.getsize(out), hashlib.sha256(open(out, 'rb').read()).hexdigest())
+            return
         if W != 540:
             big = W >= 1500  # 4K: a higher bit rate, else the upscale is wasted
             share = os.path.join(o.outdir, 'share4k.mp4' if big else 'share.mp4')
@@ -85,11 +105,11 @@ def main():
             return
         full = os.path.join(o.outdir, 'full.mp4'); light = os.path.join(o.outdir, 'light.mp4')
         run('-i', o.master, '-framerate', '30', '-i', os.path.join(td, '%03d.png'), '-filter_complex', ov + '[v]', '-map', '[v]', '-map', '0:a',
-            '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '21', '-maxrate', '1800k', '-bufsize', '3600k',
-            '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', full)
+            '-c:v', 'libx264', '-profile:v', 'high', '-level', '3.1', '-preset', 'slow', '-crf', '21', '-maxrate', '1800k', '-bufsize', '3600k',
+            '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '128k', '-ar', '48000', '-ac', '2', *SAFE, full)
         run('-i', o.master, '-framerate', '30', '-i', os.path.join(td, '%03d.png'), '-filter_complex', ov + ',scale=390:710:flags=lanczos[v]', '-map', '[v]', '-map', '0:a',
-            '-c:v', 'libx264', '-profile:v', 'main', '-preset', 'slow', '-b:v', '520k', '-maxrate', '700k', '-bufsize', '1400k',
-            '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', light)
+            '-c:v', 'libx264', '-profile:v', 'main', '-level', '3.1', '-preset', 'slow', '-b:v', '520k', '-maxrate', '700k', '-bufsize', '1400k',
+            '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '96k', '-ar', '48000', '-ac', '2', *SAFE, light)
     for f in (full, light):
         print(f, os.path.getsize(f), hashlib.sha256(open(f, 'rb').read()).hexdigest())
 

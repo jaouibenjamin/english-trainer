@@ -70,6 +70,9 @@ const T={
  regDone:'נרשמתם!',regDoneT:'המכשיר הזה יזכור אתכם. אם תשכחו את הקוד, התמונות יעזרו.',go:'יוצאים לדרך',
  bh:'נכנסים',enter:'כניסה',ePin:'השם או הקוד לא נכונים. נסו שוב.',
  e1h:'שכחתם את הקוד? זה קורה.',e2h:'התמונות הסודיות, לפי הסדר',
+ // why the code and the pictures (docs/SIGNIN.md, the designer's, 29.11; on the teacher-review list)
+ a2why:'עם הקוד הזה נכנסים למשחק, מכל מחשב או טלפון.',a3why:'אם תשכחו את הקוד, שתי התמונות יוכיחו שזה אתם.',
+ a3why2:'בחרו תמונות שתזכרו, ואל תגלו אותן לאף אחד.',e2why:'הקישו על שתי התמונות שבחרתם בהרשמה. כך נדע שזה אתם.',
  e2wrong:'לא התאים. קחו רגע לחשוב על הסדר ונסו שוב.',e2end:'הפעם התמונות לא עבדו. המורה תעזור לכם עם קוד חדש.',
  e2month:'כבר החלפתם קוד החודש. המורה תעזור לכם עם קוד חדש.',e2paused:'היום אי אפשר לשחזר עם תמונות. המורה תעזור לכם עם קוד חדש, או נסו מחר.',
  gotOtc:'קיבלתי קוד מהמורה',e3h:'הקוד מהמורה',otcL:'6 ספרות',eOtc:'הקוד לא נכון או שפג תוקפו. בקשו מהמורה קוד חדש.',
@@ -77,7 +80,7 @@ const T={
  // NEW (not in docs/SIGNIN.md; for the teacher's review)
  eNet:'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.',
  // review of #117: the project answered 404 (its sign-in is not set up yet), and the way back from a trial device
- eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',   // the line of js/state.js ERR.server, for the new screens too
+ eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',eMany:'השרת עמוס כרגע. נסו שוב בעוד כמה דקות.',   // the line of js/state.js ERR.server, for the new screens too
  eUnset:'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.',trial:'חזרה למשחק הרגיל',trialTag:'מצב ניסיון',eFull:'אי אפשר להירשם לכיתה הזאת כרגע. בקשו מהמורה.',busy:'רגע…',slow:'עוד רגע… לא צריך ללחוץ שוב.',
  slot:(k,w)=>w?`תמונה ${k===1?'ראשונה':'שנייה'}: ${w}. הקישו כדי להוריד`:`משבצת ${k}, ריקה`,picked:(w,k)=>`${w}, נבחרה ${k===1?'ראשונה':'שנייה'}`,
  dot:k=>`תמונה ${k===1?'ראשונה':'שנייה'} נבחרה. הקישו כדי להוריד`,del:'מחיקה',
@@ -233,15 +236,15 @@ export function mount(root,o){
    <button type="button" class="wi-btn wi-btn--quiet" data-si="start" data-f="rec">${T.forgot}</button>
    ${o.trial?`<a class="wi-btn wi-btn--quiet si-trial" href="?new=0#login">${T.trial}</a>`:''}</div>`,
   a1:()=>`${top()}${head(T.a1h)}<div class="si-mid">${field('c',T.classL,T.classH,st.c,'dir="ltr" class="si-en" autocapitalize="characters" maxlength="16"')}${nrow(true)}${err()}</div>${bar(T.next,'a1')}`,
-  a2:()=>`${top()}${head(T.a2h)}<div class="si-mid"><p class="si-txt">${T.a2t}</p>${code('p',T.codeL,4,st.p)}${code('p2',T.code2L,4,st.p2)}${err()}${keypad()}</div>${bar(T.next,'a2',st.p.length===4&&st.p2.length===4)}`,
-  a3:()=>`${top()}${head(T.a3h)}<button type="button" class="wi-btn wi-btn--quiet si-names" data-si="names" aria-pressed="${st.names}">${st.names?T.namesOn:T.namesOff}</button>${slots(st.pics)}<p class="si-hint si-c">${st.hint?esc(st.hint):T.a3hint}</p><div class="si-mid">${grid(false)}</div>${bar(T.next,'a3',st.pics.length===2)}`,
+  a2:()=>`${top()}${head(T.a2h)}<div class="si-mid"><p class="si-txt">${T.a2t}</p><p class="si-txt si-why">${T.a2why}</p>${code('p',T.codeL,4,st.p)}${code('p2',T.code2L,4,st.p2)}${err()}${keypad()}</div>${bar(T.next,'a2',st.p.length===4&&st.p2.length===4)}`,
+  a3:()=>`${top()}${head(T.a3h)}<p class="si-txt si-why">${T.a3why}</p><p class="si-txt si-why si-tall">${T.a3why2}</p><button type="button" class="wi-btn wi-btn--quiet si-names" data-si="names" aria-pressed="${st.names}">${st.names?T.namesOn:T.namesOff}</button>${slots(st.pics)}<p class="si-hint si-c">${st.hint?esc(st.hint):T.a3hint}</p><div class="si-mid">${grid(false)}</div>${bar(T.next,'a3',st.pics.length===2)}`,
   a4:()=>{const[a,b]=st.pics.map(P);return`${top()}${head(T.a4h)}<div class="si-mid si-center">${slots(st.pics,false,true)}<p class="si-pair">${T.pair(a.he,b.he)}</p><p class="si-txt si-c">${T.a4say}</p><p class="si-txt si-c">${T.a4t}</p></div>${bar(T.a4b,'a4')}`},
   a5:()=>`${top()}${head(T.a5h)}<p class="si-txt">${T.a5t}</p>${slots(st.rec)}${err()}<div class="si-mid">${grid(true)}</div>${bar(T.next,'a5',st.rec.length===2)}`,
   done:()=>`<div class="si-mid si-center"><h2 class="si-h si-c" tabindex="-1">${st.flow==='rec'?T.recDone:T.regDone}</h2><p class="si-txt si-c">${st.flow==='rec'?T.recDoneT:T.regDoneT}</p></div>${bar(T.go,'go')}`,
   b:()=>`${top()}${head(T.bh)}<div class="si-mid">${field('c',T.classL,'',st.c,'dir="ltr" class="si-en" autocapitalize="characters" maxlength="16"')}${nrow(false)}${code('p',T.codeL,4,st.p)}${err()}${keypad()}
    <button type="button" class="wi-btn wi-btn--quiet si-link" data-si="start" data-f="rec">${T.forgot}</button></div>${bar(T.enter,'b')}`,
   e1:()=>`${top()}${head(T.e1h)}<div class="si-mid">${field('c',T.classL,'',st.c,'dir="ltr" class="si-en" autocapitalize="characters" maxlength="16"')}${nrow(false)}${err()}</div>${bar(T.next,'e1')}`,
-  e2:()=>`${top()}${head(T.e2h)}${slots(st.proof,true)}${err()}<div class="si-mid">${st.closed?'':grid(true)}
+  e2:()=>`${top()}${head(T.e2h)}<p class="si-txt si-why">${T.e2why}</p>${slots(st.proof,true)}${err()}<div class="si-mid">${st.closed?'':grid(true)}
    <button type="button" class="wi-btn wi-btn--quiet si-link" data-si="otc">${T.gotOtc}</button></div>${st.closed?'':bar(T.next,'e2',st.proof.length===2)}`,
   e3:()=>`${top()}${head(T.e3h)}<div class="si-mid">${code('otc',T.otcL,6,st.otc)}${err()}${keypad()}</div>${bar(T.next,'e3',st.otc.length===6)}`
  };
@@ -249,6 +252,8 @@ export function mount(root,o){
  function draw(){if(!alive)return;
   root.innerHTML=`<section class="si wi-root" dir="rtl" lang="he" data-scr="${st.scr}">${S[st.scr]()}</section>`;
   for(const id of['p','p2','otc'])fill(id);
+  /* while a request is on its way (up to 30 s) the fields are locked: what goes is what was typed (review of #158) */
+  if(st.busy)for(const i of root.querySelectorAll('input'))i.readOnly=true;
   const f=focusId&&root.querySelector('#si-'+focusId)||root.querySelector('.si-h,.si-logo');if(f)f.focus({preventScroll:true})
   // the class code drawn again while typed into (the letter box appearing or going): the caret stays where it was
   if(f&&focusId==='c'&&f.setSelectionRange&&caret)try{f.setSelectionRange(caret[0],caret[1])}catch(e){}
@@ -288,14 +293,14 @@ export function mount(root,o){
   if(r.e==='weak'){st.p=st.p2='';return fail(T.eWeak,'a2')}
   if(r.e==='name')return nameForm(r,'a1');
   const m={class:[T.eClass,'a1'],roster:[T.eRoster,'a1'],taken:[T.eTaken,'a1'],full:[T.eFull,'a1'],input:[T.eRoster,'a1']}[r.e];
-  return m?fail(m[0],m[1]):fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
+  return m?fail(m[0],m[1]):fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:r.e==='many'?T.eMany:T.eNet)}
  async function login(){const r=await send('login',{c:normC(st.c),n:nm(),code:st.p});if(!r)return;
   if(r.ok){flowDone();draw();return o.done()}
   if(r.e==='locked'){st.p='';return fail(waitText(r))}
   if(r.e==='class')return fail(T.eClass);
   if(r.e==='name')return nameForm(r);
   if(r.e==='pin'||r.e==='input'){st.p='';return fail(T.ePin)}
-  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
+  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:r.e==='many'?T.eMany:T.eNet)}
  async function recover(){const byOtc=!!st.otc;
   const r=await send('recover',{c:normC(st.c),n:nm(),...(byOtc?{otc:st.otc}:{pics:st.proof.slice()}),newCode:st.p,newPics:st.pics.slice()});if(!r)return;
   if(r.ok){flowDone();return to('done')}
@@ -309,7 +314,7 @@ export function mount(root,o){
   if(r.e==='class')return fail(T.eClass,'e1');
   if(r.e==='name')return nameForm(r,'e1');
   if(r.e==='input')return fail(T.eRoster,'e1');
-  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
+  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:r.e==='many'?T.eMany:T.eNet)}
  /* ---------- what each button does ---------- */
  /* the fields are tidied to what will be sent (the hyphen, a letter moved to its field), so the child sees it */
  const nameOk=()=>{const c=normC(st.c),w=whoName(st.n,L(),st.needL);if(!classOk(c)){st.err=T.eClass;focusId='c';return false}
@@ -348,6 +353,7 @@ export function mount(root,o){
  };
  const onClick=e=>{const el=e.target.closest('[data-si]');if(!el||!root.contains(el)||el.disabled)return;const f=A[el.dataset.si];if(f&&!st.busy)f(el.dataset)};
  const onInput=e=>{const el=e.target,id=el.dataset&&el.dataset.sin;if(!id)return;
+  if(st.busy){if(typeof st[id]==='string')el.value=st[id];return}
   if(id==='p'||id==='p2'||id==='otc'){const n=id==='otc'?6:4,v=digits(el.value,n);if(v!==el.value)el.value=v;st[id]=v;
    fill(id);
    const btn=root.querySelector('.si-bar [data-si]');if(btn&&(st.scr==='a2'||st.scr==='e3'))btn.disabled=!(st.scr==='a2'?st.p.length===4&&st.p2.length===4:st.otc.length===6);
