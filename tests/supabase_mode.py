@@ -385,6 +385,9 @@ async def main():
             await pg.set_viewport_size({'width': 390, 'height': 844})
             await no_code(pg, prj, 'first_initial in the game')
             check('first_initial in the game: no page error', not errs, errs[:3])
+            # review of #164: the old sign-in form (state.js ERR) has its own line for a 429 ('many'), not "check the internet"
+            got = await js(pg, "m.ERR.many")
+            check('state.js ERR.many: "השרת עמוס כרגע. נסו שוב בעוד כמה דקות."', got == 'השרת עמוס כרגע. נסו שוב בעוד כמה דקות.', got)
             await c.close()
             await b.close()
     finally:
