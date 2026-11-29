@@ -13,6 +13,7 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
   - `engineer`: code, backend, tests, security and privacy review. Runs before anything ships.
   - `kids-ui-designer`: screens, copy and flow for 10 to 11 year olds, Hebrew RTL, accessibility.
   - `motion-designer`: animation, illustration, sound and voice direction.
+- **The lead verifies before answering the owner (owner's rule, 2026-11-29).** A status, a forecast, a date or "what is left" goes to the owner only after the lead has checked it at the source: the repository and open PRs for what exists, and a direct question to the engineer or designer who owns the work for what is done but not pushed and for how long the rest takes. "Nothing was pushed" is not "nothing was done". If something could not be verified, the answer says so in plain words and separates what is known from what is assumed. A fixed slot (the daily ship) is never presented as an estimate of when the work is ready.
 - The lead does not ship a change the engineer has not reviewed. The engineer's review always includes a security code review, not only tests (see `.claude/agents/engineer.md`), and the `security` GitHub workflow (secret scan) must be green.
 
 ## Hard rules (owner's, do not relax)

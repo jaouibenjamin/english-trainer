@@ -254,7 +254,7 @@ def fresh():
         check('admin-wrap-legacy found deployed: the owner is told to delete it', 'delete admin-wrap-legacy' in out)
         t = db.psql("select c.name, (select string_agg(display_name, ',' order by display_name) from public.roster r where r.class_id = c.id), "
                     "(select count(*) from private.class_codes k where k.class_id = c.id) from public.classes c", user='supabase_admin')[0]
-        check('the class Trial, with its code lookup and the roster Test, Tester', t == [['Trial', 'Test,Tester', '1']], t)
+        check('the class Trial, with its code lookup and the roster of 8 made-up test names', t == [['Trial', 'Alpha,Bravo,Charlie,Delta,Echo,Foxtrot,Test,Tester', '1']], t)
         vs = db.psql("select secret from vault.secrets where name = 'wi_trial_class_code'", user='supabase_admin')[0]
         check('step 6 says what it decided', 'making it through admin-class' in out)
         check('the class code is in the Vault (found by name, called with named arguments, as the hosted Vault needs), and it is the one admin-class made', vs == [[fake.codes[0]]] if fake.codes else False, vs)
@@ -270,6 +270,14 @@ def fresh():
               and not [c for c in cli2 if c[:1] != ['link']] and len(fake.codes) == 1, (out2[-800:], fake.log[n_writes:], cli2))
         check('the second run leaves the pepper as it was', fake.secrets.get('PUPIL_PEPPER') == pep)
         check('the second run says where the code is (still in the Vault)', 'its code is in the Vault' in out2, out2[-600:])
+        # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
+        db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
+        r2b, _ = run(srv, fake)
+        out2b = r2b.stdout + r2b.stderr
+        ros = db.psql("select string_agg(display_name, ',' order by display_name), count(*) from public.roster", user='supabase_admin')[0]
+        check('a trial with only Test and Tester: the next run adds the six other made-up names and says so; codes and pepper untouched',
+              r2b.returncode == 0 and 'roster of Trial' in out2b and ros == [['Alpha,Bravo,Charlie,Delta,Echo,Foxtrot,Test,Tester', '8']]
+              and len(fake.codes) == 1 and fake.secrets.get('PUPIL_PEPPER') == pep, (ros, out2b[-500:]))
         db.psql("delete from vault.secrets where name = 'wi_trial_class_code'", user='supabase_admin')
         r4, _ = run(srv, fake)
         out4 = r4.stdout + r4.stderr
@@ -313,6 +321,23 @@ def fresh():
         check('add-class and add-teacher say what they are about to do before doing it',
               'about to make ה׳2 in grade ה׳' in out7 and 'about to add the user' in r9.stdout)
         nreq0 = len(fake.requests)
+        db.psql('update private.settings set raw_days = 0', user='supabase_admin')
+        n_cls0 = db.psql('select count(*) from public.classes', user='supabase_admin')[0]
+        r12, _ = run(srv, fake, extra=['--add-class', 'ה׳8', '--grade', 'ה׳'])
+        r12b, _ = run(srv, fake, extra=['--add-teacher', tid, '--class', 'ה׳2'])
+        saved = db.psql('select row_to_json(s)::text from private.settings s', user='supabase_admin')[0][0][0]
+        db.psql('delete from private.settings', user='supabase_admin')
+        r12c, _ = run(srv, fake, extra=['--add-class', 'ה׳8', '--grade', 'ה׳'])
+        db.psql(f"insert into private.settings select * from json_populate_record(null::private.settings, $j${saved}$j$::json)", user='supabase_admin')
+        check('no settings row: add-class fails closed, says raw_days could not be read and to tell the lead, nothing changed',
+              r12c.returncode == 1 and 'could not be read' in r12c.stdout and 'tell the lead' in r12c.stdout
+              and db.psql('select count(*) from public.classes', user='supabase_admin')[0] == n_cls0
+              and db.psql('select count(*) from private.settings', user='supabase_admin')[0] == [['1']], r12c.stdout[-300:])
+        db.psql('update private.settings set raw_days = 30', user='supabase_admin')
+        check('raw_days below 7 (the weekly boards would miss points): add-class and add-teacher stop, say to run mode real, '
+              'nothing changed', r12.returncode == 1 and r12b.returncode == 1 and 'raw_days is 0' in r12.stdout and 'mode real' in r12.stdout
+              and 'raw_days is 0' in r12b.stdout and db.psql('select count(*) from public.classes', user='supabase_admin')[0] == n_cls0,
+              (r12.stdout[-300:], r12b.stdout[-300:]))
         r13, _ = run(srv, fake, extra=['--add-class', 'trial', '--grade', 'ה׳'])
         check('add-class named like the trial: refused, nothing changed', r13.returncode == 1 and tail_ok(r13.stdout + r13.stderr)
               and db.psql("select count(*) from public.classes where lower(name) = 'trial'", user='supabase_admin')[0] == [['1']], r13.stdout[-300:])

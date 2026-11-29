@@ -18,7 +18,7 @@ so):
      ALLOWED_ORIGINS.
   5. the five functions (not admin-wrap-legacy); already deployed ones are left alone unless --redeploy.
   6. the trial class "Trial" (through admin-class, the only code path that makes a class code), its code stored in the
-     project's Vault for the owner to copy in the dashboard; the roster Test and Tester.
+     project's Vault for the owner to copy in the dashboard; the roster of made-up test names (TRIAL_PUPILS).
   7. live_check.py --stage 1 with the publishable key; the checklist of what only the dashboard can set; the reminder
      to revoke the access token.
 
@@ -44,7 +44,8 @@ CONFIRM = 'setup trial'
 FUNCTIONS = ['pupil-login', 'pupil-register', 'pupil-recover', 'teacher-reset', 'admin-class']
 ORIGIN = 'https://jaouibenjamin.github.io'
 GAME = ORIGIN + '/english-trainer/'
-TRIAL, TRIAL_PUPILS = 'Trial', ['Test', 'Tester']
+# made-up first names for adult testers, plainly not people (docs/owner/DEMO.md); a run adds the ones a trial lacks
+TRIAL, TRIAL_PUPILS = 'Trial', ['Test', 'Tester', 'Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
 VAULT_NAME = 'wi_trial_class_code'
 OK_NAME = re.compile(r'[^\x00-\x1f\x7f\'"\\]{1,40}')     # a class or grade name: no control characters, no quotes, no backslash
 
@@ -359,9 +360,10 @@ class Setup:
             # it is on no grade board
             if self.one("select count(*) as n from information_schema.columns where table_schema = 'public' and table_name = 'classes' and column_name = 'name_form'"):
                 self.sql(f"update public.classes set name_form = 'first', grade_id = null where id = '{cid}'")
-        n = self.one(f"select count(*) as n from public.roster where class_id = '{cid}'")
+        names = ', '.join(f"'{x}'" for x in TRIAL_PUPILS)
+        n = self.one(f"select count(*) as n from public.roster where class_id = '{cid}' "
+                     f"and name_key in (select app.name_key(x) from unnest(array[{names}]) x)")
         if n != len(TRIAL_PUPILS):
-            names = ', '.join(f"'{x}'" for x in TRIAL_PUPILS)
             self.sql(f"insert into public.roster (class_id, name_key, display_name) select '{cid}', app.name_key(n), n "
                      f"from unnest(array[{names}]) n on conflict do nothing")
             self.change(f'roster of {TRIAL}: {", ".join(TRIAL_PUPILS)}')
@@ -416,8 +418,20 @@ class Setup:
         self.change(f'its code put in the Vault as {vault_name}')
 
     # ---------- add-class, add-teacher: the owner's steps for more classes (docs/GRADES_V1.md) ----------
+    def week_guard(self):
+        # the weekly boards (0012) sum this week's points from the ledger; the nightly roll-up merges rows older than
+        # raw_days, and merged rows are left out of the week, so below 7 a week loses points without a word
+        n = self.one('select raw_days as n from private.settings')
+        if n is None:      # fail closed: no settings row (or no value) is not a safe window
+            raise Stop('raw_days could not be read (private.settings has no row; the migrations make it). '
+                       'Next: tell the lead this line; do not add classes or teachers until it is fixed')
+        if n < 7:
+            raise Stop(f'raw_days is {n}, below 7: the weekly boards would miss points of this week. '
+                       'Next: run mode real (it sets raw_days back to 30), then run this again')
+
     def add_class(self, name, grade):
         self.say(f'add a class: {name} in grade {grade}')
+        self.week_guard()
         if name.strip().casefold() == TRIAL.casefold():
             raise Stop(f'"{name}" is the trial class\'s name. Next: give the real class its own name (e.g. ה׳2)')
         if self.one(f"select count(*) as n from public.classes where name = {lit(name)} and kind = 'class'"):
@@ -433,6 +447,7 @@ class Setup:
 
     def add_teacher(self, user_id, class_name):
         self.say(f'add the home teacher of {class_name}')
+        self.week_guard()
         self.say(f'  about to add the user {user_id} as the home teacher of {class_name} (if she is not already)')
         r = self.one(f"select private.teacher_add('{user_id}', {lit(class_name)}) as r")
         if r == 'class':

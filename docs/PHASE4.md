@@ -298,6 +298,14 @@ all addresses together. The cost is that 30 mistyped codes in an hour from one s
 so the screen shows the code in large letters, and a class registers in its own lesson. The numbers are tuned on the
 rehearsal project.
 
+**Since 0010 (grades v1), on purpose:** one school address carries a grade. The per-address limits are `ip_hour` =
+**3,000** calls an hour and `register_ip_hour` = 1,500 registrations an hour. Under them sit the new per-(address,
+class) limits, `ip_class_hour` = 300 and `register_ip_class_hour` = 150. The arithmetic is in the migration (10
+classes of 35, every child at worst, +43% headroom).
+- The high per-address number is deliberate, not a missed brake. The brakes against guessing stay per name, per
+  class and on wrong class codes (0004, 0008), and they did not move.
+- Lowering `ip_hour` back would make a grade's morning wait.
+
 - **One class switches per day**, its registration spread over the lesson. The Auth token-check setting is raised
   to fit one class at a time (150 per 5 minutes covers 35 children with room), never a whole grade at once.
 - After registration, sign-ins spread by themselves (classes start at different times). At 15 classes the busiest

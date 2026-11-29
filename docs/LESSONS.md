@@ -95,3 +95,10 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **What happened:** the teacher's page checked the six-digit one-time code with `/^[0-9]{6}$/.test(code)`. After the dialog was closed, after sign-out and after a return from the back-forward cache, `RegExp.$_` and `RegExp.lastMatch` still held the six digits, readable from the console by the next person at the computer. A heap snapshot showed this as the only thing keeping the code in memory (`RegExpMatchInfo`, held by the page's global context).
 - **Rule:** never run a regexp (`test`, `match`, `replace`, `split` with a regexp) on a secret: a code, a token, a PIN. Check it with plain code instead (length and character codes). Clearing the field you read it from is not enough.
 - **How to test it:** after every path that should forget the secret, read `RegExp.$_`, `RegExp.lastMatch` and `RegExp.input`, and take a heap snapshot after a garbage collection and search its strings for the secret (`tests/teacher.py`, `traces()`).
+
+## 18. The lead answered the owner from an assumption (2026-11-29)
+
+- **What happened:** after a two-day stop the lead saw no new commits and told the owner the weekly boards screen and the clean-up would be done "today", with a ship at 21:30. Both engineers had in fact finished on Friday and only not pushed; the work could ship hours earlier. The 21:30 in the table was the daily ship slot, shown as if it were the time the work would be ready. The owner planned around a wrong forecast.
+- **Rule:** before a status or a forecast goes to the owner, ask the people who own the work and read the repository; say what is verified and what is assumed; never show a fixed slot as an estimate. It is in `CLAUDE.md` ("Who works on this").
+- **How it is checked:** after any stop (a night, Shabbat, a usage limit), the lead's first step is one message to each session asking where it stopped, and the answer to the owner waits for the replies.
+

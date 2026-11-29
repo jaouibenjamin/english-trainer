@@ -51,6 +51,15 @@ Status: a proposal for the lead and the owner. Steps 1 and 2 are open pull reque
      for them and never joined into anyone else's (`docs/PHASE4.md` A), and a sign-in whose pupil cannot be read does
      not count (nothing is joined or dropped on a guess); the
      Sheet's record (`aam-unit1-v1`) is never read or written in this mode, so the way back finds it as it was;
+   - the trial switch's keys (`js/api.js`, `js/trial.js`; reviews of #117, #121 and #129):
+     - `localStorage` `wi_new` = `'1'`: this device is in the trial. It is set only by "להמשיך לניסיון" on the trial
+       question and removed by `?new=0`.
+     - `sessionStorage` `wi_new_ask` = `'1'`: a `?new=1` link was opened in this tab on a device not in the trial yet,
+       and the question waits for the game (`js/main.js`) or the Beach Run (`js/run.js`). It is removed when the
+       question is answered or on `?new=0`, and it lives only as long as the tab.
+     - The session keys `wi-sb-*` (`js/api.js`, `K`).
+     - `?new=0` removes `wi_new`, `wi_new_ask`, `wi-new-v1` and every `wi-sb-*` key. The session is ended on the
+       server first, then its device token goes, so nothing of the trial stays on the device.
    - a session that ended (expired and not renewable, or signed out everywhere) asks the pupil to sign in again
      (`signin`); what the device played waits for the same pupil;
    - the `unfinished` key goes with whichever of steps 5 and 6 lands second, so the class cannot be switched without
