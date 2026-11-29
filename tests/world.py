@@ -71,6 +71,15 @@ async def to_path(pg, isl):
     await pg.evaluate(f"location.hash='island/{isl}'"); await pg.wait_for_selector('.w-path .w-st')
 
 
+def walkers():
+    """every character has its path walker (assets/al/walk/, the designer's 192 x 256 full-body still), named in js/world_art.js"""
+    art = open(os.path.join(P.ROOT, 'js', 'world_art.js'), encoding='utf-8').read()
+    ids = sorted(set(re.findall(r"'av/([a-z-]+)':", art)))
+    walk = dict(re.findall(r"'walk/([a-z-]+)':'([^']+)'", art))
+    bad = [i for i in ids if i not in walk or not os.path.isfile(os.path.join(P.ROOT, walk[i]))]
+    check('every character has its path walker (walk/<id> in world_art.js, the file in assets/al/walk/)', len(ids) == 30 and not bad and len(walk) == 30, bad)
+
+
 def thumbs():
     """every character in js/world_art.js has its thumbnail, made by tools/avthumb.py (credited in assets/credits_extra.tsv)"""
     art = open(os.path.join(P.ROOT, 'js', 'world_art.js'), encoding='utf-8').read()
@@ -807,7 +816,7 @@ async def island_path(b, errs):
         check(f'[{tag}] the stones are the levels in order, with the names and sub-lines of today\'s list', [x['to'] for x in g['st']] == ['play/1/sling', 'play/1/listen', 'play/1/read', 'play/1/bridge'] and [x['name'] for x in g['st']] == NAMES and [x['sub'] for x in g['st']] == SUBS and not g['list'], g['st'])
         check(f'[{tag}] labels never below 15 px, and no two labels overlap', all(x['fs'] >= 15 for x in g['st']) and not g['clash'], [(x['fs'], x['plate']) for x in g['st']])
         check(f'[{tag}] a dotted line joins the stones: gold up to the glowing stone (3 stones), dim after it (2)', g['line'] == {'lit': 3, 'dim': 2}, g['line'])
-        check(f'[{tag}] the glowing stone pulses; the character is a small figure (56 px, the waist-up still until its full-body art is there)', g['glow'] == 'wglow' and g['wk'] == [56, 56], (g['glow'], g['wk']))
+        check(f'[{tag}] the glowing stone pulses; the character is its small full-body figure (48 x 64)', g['glow'] == 'wglow' and g['wk'] == [48, 64], (g['glow'], g['wk']))
         check(f'[{tag}] played stones lit, the first not played glowing, the rest open (no level is locked today)', [x['state'] for x in g['st']] == ['done', 'done', 'current', 'open'], [x['state'] for x in g['st']])
         check(f'[{tag}] every stone at least 48 px, every stone and its name on the screen', all(x['w'] >= 48 and x['h'] >= 48 and x['in'] for x in g['st']), g['st'])
         check(f'[{tag}] the character stands on the glowing stone', g['near'] is True, g['near'])
@@ -1170,6 +1179,7 @@ async def finished(b, errs):
 
 async def main():
     thumbs()
+    walkers()
     procs = P.start_servers(mock=True)      # its own servers on free ports (tests/play.py)
     errs = []
     try:

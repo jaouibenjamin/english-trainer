@@ -132,7 +132,7 @@ html.calm .w-st--current .w-st__art{animation:none;filter:drop-shadow(0 0 6px rg
 .w-line polyline{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:0 10;vector-effect:non-scaling-stroke}
 .w-line__lit{stroke:var(--wi-gold)}.w-line__dim{stroke:rgba(169,188,217,.55)}
 /* the character on the path: a small figure standing on its stone, with a shadow on the ground. It walks from stone to
-   stone (js/avatar.js): a hop per stone, facing the way it goes. The full-body still (the designer's 'avfull' art) is
+   stone (js/avatar.js): a hop per stone, facing the way it goes. The full-body still (the designer's 'walk/<id>' art, assets/al/walk/) is
    48 x 64; until it is there, the waist-up still stands in, uncropped, 56 x 56. */
 .w-walker{position:absolute;z-index:3;inline-size:56px;block-size:56px;transform:translate(-50%,-50%);margin-block-start:-40px;pointer-events:none;will-change:transform}
 .w-walker--full{inline-size:48px;block-size:64px;margin-block-start:-36px}

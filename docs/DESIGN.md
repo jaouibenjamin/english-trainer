@@ -87,8 +87,8 @@ Only self-hosted files in `assets/font`, declared in `ds.css` as `WI Hebrew` and
   or the back button never waits.
   - The device remembers only that stone, per pupil and island: `localStorage` `wi_walk`, `{"<key>:<island>": n}`. It
     is cosmetic, never sent, and stored only with the flag on.
-  - Its picture is the full-body still (`avfull/<id>` in js/world_art.js, 48 x 64) once the designer adds it; until
-    then the waist-up still stands in (56 x 56).
+  - Its picture is the full-body still (`walk/<id>` in js/world_art.js, assets/al/walk/, 48 x 64; all 30 since #185
+    and #186). If that file fails to load, the waist-up still stands in (56 x 56).
   - Calm or reduced motion: no walk; it is simply on its stone.
 - Not allowed: shaking, flashing, red pulses, spinning on mistakes. Wrong answers get a soft fade and the explanation.
 - `html.calm` and `prefers-reduced-motion` turn off every animation and transition inside `.wi-root`.

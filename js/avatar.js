@@ -286,8 +286,8 @@ const WALK_MS=450;          // a tap: the whole walk to the tapped stone, howeve
 const STEP_MS=560;          // arriving: one hop per stone, when the current stone moved on since the last visit
 const HOP=16;               // px: how high a hop goes
 /* The character walks only on the path (the owner's wish: you see it travel from stone to stone when a level is
-   finished and the next one opens). Its picture: the full-body still when the designer's art is there ('avfull/<id>'
-   in js/world_art.js), else the waist-up still as a placeholder. The device remembers, per pupil and island, the stone
+   finished and the next one opens). Its picture: the full-body still ('walk/<id>' in
+   js/world_art.js, assets/al/walk/), or the waist-up still if that file fails. The device remembers, per pupil and island, the stone
    it last showed (localStorage wi_walk; nothing else, never sent): coming back with the current stone further on, the
    character starts on the old stone and hops along the path to the new one. Calm or reduced motion: it is simply there. */
 const WALK_KEY='wi_walk';
@@ -318,9 +318,10 @@ export async function islandPath(view,i,go,live=()=>true){
  const at=k=>({x:pts[k][0],y:pts[k][1]});
  const mem=id.key&&me.av?id.key+':'+i.id:null,was=mem?shownAt(mem):null;
  const put=k=>{where=k;walker.style.left=at(k).x+'%';walker.style.top=at(k).y+'%'};
- if(me.av){const full=ART['avfull/'+me.av];
+ if(me.av){const full=ART['walk/'+me.av];
   walker=el('span','w-walker'+(full?' w-walker--full':''));walker.setAttribute('aria-hidden','true');
-  const im=pic(me.av,'w-walker__pic');if(full)im.src=full;walker.appendChild(im);
+  const im=pic(me.av,'w-walker__pic');if(full){im.src=full;im.addEventListener('error',()=>{walker.classList.remove('w-walker--full');im.src=ART['av/'+me.av]},{once:true})}   // its walker file fails: the waist-up still
+  walker.appendChild(im);
   put(was!=null&&was<here&&was>=0&&canMove()?was:here)}
  if(mem)keepAt(mem,here);
  /* walk along the stones (each straight stretch of the dotted line is one hop), seq the stones in order; per ms a hop */
