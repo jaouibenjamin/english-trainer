@@ -81,6 +81,15 @@ Only self-hosted files in `assets/font`, declared in `ds.css` as `WI Hebrew` and
 
 ## Motion
 - Allowed: stone press, bar fill, banner entrance (8px fade), character bob on the current stone.
+- The character walks the island path (owner's wish, 2026-11-29; js/avatar.js). Coming back after a level, it starts
+  on the stone it showed last time and hops along the dotted line, one hop per stone (0.56 s each), to the new current
+  stone, facing the way it goes. A tap walks it to the tapped stone within 0.45 s, then the level opens; a second tap
+  or the back button never waits.
+  - The device remembers only that stone, per pupil and island: `localStorage` `wi_walk`, `{"<key>:<island>": n}`. It
+    is cosmetic, never sent, and stored only with the flag on.
+  - Its picture is the full-body still (`walk/<id>` in js/world_art.js, assets/al/walk/, 48 x 64; all 30 since #185
+    and #186). If that file fails to load, the waist-up still stands in (56 x 56).
+  - Calm or reduced motion: no walk; it is simply on its stone.
 - Not allowed: shaking, flashing, red pulses, spinning on mistakes. Wrong answers get a soft fade and the explanation.
 - `html.calm` and `prefers-reduced-motion` turn off every animation and transition inside `.wi-root`.
 

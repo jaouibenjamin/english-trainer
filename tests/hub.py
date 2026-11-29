@@ -36,6 +36,16 @@ SIZES = [(390, 844), (412, 915)] if QUICK else [(360, 740), (360, 800), (390, 84
 HUBFILES = re.compile(r'/js/hub\.js|/css/hub\.css|/assets/al/hero/|/assets/al/hub/')
 
 
+async def until(pg, expr, timeout=5000):
+    """wait until the expression is true in the page: a polled evaluate (the page's Content-Security-Policy refuses the
+    string that wait_for_function compiles when its first try is false)"""
+    for _ in range(max(1, timeout // 100)):
+        if await pg.evaluate(expr):
+            return True
+        await pg.wait_for_timeout(100)
+    raise TimeoutError(f'not true after {timeout} ms: {expr}')
+
+
 def world(av, en=130):
     return json.dumps({'v': 1, 'p': {'local': {'av': av, 'en': en}}} if av else {'v': 1, 'p': {}})
 
@@ -114,7 +124,7 @@ async def main():
                     await pg.locator(sel).tap(force=True)
                 else:
                     await pg.locator(sel).tap()
-                await pg.wait_for_function(f"location.hash==={json.dumps(want)}", timeout=5000)
+                await until(pg, f"location.hash==={json.dumps(want)}", 5000)
                 await pg.wait_for_timeout(300)
                 check(f'tap {sel}: opens {want} (the screen the game already has)', await pg.evaluate('location.hash') == want and await pg.locator('.scr.hub').count() == 0)
             await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
@@ -131,7 +141,7 @@ async def main():
             c, pg, hits, errs = await page(b, av=None)
             m = await pg.evaluate("[(document.querySelector('.hub__pz')||{}).src||'',(document.querySelector('.hub__card--pick')||{}).textContent||'',document.querySelector('.hub__go').dataset.hubTo]")
             check('no character yet: Pitzi, a card inviting "✦ בוחרים דמות", and "ממשיכים" still goes on learning (the designer, 29.11)', '/pitzi/wave' in m[0] and m[1] == 'חדש✦ בוחרים דמות' and m[2] == 'island/1', m)
-            await pg.locator('.hub__card--pick').tap(); await pg.wait_for_function("location.hash==='#avatar'", timeout=5000)
+            await pg.locator('.hub__card--pick').tap(); await until(pg, "location.hash==='#avatar'", 5000)
             check('the card opens the character picker', await pg.evaluate('location.hash') == '#avatar')
             await c.close()
             # today's focus (the map's "המיקוד להיום"): a word of island 1 missed and not known yet
@@ -255,6 +265,21 @@ async def main():
             await pg.locator('.hub__again').tap(); await pg.wait_for_timeout(600)
             m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {paused:v.paused,t:v.currentTime,n:document.querySelectorAll('.hub__loop').length}})()")
             check('a tap on the character: the clip once more, from the start (the same player)', not m['paused'] and 0 < m['t'] < 2 and m['n'] == 1, m)
+            await c.close()
+            # a clip that cannot play (review of #188): it is ended for good; taps on the character start nothing again
+            async def bad_clip(r):
+                if r.request.url.endswith('.mp4'):
+                    await r.fulfill(status=404, body=''); return True
+                return False
+            c, pg, hits, errs = await page(b, route=bad_clip)
+            for _ in range(60):
+                if [h for h in hits if h.endswith('.mp4')] and not await pg.locator('video').count(): break
+                await pg.wait_for_timeout(100)
+            n0 = len([h for h in hits if h.endswith('.mp4')])
+            for _ in range(3):
+                await pg.locator('.hub__again').tap(); await pg.wait_for_timeout(300)
+            m = {'videos': await pg.locator('video').count(), 'fetched': len([h for h in hits if h.endswith('.mp4')]) - n0, 'first': n0}
+            check('a clip that cannot play: the poster stays, and three taps on the character start no new player and fetch nothing', m == {'videos': 0, 'fetched': 0, 'first': 1}, m)
             await c.close()
             c, pg, hits, errs = await page(b, motion='reduce')
             await pg.wait_for_timeout(2500)
