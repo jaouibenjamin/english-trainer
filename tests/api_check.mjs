@@ -984,7 +984,7 @@ locks(false);
   const project = st => c => {
     const u = c.url.replace(SB, ''), auth = (c.init.headers || {}).authorization || '';
     st.seen.push(u.replace(/\?.*$/, ''));
-    const fnReply = name => { st.fn.push([name, c.body, auth]); const r = typeof st[name] === 'function' ? st[name](c.body) : st[name] ?? 'default'; return { json: r !== 'default' ? r : { ok: true, session: { access_token: st.tok, refresh_token: 'ref-' + st.tok, expires_at: Math.floor(Date.now() / 1000) + 3600 }, device_token: 'd'.repeat(43), updated_at: 't0', s: st.serverState ?? {}, name: 'נועה' } }; };
+    const fnReply = name => { st.fn.push([name, c.body, auth]); const r = typeof st[name] === 'function' ? st[name](c.body) : st[name] ?? 'default'; if (r && r.__raw) return r.__raw; return { json: r !== 'default' ? r : { ok: true, session: { access_token: st.tok, refresh_token: 'ref-' + st.tok, expires_at: Math.floor(Date.now() / 1000) + 3600 }, device_token: 'd'.repeat(43), updated_at: 't0', s: st.serverState ?? {}, name: 'נועה' } }; };
     if (u === '/functions/v1/pupil-login') return fnReply('login');
     if (u === '/functions/v1/pupil-register') return fnReply('register');
     if (u === '/functions/v1/pupil-recover') return fnReply('recover');
@@ -1044,6 +1044,26 @@ locks(false);
     const st = fresh9({ login: () => answer });
     const { m } = await load(BASE, project(st));
     eq(`login refused with ${JSON.stringify(answer)}: the screen gets the server's word, its wait, scope and help`, await m.api('login', CRED), want);
+    await idle();
+  }
+  // the owner's iPhone, 29.11: a 5xx from the function (a crash, a CPU limit 546, a gateway 504), JSON or not, is 'server', not
+  // 'net'; a 4xx or a readable answer without a known word stays as before
+  for (const [raw, want] of [[{ status: 546, badJson: true }, 'server'], [{ status: 504, json: { message: 'timeout' } }, 'server'], [{ status: 500, json: null }, 'server'],
+    [{ status: 502, json: { ok: false, e: 'locked', wait: 60, by: 'name', help: 'wait' } }, 'locked'], [{ status: 403, json: { message: 'no' } }, 'net']]) {
+    const st = fresh9({ register: () => ({ __raw: raw }) });
+    const { m } = await load(BASE, project(st));
+    const r = await m.api('register', { c: 'EN-0000', n: 'נועה', p: '5831', pics: [2, 9] });
+    eq(`register answered ${raw.status}${raw.badJson ? ' (not JSON)' : ''}: e "${want}"`, r.e, want);
+    await idle();
+  }
+  // the pupil functions wait 30 s (1 to 3 PBKDF2 on the server, a cold start), every other call 8 s
+  {
+    const st = fresh9({});
+    const { m } = await load(BASE, project(st));
+    const real = globalThis.setTimeout, waits = [];
+    globalThis.setTimeout = (f, ms, ...a) => { waits.push(ms); return real(f, ms, ...a); };
+    try { await m.api('register', { c: 'EN-0000', n: 'נועה', p: '5831', pics: [2, 9] }); } finally { globalThis.setTimeout = real; }
+    check('register: the function call waits 30 s, the reads after it 8 s', waits.includes(30000) && waits.includes(8000) && waits.indexOf(30000) < waits.indexOf(8000), JSON.stringify(waits));
     await idle();
   }
   {

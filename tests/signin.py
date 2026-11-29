@@ -233,7 +233,11 @@ async def sign_in(b):
         await keys(pg, '1111'); await main_btn(pg)
         got = await err(pg)
         check(f'wait {ans["by"]}/{ans["help"]} {ans["wait"]}: its own message', got in (want.replace('{T}', T), want.replace('{T}', T[:-1] + str((int(T[-1]) + 1) % 10))), (got, want))
-    await keys(pg, '5831'); await main_btn(pg)
+    for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('net', 'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.')):
+        await pg.evaluate(f"__next.push({{ok:false,e:'{e}'}})"); await pg.fill('#si-p', ''); await keys(pg, '1111'); await main_btn(pg)
+        check(f'e:{e}: the code is kept for the retry', await pg.input_value('#si-p') == '1111', await pg.input_value('#si-p'))
+        check(f'e:{e}: its own line ("{want[:20]}…"); a server fault is not told as "no connection"', await err(pg) == want, await err(pg))
+    await pg.fill('#si-p', ''); await keys(pg, '5831'); await main_btn(pg)
     check('the right code: handed over to the game; the request had no more than class, name and code', await pg.evaluate('__done') == 1 and (await pg.evaluate('__calls'))[-1] == {'kind': 'login', 'f': {'c': CLASS, 'n': 'דנה', 'code': '5831'}})
     check('no page error', not errs, errs)
     await c.close()

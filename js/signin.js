@@ -76,6 +76,7 @@ const T={
  // NEW (not in docs/SIGNIN.md; for the teacher's review)
  eNet:'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.',
  // review of #117: the project answered 404 (its sign-in is not set up yet), and the way back from a trial device
+ eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',   // the line of js/state.js ERR.server, for the new screens too
  eUnset:'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.',trial:'חזרה למשחק הרגיל',trialTag:'מצב ניסיון',eFull:'אי אפשר להירשם לכיתה הזאת כרגע. בקשו מהמורה.',busy:'רגע…',
  slot:(k,w)=>w?`תמונה ${k===1?'ראשונה':'שנייה'}: ${w}. הקישו כדי להוריד`:`משבצת ${k}, ריקה`,picked:(w,k)=>`${w}, נבחרה ${k===1?'ראשונה':'שנייה'}`,
  dot:k=>`תמונה ${k===1?'ראשונה':'שנייה'} נבחרה. הקישו כדי להוריד`,del:'מחיקה',
@@ -283,14 +284,14 @@ export function mount(root,o){
   if(r.e==='weak'){st.p=st.p2='';return fail(T.eWeak,'a2')}
   if(r.e==='name')return nameForm(r,'a1');
   const m={class:[T.eClass,'a1'],roster:[T.eRoster,'a1'],taken:[T.eTaken,'a1'],full:[T.eFull,'a1'],input:[T.eRoster,'a1']}[r.e];
-  return m?fail(m[0],m[1]):fail(r.e==='unset'?T.eUnset:T.eNet)}
+  return m?fail(m[0],m[1]):fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
  async function login(){const r=await send('login',{c:normC(st.c),n:nm(),code:st.p});if(!r)return;
   if(r.ok){flowDone();draw();return o.done()}
   if(r.e==='locked'){st.p='';return fail(waitText(r))}
   if(r.e==='class')return fail(T.eClass);
   if(r.e==='name')return nameForm(r);
   if(r.e==='pin'||r.e==='input'){st.p='';return fail(T.ePin)}
-  return fail(r.e==='unset'?T.eUnset:T.eNet)}
+  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
  async function recover(){const byOtc=!!st.otc;
   const r=await send('recover',{c:normC(st.c),n:nm(),...(byOtc?{otc:st.otc}:{pics:st.proof.slice()}),newCode:st.p,newPics:st.pics.slice()});if(!r)return;
   if(r.ok){flowDone();return to('done')}
@@ -304,7 +305,7 @@ export function mount(root,o){
   if(r.e==='class')return fail(T.eClass,'e1');
   if(r.e==='name')return nameForm(r,'e1');
   if(r.e==='input')return fail(T.eRoster,'e1');
-  return fail(r.e==='unset'?T.eUnset:T.eNet)}
+  return fail(r.e==='unset'?T.eUnset:r.e==='server'?T.eServer:T.eNet)}
  /* ---------- what each button does ---------- */
  /* the fields are tidied to what will be sent (the hyphen, a letter moved to its field), so the child sees it */
  const nameOk=()=>{const c=normC(st.c),w=whoName(st.n,L(),st.needL);if(!classOk(c)){st.err=T.eClass;focusId='c';return false}
