@@ -104,12 +104,13 @@ async def main():
             pg = await c.new_page(); await pg.goto(PAGE + '#map'); await pg.wait_for_selector('.scr, .si'); await pg.wait_for_timeout(500)
             check('the same device without ?new=1: still in the trial', await mode(pg) == 'supabase')
             had = await pg.evaluate("!!localStorage.getItem('wi-new-v1')")   # the trial's record, written by the sign-in
+            await pg.evaluate('localStorage.setItem("wi-si-form",JSON.stringify({c:"EN-0000",f:"first_initial"}))')   # a class's form, as js/signin.js keeps it
             await pg.close()
             n0 = len(hits)
             pg = await c.new_page(); await pg.goto(PAGE + '?new=0#map'); await pg.wait_for_selector('.scr, .si'); await pg.wait_for_timeout(800)
             check('?new=0: the device leaves the trial, is on the Sheet again, and its session is ended', await mode(pg) == 'sheet' and await pg.evaluate("localStorage.getItem('wi_new')") is None and any(h.startswith('/auth/v1/logout') for h in hits[n0:]), hits[n0:])
-            left = await pg.evaluate("Object.keys(localStorage).filter(k=>k==='wi-new-v1'||k.startsWith('wi-sb-'))")
-            check('review of #121: ?new=0 leaves nothing of the trial on the device (its record wi-new-v1, with a first name and ids, goes too)', had and left == [], [had, left])
+            left = await pg.evaluate("Object.keys(localStorage).filter(k=>k==='wi-new-v1'||k==='wi-si-form'||k.startsWith('wi-sb-'))")
+            check('review of #121: ?new=0 leaves nothing of the trial on the device (its record wi-new-v1, with a first name and ids, and the class form wi-si-form go too)', had and left == [], [had, left])
             await c.close()
 
             # review of #117: ?new=1 leaves no trace in the address; a device with the Sheet's game is asked, never switched silently
