@@ -18,7 +18,7 @@ so):
      ALLOWED_ORIGINS.
   5. the five functions (not admin-wrap-legacy); already deployed ones are left alone unless --redeploy.
   6. the trial class "Trial" (through admin-class, the only code path that makes a class code), its code stored in the
-     project's Vault for the owner to copy in the dashboard; the roster Test and Tester.
+     project's Vault for the owner to copy in the dashboard; the roster of made-up test names (TRIAL_PUPILS).
   7. live_check.py --stage 1 with the publishable key; the checklist of what only the dashboard can set; the reminder
      to revoke the access token.
 
@@ -44,7 +44,8 @@ CONFIRM = 'setup trial'
 FUNCTIONS = ['pupil-login', 'pupil-register', 'pupil-recover', 'teacher-reset', 'admin-class']
 ORIGIN = 'https://jaouibenjamin.github.io'
 GAME = ORIGIN + '/english-trainer/'
-TRIAL, TRIAL_PUPILS = 'Trial', ['Test', 'Tester']
+# made-up first names for adult testers, plainly not people (docs/owner/DEMO.md); a run adds the ones a trial lacks
+TRIAL, TRIAL_PUPILS = 'Trial', ['Test', 'Tester', 'Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
 VAULT_NAME = 'wi_trial_class_code'
 OK_NAME = re.compile(r'[^\x00-\x1f\x7f\'"\\]{1,40}')     # a class or grade name: no control characters, no quotes, no backslash
 
@@ -359,9 +360,10 @@ class Setup:
             # it is on no grade board
             if self.one("select count(*) as n from information_schema.columns where table_schema = 'public' and table_name = 'classes' and column_name = 'name_form'"):
                 self.sql(f"update public.classes set name_form = 'first', grade_id = null where id = '{cid}'")
-        n = self.one(f"select count(*) as n from public.roster where class_id = '{cid}'")
+        names = ', '.join(f"'{x}'" for x in TRIAL_PUPILS)
+        n = self.one(f"select count(*) as n from public.roster where class_id = '{cid}' "
+                     f"and name_key in (select app.name_key(x) from unnest(array[{names}]) x)")
         if n != len(TRIAL_PUPILS):
-            names = ', '.join(f"'{x}'" for x in TRIAL_PUPILS)
             self.sql(f"insert into public.roster (class_id, name_key, display_name) select '{cid}', app.name_key(n), n "
                      f"from unnest(array[{names}]) n on conflict do nothing")
             self.change(f'roster of {TRIAL}: {", ".join(TRIAL_PUPILS)}')
