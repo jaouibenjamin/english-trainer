@@ -44,7 +44,20 @@ const nst=n=>`<span class="nb">${num(n)}${star()}</span>`;   // a number and its
    the live class keeps "איי המילים" until the new look goes live. "איי המילים" stays the name of the English world
    (the English button, the card, the worksheet, Beach Run). */
 const BRAND='ניצני אופק';
-function title(){setBg('title','bottom');
+/* the home hub (js/hub.js, docs/mock/hub.html) in place of the subjects screen: on a device given ?hub=1 (kept in
+   localStorage wi_hub, ?hub=0 removes it), and only with the new look on (?ds=1). Either flag off: this screen is drawn
+   as before and js/hub.js is never fetched. If js/hub.js cannot be loaded, the subjects screen is drawn instead */
+let HUB=false,hubFail=false;
+try{const v=new URLSearchParams(location.search).get('hub');if(v==='1')localStorage.setItem('wi_hub','1');else if(v==='0')localStorage.removeItem('wi_hub');HUB=localStorage.getItem('wi_hub')==='1'}catch(e){}
+const hubOn=()=>HUB&&!hubFail&&dsOn();
+function hub(){setBg('title','bottom');const my=navId,tot=totalStars();
+ const cur=ISLANDS.filter(i=>isOpen(i)&&islandStars(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;   // the map's own "continue here" island
+ const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5);
+ import('./hub.js').then(m=>{if(my!==navId)return;if(typeof m.draw!=='function')throw 0;
+  return m.draw(view,{go,live:()=>my===navId,stars:tot,max:MAX_STARS,en:tot+'/'+MAX_STARS,board:!!(API&&S.u),
+   cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
+  .catch(()=>{if(my!==navId)return;hubFail=true;title()})}
+function title(){if(hubOn())return hub();setBg('title','bottom');
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5),md=M.daysToExam(),m=bgMap('bottom');
  view.innerHTML=`<section class="scr title">
   <div class="logo">${dsOn()?`<h1>${BRAND}</h1><p>אנגלית, חשבון ועוד: כל יום קצת</p>`:`<h1>איי המילים</h1><p class="en" dir="ltr">Word Islands · All About Me</p>`}</div>
@@ -240,7 +253,7 @@ trialAsk();addEventListener('pageshow',e=>{if(e.persisted)trialAsk()});   // als
 function whoChip(){if(!(ST.NEW??false)||!S.u)return;const my=navId;
  const av=dsOn()?import('./avatar.js').then(a=>typeof a.avatarSrc==='function'?a.avatarSrc():null).catch(()=>null):Promise.resolve(null);
  Promise.all([import('./signin.js'),av]).then(([m,src])=>{if(my!==navId||typeof m.notMe!=='function'||(V.name!=='title'&&V.name!=='map'))return;
-  const sc=view.querySelector('.scr.title');let host=sc&&sc.querySelector('.si-titletop')||view.querySelector('.scr.map .maprow-who');
+  const sc=view.querySelector('.scr.title,.scr.hub .hub__top');let host=sc&&sc.querySelector('.si-titletop')||view.querySelector('.scr.map .maprow-who');
   if(sc&&!host){host=document.createElement('div');host.className='si-titletop';sc.prepend(host)}
   m.notMe(host||view.querySelector('.scr')||view,{name:S.u.n,inline:!!host,av:src||'',out:()=>A.logout()})}).catch(()=>{})}
 function login(){if(ST.NEW??false)return signin();setBg('paper','center');

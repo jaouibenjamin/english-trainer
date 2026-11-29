@@ -1,0 +1,47 @@
+/* The home hub (js/hub.js, behind ?ds=1 and ?hub=1; docs/mock/hub.html). Loaded by js/hub.js only. */
+.scr.hub{position:absolute;inset:0;overflow:hidden;background:#0B1E3F center/cover no-repeat;color:var(--wi-text,#fff)}
+.hub__bd{position:absolute;inset:0;pointer-events:none;background:radial-gradient(42% 30% at 50% 52%,rgba(46,230,197,.35),transparent 70%),radial-gradient(30% 22% at 50% 60%,rgba(255,210,63,.22),transparent 70%)}
+.hub__bd i{position:absolute;inline-size:6px;block-size:6px;border-radius:50%;background:#9FFBEA;box-shadow:0 0 10px #2EE6C5;opacity:.7;animation:hub-rise 6s linear infinite}
+.hub__bd i:nth-child(1){left:30%;top:70%}.hub__bd i:nth-child(2){left:62%;top:64%;animation-delay:1s}.hub__bd i:nth-child(3){left:45%;top:76%;animation-delay:2s}
+.hub__bd i:nth-child(4){left:70%;top:72%;animation-delay:3s}.hub__bd i:nth-child(5){left:24%;top:60%;animation-delay:4s}.hub__bd i:nth-child(6){left:55%;top:80%;animation-delay:5s}
+@keyframes hub-rise{0%{transform:translateY(0);opacity:0}20%{opacity:.8}100%{transform:translateY(-220px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hub__bd i{animation:none;opacity:.5}}
+html.calm .hub__bd i{animation:none;opacity:.5}
+
+/* the figure: full height above the bar; a still or Pitzi stands smaller in the glow */
+.hub__fig{position:absolute;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:flex-end}
+.hub__hero,.hub__loop{position:absolute;bottom:70px;block-size:76%;inline-size:auto;max-inline-size:none;left:50%;transform:translateX(-50%);
+ mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%);-webkit-mask-image:radial-gradient(52% 50% at 50% 50%,#000 60%,transparent 100%)}
+.hub__still{position:absolute;bottom:calc(30% + 10px);inline-size:240px;block-size:240px;left:50%;transform:translateX(-50%);border-radius:50%;
+ mask-image:radial-gradient(50% 50% at 50% 50%,#000 62%,transparent 100%);-webkit-mask-image:radial-gradient(50% 50% at 50% 50%,#000 62%,transparent 100%)}
+.hub__pz{position:absolute;bottom:30%;block-size:34%;inline-size:auto;left:50%;transform:translateX(-50%)}
+
+/* the top: the "who" pill (main.js whoChip), then the status strip */
+.hub__top{position:absolute;z-index:3;inset-inline:0;top:0;box-sizing:border-box;background:linear-gradient(rgba(5,14,34,.85),rgba(5,14,34,0));padding-block-start:env(safe-area-inset-top,0)}
+.hub__strip{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.hub__lvl{min-block-size:36px;padding:0 10px;display:inline-flex;align-items:center;gap:.3em;border-radius:12px;background:#FFD23F;color:#0B1E3F;font-weight:800;font-size:var(--wi-fs-sm,15px)}
+.hub__en{flex:1;display:flex;align-items:center;gap:6px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line,#2A4A7F)}
+.hub__en[hidden],.hub__lvl[hidden]{display:none}
+.hub__ico{inline-size:22px;block-size:22px}
+.hub__bar{flex:1;block-size:10px;border-radius:5px;background:var(--wi-navy-700,#16305C);overflow:hidden}.hub__bar i{display:block;inline-size:0;block-size:100%;background:#2EE6C5}
+.hub__chip{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line,#2A4A7F);font:700 var(--wi-fs-sm,15px) var(--wi-font-en,inherit)}
+
+/* the places to play, around the figure */
+.hub__isl{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hub__pic{inline-size:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.hub__isl--run .hub__pic,.hub__isl--mock .hub__pic{inline-size:64%}
+.hub__lb{margin-top:-6px;min-block-size:44px;min-inline-size:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:2px 12px;border-radius:14px;background:rgba(11,30,63,.92);border:2px solid var(--wi-line,#2A4A7F);text-align:center;line-height:1.1}
+.hub__lb b{font-size:var(--wi-fs-sm,15px)}.hub__lb small{font-size:12px;color:var(--wi-text-dim,#B8C7E6)}
+.hub__isl--cur .hub__lb{background:#FFD23F;color:#0B1E3F;border-color:#FFE6A3}.hub__isl--cur .hub__lb small{color:#0B1E3F}
+.hub__isl--en{inset-inline-end:2%;top:calc(var(--hub-top,60px) + 6%);inline-size:34%}
+.hub__isl--math{inset-inline-start:2%;top:calc(var(--hub-top,60px) + 6%);inline-size:34%}
+.hub__isl--run{inset-inline-start:3%;bottom:calc(152px + 4%);inline-size:26%}
+.hub__isl--mock{inset-inline-end:3%;bottom:calc(152px + 4%);inline-size:26%}
+.hub__isl:focus-visible .hub__lb,.hub__go:focus-visible,.hub__tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* one big "continue", a calm bar */
+.hub__go{position:absolute;z-index:3;inset-inline:14px;bottom:86px;min-block-size:56px;border-radius:18px;border:0;background:#FFD23F;color:#0B1E3F;font:800 18px var(--wi-font-ui,inherit);box-shadow:inset 0 -4px 0 #E8B91F,0 4px 0 #050E22;cursor:pointer}
+.hub__tabs{position:absolute;z-index:3;inset-inline:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-around;padding:4px 4px calc(10px + env(safe-area-inset-bottom,0));background:rgba(5,14,34,.92);border-top:1px solid var(--wi-line,#2A4A7F)}
+.hub__tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-block-size:52px;min-inline-size:44px;font:inherit;font-size:12px;color:var(--wi-text-dim,#B8C7E6);background:none;border:0;cursor:pointer}
+.hub__tab i{font-style:normal;font-size:20px}
+.hub__tab--home{flex:0 0 72px;min-block-size:64px;margin-top:-16px;border-radius:20px;background:rgba(255,210,63,.16);color:#FFD23F;border:2px solid #FFD23F;font-weight:800;cursor:default}

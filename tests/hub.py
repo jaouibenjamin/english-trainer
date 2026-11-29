@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+# suite:   # picked up by tests/all.py
+"""The home hub (js/hub.js, css/hub.css; docs/mock/hub.html), behind ?hub=1 with the new look (?ds=1).
+
+    python3 tests/hub.py [--quick] [--shots DIR]
+
+In Chrome, on this checkout's own server, with every other address refused:
+  - flags: without ?hub=1, or with ?hub=1 but without the new look, the subjects screen is drawn as before and not one
+    file of the hub is asked for (js/hub.js, css/hub.css, a hero picture); ?hub=0 removes the device's flag;
+  - the hub: the character as the backdrop (the hero poster for the ten that have one, the still for the others,
+    Pitzi with "בוחרים דמות" before a character is chosen), the level and the energy, the stars;
+  - every button opens what it opens today: English (the map), חשבון (Fraction Bay), the mock exam, Beach Run
+    (run.html), "ממשיכים" (the newest open island with stars to collect), the tabs (characters, collection, settings);
+    the class board only for a signed-in pupil (tests/supabase_mode.py, with the "who" pill on top of the hub);
+  - the minimum devices (360x740, 360x800, 390x844, 412x915, 430x932): every button on screen, none over another,
+    every tap target at least 44 px;
+  - a phone that still holds the last ship's js/avatar.js (no hubInfo): the hub still draws, Pitzi and the stars;
+  - js/hub.js cannot be loaded: the subjects screen instead;
+  - the trial question (?new=1, js/trial.js) opens on top of the hub and takes the tap;
+  - what the hub adds before any tap (the first-load weight), printed."""
+import asyncio, json, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import play as P
+from play import check, fails
+from playwright.async_api import async_playwright
+
+PAGE = f'http://127.0.0.1:{P.PORT}/index.html'
+LOCAL = f'http://127.0.0.1:{P.PORT}/'
+QUICK = '--quick' in sys.argv
+SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+NOAPI = 'window.API_URL="";'
+SIZES = [(390, 844), (412, 915)] if QUICK else [(360, 740), (360, 800), (390, 844), (412, 915), (430, 932)]
+HUBFILES = re.compile(r'/js/hub\.js|/css/hub\.css|/assets/al/hero/')
+
+
+def world(av, en=130):
+    return json.dumps({'v': 1, 'p': {'local': {'av': av, 'en': en}}} if av else {'v': 1, 'p': {}})
+
+
+async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI, route=None, wait='.scr.hub .hub__fig img'):
+    c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True)
+    hits = []
+
+    async def local(r):
+        u = r.request.url
+        if not u.startswith(LOCAL):
+            return await r.abort()
+        hits.append(u)
+        if route and await route(r):
+            return
+        await r.fallback()
+    await c.route('**/*', local)
+    await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body=cfg))
+    await c.add_init_script(f"try{{if(!sessionStorage.getItem('__set')){{sessionStorage.setItem('__set','1');localStorage.setItem('wi_world',{json.dumps(world(av))})}}}}catch(e){{}}")
+    pg = await c.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto(PAGE + query + '#title')
+    if wait:
+        try:
+            await pg.wait_for_selector(wait, timeout=10000)
+        except Exception:
+            errs.append(f'never drawn: {wait}')   # reported by the check that follows, not a crash
+    await pg.wait_for_timeout(400)
+    return c, pg, hits, errs
+
+
+BOXES = """(()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
+ const q=s=>[...document.querySelectorAll(s)];
+ return {W:innerWidth,H:innerHeight,isl:q('.hub__isl').map(e=>({k:e.className,lb:r(e.querySelector('.hub__lb')),pic:r(e.querySelector('.hub__pic'))})),
+  go:r(document.querySelector('.hub__go')),tabs:q('.hub__tab').map(r),strip:r(document.querySelector('.hub__strip'))}})()"""
+
+
+def over(a, b, pad=0):
+    return a['l'] < b['r'] - pad and b['l'] < a['r'] - pad and a['t'] < b['b'] - pad and b['t'] < a['b'] - pad
+
+
+async def main():
+    procs = P.start_servers()
+    try:
+        async with async_playwright() as pw:
+            b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox'])
+
+            # ---- flags: the live class and the new look without ?hub=1 are untouched
+            for q, label in (('', 'no flag'), ('?ds=1', 'the new look only'), ('?hub=1', '?hub=1 without the new look')):
+                c, pg, hits, errs = await page(b, query=q, wait='.scr.title')
+                got = [h for h in hits if HUBFILES.search(h)]
+                check(f'{label}: the subjects screen as before, and not one file of the hub asked for', await pg.locator('.scr.title').count() == 1 and await pg.locator('.scr.hub').count() == 0 and not got and not errs, (got, errs[:2]))
+                await c.close()
+            c, pg, hits, errs = await page(b)
+            await pg.goto(PAGE + '?ds=1&hub=0#title'); await pg.wait_for_selector('.scr.title', timeout=8000)
+            check('?hub=0: the device forgets the hub; the subjects screen again', await pg.evaluate("localStorage.getItem('wi_hub')") is None and await pg.locator('.scr.hub').count() == 0)
+            await c.close()
+
+            # ---- the hub: backdrop, status, the places to play, and where each goes
+            c, pg, hits, errs = await page(b)
+            m = await pg.evaluate("""(()=>({hero:(document.querySelector('.hub__hero')||{}).src||'',lvl:document.querySelector('.hub__lvl').textContent,lvlShown:!document.querySelector('.hub__lvl').hidden,
+              fill:document.querySelector('.hub__bar i').style.inlineSize,stars:document.querySelector('.hub__chip').textContent,go:document.querySelector('.hub__go').textContent,
+              tabs:[...document.querySelectorAll('.hub__tab')].map(t=>t.textContent),home:document.querySelector('.hub__tab--home').getAttribute('aria-current')}))()""")
+            check('the hub: the chosen character\'s hero poster is the backdrop', '/assets/al/hero/girl-braids.' in m['hero'], m['hero'])
+            check('the status strip: the level ("רמה 3" at 130 energy), the energy bar, the stars', m['lvlShown'] and m['lvl'] == 'רמה 3' and re.match(r'^\d+%$', m['fill']) and m['stars'] == '0', m)
+            check('one big "ממשיכים" to the newest open island; the bar: דמויות · בית (current) · אוסף · הגדרות (no board when nobody is signed in)',
+                  m['go'] == '▶ ממשיכים · אי התחביבים' and m['tabs'] == ['✦דמויות', '⌂בית', '❖אוסף', '⚙הגדרות'] and m['home'] == 'page', m)
+            for sel, want in (('.hub__isl--en', '#map'), ('.hub__isl--math', '#math'), ('.hub__isl--mock', '#mock'), ('.hub__go', '#island/1'),
+                              ('.hub__tab[data-hub-to="avatar"]', '#avatar'), ('.hub__tab[data-hub-to="collection"]', '#collection'), ('.hub__tab[data-hub-to="settings"]', '#settings')):
+                await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
+                await pg.locator(sel).tap(); await pg.wait_for_function(f"location.hash==={json.dumps(want)}", timeout=5000)
+                await pg.wait_for_timeout(300)
+                check(f'tap {sel}: opens {want} (the screen the game already has)', await pg.evaluate('location.hash') == want and await pg.locator('.scr.hub').count() == 0)
+            await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
+            await pg.locator('.hub__isl--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
+            check('tap ריצת החוף: Beach Run (run.html)', '/run.html' in pg.url, pg.url)
+            check('the hub: no page error', not errs, errs[:3])
+            await c.close()
+
+            # ---- a still for a character without hero art, Pitzi and the invitation before one is chosen
+            c, pg, hits, errs = await page(b, av='turtle')
+            m = await pg.evaluate("[!!document.querySelector('.hub__hero'),(document.querySelector('.hub__still')||{}).src||'']")
+            check('a character without hero art: its still, no hero picture asked for', not m[0] and '/assets/al/av/turtle' in m[1] and not [h for h in hits if '/assets/al/hero/' in h], m)
+            await c.close()
+            c, pg, hits, errs = await page(b, av=None)
+            m = await pg.evaluate("[(document.querySelector('.hub__pz')||{}).src||'',document.querySelector('.hub__go').textContent,document.querySelector('.hub__go').dataset.hubTo]")
+            check('no character yet: Pitzi, and the big button invites "✦ בוחרים דמות" (the picker)', '/pitzi/wave' in m[0] and m[1] == '✦ בוחרים דמות' and m[2] == 'avatar', m)
+            await c.close()
+
+            # ---- the minimum devices
+            for w, h in SIZES:
+                c, pg, hits, errs = await page(b, w, h)
+                m = await pg.evaluate(BOXES)
+                tg = [x['lb'] for x in m['isl']] + [m['go']] + m['tabs']
+                inside = all(t['l'] >= 0 and t['r'] <= m['W'] + .5 and t['t'] >= 0 and t['b'] <= m['H'] + .5 for t in tg + [m['strip']])
+                big = all(t['w'] >= 44 and t['h'] >= 44 for t in tg)
+                parts = [x['lb'] for x in m['isl']] + [x['pic'] for x in m['isl']]
+                clash = [i for i, a in enumerate(m['isl']) for o in [m['go'], m['strip']] + m['tabs'] if over(a['lb'], o) or over(a['pic'], o, 6)]
+                clash += [(i, j) for i in range(len(m['isl'])) for j in range(i + 1, len(m['isl'])) if over(m['isl'][i]['pic'], m['isl'][j]['pic'], 6) or over(m['isl'][i]['lb'], m['isl'][j]['lb'])]
+                check(f'{w}x{h}: everything on screen, nothing over the strip, the button or the bar, no place over another, every target 44 px or more', inside and big and not clash, (inside, big, clash))
+                if SHOTS:
+                    os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}.png'))
+                await c.close()
+
+            # ---- cache mix: the last ship's avatar.js (no hubInfo)
+            async def old_avatar(r):
+                if '/js/avatar.js' in r.request.url:
+                    resp = await r.fetch(); body = (await resp.text()).replace('export async function hubInfo', 'async function hubInfo_gone')
+                    await r.fulfill(response=resp, body=body); return True
+                return False
+            c, pg, hits, errs = await page(b, route=old_avatar, wait='.scr.hub .hub__pz')
+            m = await pg.evaluate("[document.querySelector('.hub__lvl').hidden,document.querySelector('.hub__chip').textContent,document.querySelector('.hub__go').textContent]")
+            check('an older avatar.js (no hubInfo): the hub still draws, with Pitzi and the stars, the level left out; no page error', m[0] is True and m[1] == '0' and m[2].startswith('▶ ממשיכים') and not errs, (m, errs[:2]))
+            await c.close()
+
+            # ---- js/hub.js cannot be loaded: the subjects screen
+            async def no_hub(r):
+                if '/js/hub.js' in r.request.url:
+                    await r.fulfill(status=404, body=''); return True
+                return False
+            c, pg, hits, errs = await page(b, route=no_hub, wait='.scr.title')
+            check('js/hub.js cannot be loaded: the subjects screen instead, nothing missing', await pg.locator('.scr.title [data-to="map"]').count() == 1)
+            await c.close()
+
+            # ---- the trial question on top of the hub (a device not in the trial yet, ?new=1)
+            cfg = open(os.path.join(P.ROOT, 'config.js'), encoding='utf-8').read()
+            if 'BACKEND' in cfg:
+                # no Sheet address (so a device not signed in still gets the hub), the project with a made-up key
+                trial = re.sub(r"window\.API_URL\s*=\s*'[^']*'", "window.API_URL = ''", re.sub(r"key:\s*'[^']*'", "key:'made-up-key-for-the-hub-test-0123456789'", cfg))
+                c, pg, hits, errs = await page(b, query='?ds=1&hub=1&new=1', cfg=trial, wait='#wi-trial-ask')
+                await pg.wait_for_timeout(600)
+                m = await pg.evaluate("(()=>{const d=document.getElementById('wi-trial-ask'),r=d.querySelector('[data-ask=\"stay\"]').getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {hub:!!document.querySelector('.scr.hub'),hit:!!(h&&d.contains(h)),inert:d.inert||!!d.closest('[inert]')}})()")
+                check('?new=1 on the hub: the trial question on top, its button takes the tap', m['hub'] and m['hit'] and not m['inert'], m)
+                await pg.locator('#wi-trial-ask [data-ask="stay"]').tap(); await pg.wait_for_timeout(900)
+                check('"חזרה למשחק הרגיל": back on the hub, which takes taps again', await pg.locator('#wi-trial-ask').count() == 0 and await pg.evaluate("!document.querySelector('.scr.hub').closest('[inert]')"))
+                await c.close()
+
+            # ---- the first-load weight: what the hub adds before any tap
+            sizes = {}
+            c, pg, hits, errs = await page(b)
+            await pg.wait_for_timeout(800)
+            got = await pg.evaluate("performance.getEntriesByType('resource').map(e=>[e.name,e.encodedBodySize||e.transferSize||0])")
+            for n, s in got:
+                if HUBFILES.search(n) or '/bg/sea.' in n or '/map/island-' in n:
+                    sizes[n.split('/')[-1][:40]] = s
+            print('first load, the hub\'s own files: ' + ', '.join(f'{k} {v // 1024} KB' for k, v in sizes.items()) + f'; total {sum(sizes.values()) // 1024} KB')
+            check('the first load asks for no hero loop (the poster only)', not [n for n, _ in got if n.endswith('.mp4')])
+            await c.close()
+            await b.close()
+    finally:
+        for p in procs: p.terminate()
+    print(f"\n{'ALL PASSED' if not fails else str(len(fails)) + ' FAILED: ' + '; '.join(fails)}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

@@ -1,0 +1,85 @@
+/* The home hub (the owner's brief of 29.11, docs/mock/hub.html): the pupil's character is the backdrop of the first
+   screen, and what can be played sits around it. Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub
+   (?hub=1, js/main.js hubOn). main.js loads this file only when both are on; with either off nothing of it is fetched.
+
+   It draws only: every button leads to a screen the game already has, through main.js's go() (or run.html for Beach
+   Run), so nothing that is reachable today stops being reachable. It stores nothing and makes no request but its own
+   pictures. The character, the level and the energy come from js/avatar.js, read through its namespace: a phone that
+   still holds an older avatar.js (without hubInfo) shows Pitzi and the stars only (tests/cache_mix.py). */
+const A='assets/al/';
+const SEA=A+'bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp';
+const PIC={en:A+'map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp',
+ math:A+'map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp',
+ run:A+'pitzi/walk.hf_20261124_204533_6b05352f-cf3d-487b-b4dd-8f493652b3dd.webp',
+ mock:A+'ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp',
+ pitzi:A+'pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204c981203c3.webp',
+ bolt:A+'ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp',
+ star:A+'ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp'};
+/* the full-height hero art (1080 wide poster and a 4.5 s seamless loop), for ten characters so far; the others show
+   their 256 px still (avatar.js) as large as it holds */
+const H=A+'hero/';
+export const HERO={
+ 'girl-braids':['girl-braids.hf_20261129_110430_21186e33-9231-469c-8384-32694b827026.webp','girl-braids-loop.hf_20261129_111912_b5a0bcdb-48e7-4f12-8682-3fdf6a9ab0e1.mp4'],
+ 'boy-cap':['boy-cap.hf_20261129_110430_f3882256-a565-4854-9b96-8b3859498d0c.webp','boy-cap-loop.hf_20261129_110713_4351b937-b882-474b-adda-8e5aa61c0374.mp4'],
+ 'girl-ponytail':['girl-ponytail.hf_20261129_111347_4d839c9e-b805-4648-a4d7-abde36be1cb8.webp','girl-ponytail-loop.hf_20261129_111915_8fdfae43-ed2a-4dd2-bed1-70e5460eb91a.mp4'],
+ 'girl-curls':['girl-curls.hf_20261129_111349_c286ab3c-31c4-4fe7-891e-c20724aba37e.webp','girl-curls-loop.hf_20261129_111820_fa5989d3-3b49-45f4-887f-899d598cba9c.mp4'],
+ 'girl-glasses':['girl-glasses.hf_20261129_111352_d4ff352f-006e-4fcc-83a2-99b144a7e0c2.webp','girl-glasses-loop.hf_20261129_111755_4c671a25-0eef-4794-9709-2429387e9ab7.mp4'],
+ 'boy-blond':['boy-blond.hf_20261129_111349_2bcbdbf3-08b6-4d32-a94a-c8eb0e5c86bf.webp','boy-blond-loop.hf_20261129_111756_272237bd-a61a-4278-b89c-b537ee311977.mp4'],
+ 'boy-scarf':['boy-scarf.hf_20261129_111349_eb5b3b2c-b1ec-40da-b46c-9a449230206b.webp','boy-scarf-loop.hf_20261129_111758_9dcc4ab6-84e1-4e33-aa99-936ad08e75e7.mp4'],
+ 'boy-curls':['boy-curls.hf_20261129_111349_fcc6ea86-3b69-4199-ae50-e7a1c3b3c07c.webp','boy-curls-loop.hf_20261129_112256_4a9bef4c-729b-45b5-8bd1-41171345f47c.mp4'],
+ fox:['fox.hf_20261129_111348_bed02153-8225-47f7-a35d-ce68728be89d.webp','fox-loop.hf_20261129_111759_8af8256f-ab29-4330-a89c-fb05174ab6db.mp4'],
+ cat:['cat.hf_20261129_111347_3a9b3543-653b-4579-b982-61cba265cb34.webp','cat-loop.hf_20261129_115134_e7e83ce8-d334-4530-b8c0-b2b27a237872.mp4']};
+
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
+const ltr=v=>{const b=el('bdi');b.dir='ltr';b.textContent=String(v);return b};   // a number inside Hebrew text
+const img=(src,c,alt='')=>{const i=el('img',c);i.src=src;i.alt=alt;i.decoding='async';i.draggable=false;return i};
+function css(){if(document.querySelector('link[href="css/hub.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='css/hub.css';document.head.appendChild(l)}
+
+/* draws the hub into view. c (from main.js): go(route), live(), stars, max, cont {to, he} | null, en ("12/66": the
+   English stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
+   are put in their own left-to-right runs here */
+export async function draw(view,c){
+ css();
+ const sec=el('section','scr hub');sec.dataset.hub='1';sec.style.backgroundImage=`url(${SEA})`;
+ const bd=el('div','hub__bd');bd.setAttribute('aria-hidden','true');for(let k=0;k<6;k++)bd.appendChild(el('i'));sec.appendChild(bd);
+ const fig=el('div','hub__fig');sec.appendChild(fig);
+ const top=el('div','hub__top');sec.appendChild(top);   // js/main.js whoChip puts the "who is playing" pill in here
+ const strip=el('div','hub__strip');top.appendChild(strip);
+ const lvl=el('span','hub__lvl');const en=el('span','hub__en');en.appendChild(img(PIC.bolt,'hub__ico'));const bar=el('span','hub__bar'),fill=el('i');bar.appendChild(fill);en.appendChild(bar);
+ const st=el('span','hub__chip');st.appendChild(img(PIC.star,'hub__ico'));const sb=el('b');sb.appendChild(ltr(c.stars));st.appendChild(sb);st.setAttribute('aria-label',`${c.stars} כוכבים`);
+ strip.append(lvl,en,st);lvl.hidden=en.hidden=true;   // shown once avatar.js has answered
+
+ const tile=(k,cls,to,pic,he,small)=>{const b=el('button','hub__isl hub__isl--'+k+(cls?' '+cls:''));b.type='button';b.dataset.hubTo=to;
+  b.appendChild(img(pic,'hub__pic'));const lb=el('span','hub__lb');lb.appendChild(el('b',null,he));if(small){const sm=el('small');for(const p of small.split(/(\d+(?:\/\d+)?)/))if(p)sm.appendChild(/^\d/.test(p)?ltr(p):document.createTextNode(p));lb.appendChild(sm)}b.appendChild(lb);sec.appendChild(b);return b};
+ tile('en',c.cont&&c.cont.en?'hub__isl--cur':'','map',PIC.en,'אנגלית',c.en);
+ tile('math','','math',PIC.math,'חשבון','מפרץ השברים');
+ tile('run','','run',PIC.run,'ריצת החוף');
+ tile('mock','','mock',PIC.mock,'מבחן דמו',c.mock);
+
+ const goB=el('button','hub__go');goB.type='button';sec.appendChild(goB);
+ const cont=()=>{goB.dataset.hubTo=c.cont?c.cont.to:'map';goB.textContent='▶ ממשיכים · '+(c.cont?c.cont.he:'אנגלית')};cont();
+
+ const nav=el('nav','hub__tabs');nav.setAttribute('aria-label','תפריט');
+ const tab=(to,ic,he,home)=>{const b=el(home?'span':'button','hub__tab'+(home?' hub__tab--home':''));if(home)b.setAttribute('aria-current','page');else{b.type='button';b.dataset.hubTo=to}
+  b.appendChild(el('i',null,ic));b.appendChild(el('span',null,he));nav.appendChild(b)};
+ tab('avatar','✦','דמויות');if(c.board)tab('board','☰','טבלה');tab('','⌂','בית',true);tab('collection','❖','אוסף');tab('settings','⚙','הגדרות');
+ sec.appendChild(nav);
+
+ sec.addEventListener('click',e=>{const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b))return;const to=b.dataset.hubTo;
+  if(to==='run'){location.href='run.html';return}c.go(to)});
+ view.replaceChildren(sec);
+
+ /* who is playing: the character, the level and the energy (js/avatar.js), when this avatar.js has them */
+ let info=null;try{const m=await import('./avatar.js');if(typeof m.hubInfo==='function')info=await m.hubInfo()}catch(e){}
+ if(!c.live()||!sec.isConnected)return;
+ if(info){lvl.replaceChildren('רמה ',ltr(info.level));fill.style.inlineSize=Math.round(100*info.frac)+'%';en.setAttribute('aria-label',`אנרגיה: ${Math.round(100*info.frac)}% עד הרמה הבאה`);lvl.hidden=en.hidden=false}
+ hero(fig,info,c);
+ if(info&&info.key&&!info.av){goB.dataset.hubTo='avatar';goB.textContent='✦ בוחרים דמות'}   // no character yet: the invitation (docs/mock/hub.html)
+}
+
+/* the backdrop figure: the hero poster, else the character's still as large as it holds, else Pitzi */
+function hero(fig,info,c){fig.replaceChildren();
+ const av=info&&info.av,h=av&&HERO[av];
+ if(h){fig.className='hub__fig hub__fig--hero';fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];return}
+ if(av&&info.art){fig.className='hub__fig hub__fig--still';fig.appendChild(img(info.art,'hub__still','הדמות שלי'));return}
+ fig.className='hub__fig hub__fig--pitzi';fig.appendChild(img(PIC.pitzi,'hub__pz','פיצי'))}
