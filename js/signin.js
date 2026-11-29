@@ -57,6 +57,8 @@ const T={
  // NEW, not in the spec (on the teacher-review list): the server says the class takes the letter, or the name's form
  eLetter:'חסרה האות הראשונה של שם המשפחה. אות אחת, למשל כ.',
  eForm:'כתבו את השם כמו ברשימה של המורה: השם הפרטי, ואות אחת משם המשפחה.',
+ // until the server says the class takes the letter (a class of first names, the trial): the letter is optional
+ nameHopt:'השם הפרטי, כמו ברשימה של המורה. אות משם המשפחה רק אם גם היא ברשימה.',eFirst:'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.',
  eClass:'קוד הכיתה לא נכון. בדקו שוב מול הלוח.',eRoster:'השם הזה לא ברשימת הכיתה. בדקו את השם ואת האות, או בקשו מהמורה.',
  eTaken:'מישהו כבר נרשם בשם הזה. אם זה אתם, הקישו "כבר נרשמתי". אם יש בכיתה שני ילדים בשם הזה, בקשו מהמורה.',
  a2h:'בוחרים קוד סודי',a2t:'4 ספרות שרק אתם יודעים. לא הקוד של הטלפון!',codeL:'הקוד הסודי שלי (4 ספרות)',code2L:'שוב את אותו הקוד',
@@ -190,7 +192,7 @@ export function mount(root,o){
  /* the name: two fields side by side (first name; one letter of the surname), and on A1 the name as it will appear */
  /* the whole name is at most 20 characters on the server (app.name_ok), " כ." included: the first name 17 at most */
  const nrow=as=>{const w=whoName(st.n,st.l,st.needL);
-  return`<div class="si-nrow"><div class="si-f si-fn"><label for="si-n">${T.firstL}</label><input id="si-n" data-sin="n" value="${esc(st.n)}" autocomplete="off" maxlength="17" aria-describedby="si-n-h"></div><div class="si-f si-lt"><label for="si-l">${T.letterL}</label><input id="si-l" data-sin="l" value="${esc(st.l)}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2" aria-label="${T.letterA}" ${st.needL?'aria-required="true"':''} aria-describedby="si-n-h"></div></div><span class="si-hint" id="si-n-h">${sameScript(w.f,w.l)?T.nameH:T.eScript}</span>${as?`<p class="si-as" ${w.f?'':'hidden'}>${T.asIs}<b><bdi>${esc(w.n)}</bdi></b></p>`:''}`};
+  return`<div class="si-nrow"><div class="si-f si-fn"><label for="si-n">${T.firstL}</label><input id="si-n" data-sin="n" value="${esc(st.n)}" autocomplete="off" maxlength="17" aria-describedby="si-n-h"></div><div class="si-f si-lt"><label for="si-l">${T.letterL}</label><input id="si-l" data-sin="l" value="${esc(st.l)}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2" aria-label="${T.letterA}" ${st.needL?'aria-required="true"':''} aria-describedby="si-n-h"></div></div><span class="si-hint" id="si-n-h">${!sameScript(w.f,w.l)?T.eScript:st.needL?T.nameH:T.nameHopt}</span>${as?`<p class="si-as" ${w.f?'':'hidden'}>${T.asIs}<b><bdi>${esc(w.n)}</bdi></b></p>`:''}`};
  const field=(id,label,hint,val,attrs='')=>`<div class="si-f"><label for="si-${id}">${label}</label>${hint?`<span class="si-hint" id="si-${id}-h">${hint}</span>`:''}<input id="si-${id}" data-sin="${id}" value="${esc(val)}" autocomplete="off" ${hint?`aria-describedby="si-${id}-h"`:''} ${attrs}></div>`;
  /* a code never goes into the screen's HTML (a string that may outlive the screen): the fields and boxes are drawn empty
     and filled through the DOM (fill) */
@@ -241,7 +243,10 @@ export function mount(root,o){
  const fail=(msg,scr,fid)=>{st.busy=false;st.err=msg;if(scr&&scr!==st.scr){to(scr,true,fid)}else{if(fid)focusId=fid;draw()}};
  /* the class takes first name + letter and the name sent was not in that form: back to the name, the letter field asked
     for, everything else kept (the server says so only once the class code is right) */
- const nameForm=(r,scr)=>{if(r.form==='first_initial'){st.needL=true;st.needLc=normC(st.c)}return fail(st.needL&&!st.l?T.eLetter:T.eForm,scr,st.needL&&!st.l?'l':'n')};
+ /* form 'first' (a class of first names): the name goes without the letter; the message says so */
+ const nameForm=(r,scr)=>{if(r.form==='first_initial'){st.needL=true;st.needLc=normC(st.c)}
+  if(r.form==='first')return fail(T.eFirst,scr,st.l?'l':'n');
+  return fail(st.needL&&!st.l?T.eLetter:T.eForm,scr,st.needL&&!st.l?'l':'n')};
  const nm=()=>whoName(st.n,st.l,st.needL).n;
  const flowDone=()=>{st.busy=false;wipe()};
  /* the back arrow: the screen before this one in its flow (what was typed is kept) */
@@ -328,7 +333,7 @@ export function mount(root,o){
   if(id==='c')st.needL=!!st.needLc&&normC(el.value)===st.needLc;
   st[id]=el.value;
   if(id==='n'||id==='l'){const w=whoName(st.n,st.l,st.needL),as=root.querySelector('.si-as'),h=root.querySelector('#si-n-h');
-   if(as){as.hidden=!w.f;as.querySelector('bdi').textContent=w.n}if(h)h.textContent=sameScript(w.f,w.l)?T.nameH:T.eScript}};
+   if(as){as.hidden=!w.f;as.querySelector('bdi').textContent=w.n}if(h)h.textContent=!sameScript(w.f,w.l)?T.eScript:st.needL?T.nameH:T.nameHopt}};
  const onFocus=e=>{const id=e.target.dataset&&e.target.dataset.sin;if(id)focusId=id};
  const onKey=e=>{if(e.key!=='Enter'||!e.target.dataset||!e.target.dataset.sin)return;e.preventDefault();const b=root.querySelector('.si-bar .wi-btn--block:not([disabled])');if(b)b.click()};
  /* the page is left (a link, Back, closing the tab) or hidden for a minute: every secret is forgotten and the flow starts
