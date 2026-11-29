@@ -470,16 +470,16 @@ html.ds .map .isl.cur .tag{background:linear-gradient(#FFE58A,#FFC21F);border:2p
 html.ds .map .isl.cur .tag b{color:#fff;-webkit-text-stroke:1.5px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
 html.ds .map .isl.cur .tag small{color:var(--wi-navy-900)}
 html.ds .map .mapttl{display:none}
-html.ds.wi-hub .map .maphead{position:sticky;top:0;z-index:5;min-block-size:64px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:var(--wi-s3);padding:var(--wi-s2) var(--wi-s3)}
-html.ds.wi-hub .map .maphead .mb,html.ds.wi-hub .map .maphead .tr{display:none}
-html.ds.wi-hub .map .mapttl{display:block;position:absolute;left:50%;top:var(--wi-s3);margin:0;padding:6px 18px;background:var(--wi-navy-900);border:2px solid var(--wi-gold);border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:translateX(-50%) skewX(-12deg);
+html.ds.wi-hub .map:not(.mmap) .maphead{position:sticky;top:0;z-index:5;min-block-size:64px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:var(--wi-s3);padding:var(--wi-s2) var(--wi-s3)}
+html.ds.wi-hub .map:not(.mmap) .maphead .mb,html.ds.wi-hub .map:not(.mmap) .maphead .tr{display:none}
+html.ds.wi-hub .map:not(.mmap) .mapttl{display:block;position:absolute;left:50%;top:var(--wi-s3);margin:0;padding:6px 18px;background:var(--wi-navy-900);border:2px solid var(--wi-gold);border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:translateX(-50%) skewX(-12deg);
  font:800 var(--wi-fs-lg)/1.2 var(--wi-font-ui);color:var(--wi-text);-webkit-text-stroke:1px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
-html.ds.wi-hub .map .subjpill{position:absolute;z-index:6;top:var(--wi-s2);inset-inline-start:var(--wi-s3);inset-inline-end:auto;inline-size:48px;block-size:48px;min-inline-size:48px;padding:0;border-radius:50%;
+html.ds.wi-hub .map:not(.mmap) .subjpill{position:absolute;z-index:6;top:var(--wi-s2);inset-inline-start:var(--wi-s3);inset-inline-end:auto;inline-size:48px;block-size:48px;min-inline-size:48px;padding:0;border-radius:50%;
  background:var(--wi-navy-800);border:2px solid var(--wi-line);box-shadow:0 3px 0 var(--wi-scrim);display:grid;place-items:center;color:var(--wi-text)}
-html.ds.wi-hub .map .subjpill span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* "מקצועות" stays its name */
-html.ds.wi-hub .map .subjpill .ico{inline-size:26px;block-size:26px;stroke:currentColor}
-html.ds.wi-hub .map .maphead .sign.total{position:static;order:2;transform:none;margin:0;inset:auto;inline-size:auto;flex:none}
-html.ds.wi-hub .map .maphead{justify-content:flex-end}   /* the chip at the left; the back and the title are placed on their own */
-html.ds.wi-hub .map .wd{display:none}
-html.ds.wi-hub .map .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}   /* a compact chip beside the centred title */
-@media (max-width:380px){html.ds.wi-hub .map .mapttl{padding:6px 12px;font-size:20px}}   /* 360 wide: the title clear of the chip */
+html.ds.wi-hub .map:not(.mmap) .subjpill span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* "מקצועות" stays its name */
+html.ds.wi-hub .map:not(.mmap) .subjpill .ico{inline-size:26px;block-size:26px;stroke:currentColor}
+html.ds.wi-hub .map:not(.mmap) .maphead .sign.total{position:static;order:2;transform:none;margin:0;inset:auto;inline-size:auto;flex:none}
+html.ds.wi-hub .map:not(.mmap) .maphead{justify-content:flex-end}   /* the chip at the left; the back and the title are placed on their own */
+html.ds.wi-hub .map:not(.mmap) .wd{display:none}
+html.ds.wi-hub .map:not(.mmap) .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}   /* a compact chip beside the centred title */
+@media (max-width:380px){html.ds.wi-hub .map:not(.mmap) .mapttl{padding:6px 12px;font-size:20px}}   /* 360 wide: the title clear of the chip */
