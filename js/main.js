@@ -26,7 +26,7 @@ import {extraGame,extraOn,initExtra,extraRow,partsOf} from './extra.js';
 const LEVELS={sling,listen,read,bridge};
 const BGFIT={sling:'bottom',listen:'bottom',read:'bottom',bridge:'bridge'};
 let level=null,V={name:''},navId=0;
-const go=h=>{byGo=true;if(location.hash==='#'+h)route();else location.hash=h};
+const go=h=>{byGo=true;if(location.hash==='#'+h){byGo=goBack=false;route()}else location.hash=h};   // the same address: drawn again at once, no move, so the next one starts clean (review of #192)
 /* the move between screens with the new look (docs/UI_AUDIT.md, step 1; css/ds.css .wi-mv): the screen slides in from
    the inline end going forward, from the other side going back (a back button, the subjects pill, the phone's Back),
    a 120 ms crossfade with reduced motion or the game's calm mode. A class on #view, not the View Transitions API: its
@@ -110,7 +110,7 @@ function map(){setBg('map','center');const who=(ST.NEW??false)&&!!S.u,tot=totalS
  const path=seq.map((p,k)=>{if(!k)return`M${p.x} ${yp(p)}`;const q=seq[k-1];return`C${q.x} ${((+yp(q)+ +yp(p))/2-2).toFixed(2)} ${p.x} ${((+yp(q)+ +yp(p))/2+2).toFixed(2)} ${p.x} ${yp(p)}`}).join('');
  view.innerHTML=`<section class="scr map${who?' who':''}" style="--iw:${iw.toFixed(1)}px">
   <header class="maphead${API&&S.u?' cls':''}"><button class="mb" data-a="nav" data-to="settings"><span class="rb t1">${spr('ic_gear','rbi')}</span><small>הגדרות</small></button>
-   <div class="sign total"><b>${star()}<span>${num(tot+' / '+MAX_STARS)}</span></b></div>
+   ${dsOn()?'<h2 class="mapttl">אנגלית</h2>':''}<div class="sign total"><b>${star()}<span>${num(tot+' / '+MAX_STARS)}</span></b></div>
    <span class="tr">${API&&S.u?`<button class="mb" data-a="nav" data-to="board"><span class="rb t3">${spr('trophy','rbi')}</span><small>טבלה</small></button>`:''}<button class="mb" data-a="nav" data-to="collection"><span class="rb t2">${spr('chest','rbi')}</span><small>האוסף</small></button></span></header>
   ${fin?`<div class="fin label${all?' all':''}" role="status">${spr(all?'crab_star':'crab_wave','fc bob')}<p>${all?`<b>כל הכבוד! סיימתם את כל האיים</b><small>כל ${num(MAX_STARS)} הכוכבים שלכם. אפשר לשחק שוב בכל שלב${API&&S.u?' ולצבור נקודות':''}</small>`
    :`<b>עברתם בכל האיים!</b><small><span class="nb">${MAX_STARS-tot===1?'חסר לכם עוד כוכב אחד':`חסרים לכם עוד ${num(MAX_STARS-tot)} כוכבים`}</span> <span class="nb">באיים שבמסגרת הצהובה</span></small>`}</p>${all?spr('trophy','ft'):`<span class="fs">${star()}<i>${num(tot+'/'+MAX_STARS)}</i></span>`}</div>`:''}
@@ -366,7 +366,7 @@ function teacher(){setBg('paper','center');const back=API&&!S.u?'login':'map';
 /* ---------- actions ---------- */
 const A={
  cardsave(){SND.tap();cardSave()},cardshare(){SND.tap();cardShare()},
- nav(d,el){SND.tap();if(el&&el.closest&&el.closest(BACKS))goBack=true;const to=up(d.to);if(d.force&&location.hash==='#'+to)route();else go(to)},
+ nav(d,el){SND.tap();if(el&&el.closest&&el.closest(BACKS))goBack=true;const to=up(d.to);if(d.force&&location.hash==='#'+to){byGo=goBack=false;route()}else go(to)},
  quit(){SND.tap();const m=location.hash.match(/(m?)play\/(\d+)/);go(m?(m[1]?'misland/':'island/')+m[2]:'map')},
  hint(){if(level&&level.hint){SND.tap();if(level.hint()===true)toast(HINT_NOTE,2800)}},   // the first hint in a level says what it costs
  locked(d,el){SND.bad();el.classList.remove('nope');void el.offsetWidth;el.classList.add('nope');const left=d.need-(d.m?M.mTotal():totalStars());toast(`עוד ${nst(left)} ${el.classList.contains('ball')?'והכדור שלכם':'והאי נפתח'}!<br>אוספים כוכבים בכל שלב שפתוח`,2600)},
@@ -409,7 +409,8 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest('input'))e.prev
 document.addEventListener('touchmove',e=>{if(e.target.closest('.lv canvas'))e.preventDefault()},{passive:false});
 
 /* ---------- router ---------- */
-function route(){navId++;if(HUBM&&typeof HUBM.leave==='function')HUBM.leave();   // the hub's loop ends with it (js/hub.js)
+function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hub',hubOn());   // css/ds-game.css: the map's header with the hub (docs/UI_AUDIT.md row 2)
+ if(HUBM&&typeof HUBM.leave==='function')HUBM.leave();   // the hub's loop ends with it (js/hub.js)
  if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
