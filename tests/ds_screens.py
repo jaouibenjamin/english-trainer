@@ -16,7 +16,8 @@ In Chrome, on this checkout's own server, every other address refused:
   - the English map (row 2): the islands' labels as slanted plates, the current one in gold; with the hub too (?hub=1)
     the shared header (the round back to the hub at the right, "אנגלית" in the plate, the stars chip at the left, none of
     them over another, at 360 and 430 wide), no collection or settings buttons and no dock (the hub has them); with the
-    new look but no hub the map keeps its buttons and dock; without the flag no title is drawn;
+    new look but no hub the map keeps its buttons and dock; the "here now" badge centred on the current island's plate
+    and whole on the screen at 360x740, 360x800, 390x844, 412x915 and 430x932; without the flag no title is drawn;
   - Beach Run's menu (row 7): the speed choices as the hub's slanted tiles with upright words, the chosen one gold, a tap
     changes the choice; "חזרה למשחק" as the round back at the top right (its words its name), leading to the game;
     without the flag, the old buttons and the pale pill."""
@@ -125,6 +126,16 @@ async def main():
             m = await pg.evaluate(MAP)
             check('the map with the new look but no hub: its buttons and its dock stay, no title plate', m['mb'] and m['dock'] and m['title'] is None, m)
             await c.close()
+            # the "here now" badge over the current island's plate: centred on the plate's slanted middle line (the plate is
+            # skewed -12deg about its centre, so its middle above the centre lies tan(12deg) x the height further right), and
+            # whole on the screen, at every size
+            HB = "(()=>{const h=document.querySelector('.map .isl.cur .tag .hb'),t=h&&h.parentElement;if(!h)return null;const a=h.getBoundingClientRect(),b=t.getBoundingClientRect();const k=Math.tan(12*Math.PI/180)*((b.top+b.bottom)/2-(a.top+a.bottom)/2);return {d:Math.round((a.left+a.right)/2-(b.left+b.right)/2-k),l:Math.round(a.left),r:Math.round(a.right),W:innerWidth,txt:h.textContent}})()"
+            for w, h in ((360, 740), (360, 800), (390, 844), (412, 915), (430, 932)):
+                c, pg, errs = await page(b, w=w, h=h)
+                await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl.cur .hb', timeout=8000); await pg.wait_for_timeout(800)
+                m = await pg.evaluate(HB)
+                check(f'{w}x{h} the map: the "here now" badge centred on its slanted plate (within 2 px), whole on the screen', m and abs(m['d']) <= 2 and m['l'] >= 0 and m['r'] <= m['W'], m)
+                await c.close()
             c, pg, errs = await page(b, query='?ds=0')
             await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl', timeout=8000)
             check('the map without the flag: no title element at all (the markup as before)', not (await pg.evaluate(MAP))['el'])
