@@ -254,7 +254,7 @@ def fresh():
         check('admin-wrap-legacy found deployed: the owner is told to delete it', 'delete admin-wrap-legacy' in out)
         t = db.psql("select c.name, (select string_agg(display_name, ',' order by display_name) from public.roster r where r.class_id = c.id), "
                     "(select count(*) from private.class_codes k where k.class_id = c.id) from public.classes c", user='supabase_admin')[0]
-        check('the class Trial, with its code lookup and the roster Test, Tester', t == [['Trial', 'Test,Tester', '1']], t)
+        check('the class Trial, with its code lookup and the roster of 8 made-up test names', t == [['Trial', 'Alpha,Bravo,Charlie,Delta,Echo,Foxtrot,Test,Tester', '1']], t)
         vs = db.psql("select secret from vault.secrets where name = 'wi_trial_class_code'", user='supabase_admin')[0]
         check('step 6 says what it decided', 'making it through admin-class' in out)
         check('the class code is in the Vault (found by name, called with named arguments, as the hosted Vault needs), and it is the one admin-class made', vs == [[fake.codes[0]]] if fake.codes else False, vs)
@@ -270,6 +270,14 @@ def fresh():
               and not [c for c in cli2 if c[:1] != ['link']] and len(fake.codes) == 1, (out2[-800:], fake.log[n_writes:], cli2))
         check('the second run leaves the pepper as it was', fake.secrets.get('PUPIL_PEPPER') == pep)
         check('the second run says where the code is (still in the Vault)', 'its code is in the Vault' in out2, out2[-600:])
+        # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
+        db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
+        r2b, _ = run(srv, fake)
+        out2b = r2b.stdout + r2b.stderr
+        ros = db.psql("select string_agg(display_name, ',' order by display_name), count(*) from public.roster", user='supabase_admin')[0]
+        check('a trial with only Test and Tester: the next run adds the six other made-up names and says so; codes and pepper untouched',
+              r2b.returncode == 0 and 'roster of Trial' in out2b and ros == [['Alpha,Bravo,Charlie,Delta,Echo,Foxtrot,Test,Tester', '8']]
+              and len(fake.codes) == 1 and fake.secrets.get('PUPIL_PEPPER') == pep, (ros, out2b[-500:]))
         db.psql("delete from vault.secrets where name = 'wi_trial_class_code'", user='supabase_admin')
         r4, _ = run(srv, fake)
         out4 = r4.stdout + r4.stderr
