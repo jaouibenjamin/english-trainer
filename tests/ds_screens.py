@@ -9,8 +9,11 @@ In Chrome, on this checkout's own server, every other address refused:
     as dark-glass circles, a gold ring when earned, the locked grey when not, an aqua ring on the one in the slingshot;
     at 360x740, 360x800, 390x844, 412x915 and 430x932 every ball is on the screen, none over another, each 44 px or more;
     choosing an earned ball still works;
-  - without the flag the collection is the old light paper, as before."""
-import asyncio, json, os, sys
+  - without the flag the collection is the old light paper, as before;
+  - Beach Run's menu (row 7): the speed choices as the hub's slanted tiles with upright words, the chosen one gold, a tap
+    changes the choice; "חזרה למשחק" as the round back at the top right (its words its name), leading to the game;
+    without the flag, the old buttons and the pale pill."""
+import asyncio, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import play as P
 from play import check, fails
@@ -68,6 +71,33 @@ async def main():
                 clash = [(i, j) for i in range(len(m['b'])) for j in range(i + 1, len(m['b'])) if m['b'][i]['l'] < m['b'][j]['r'] - 1 and m['b'][j]['l'] < m['b'][i]['r'] - 1 and m['b'][i]['t'] < m['b'][j]['b'] - 1 and m['b'][j]['t'] < m['b'][i]['b'] - 1]
                 check(f'{w}x{h}: every ball on the screen, none over another, each 44 px or more', inside and big and not clash, (inside, big, clash))
                 await c.close()
+            # ---- Beach Run's menu (its own page; WebGL by SwiftShader, as tests/run.py)
+            bg = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+            RUN = """(()=>{const t=[...document.querySelectorAll('.pace button')],a=document.querySelector('a.sm-btn[href="index.html"]'),cs=e=>getComputedStyle(e),ar=a.getBoundingClientRect();
+             return {tiles:t.map(x=>({on:x.classList.contains('on'),skew:getComputedStyle(x,'::before').transform,bg:getComputedStyle(x,'::before').backgroundImage,up:cs(x).transform})),
+              back:{w:Math.round(ar.width),h:Math.round(ar.height),round:cs(a).borderRadius,right:Math.round(innerWidth-ar.right),top:Math.round(ar.top),name:a.textContent.trim()}}})()"""
+            for q in ('?ds=1', '?ds=0'):
+                c2 = await bg.new_context(viewport={'width': 390, 'height': 844})
+                await c2.route('**/*', lambda r: r.fallback() if r.request.url.startswith(LOCAL) else r.abort())
+                await c2.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body='window.API_URL="";'))
+                pg2 = await c2.new_page(); e2 = []; pg2.on('pageerror', lambda e: e2.append(str(e)))
+                await pg2.goto(LOCAL + 'run.html' + q); await pg2.wait_for_selector('.pace button', timeout=15000); await pg2.wait_for_timeout(800)
+                m = await pg2.evaluate(RUN)
+                if q == '?ds=1':
+                    on = [x for x in m['tiles'] if x['on']]
+                    check('Beach Run\'s menu: the speed choices as slanted tiles (words upright), the chosen one gold, the others white',
+                          len(on) == 1 and all(x['skew'].startswith('matrix(1, 0, -0.21') and x['up'] == 'none' for x in m['tiles'])
+                          and '255, 229, 138' in on[0]['bg'] and all('255, 255, 255' in x['bg'] for x in m['tiles'] if not x['on']), m['tiles'])
+                    await pg2.locator('.pace button:not(.on)').first.click(); await pg2.wait_for_timeout(300)
+                    check('a tap on another speed chooses it', len([x for x in (await pg2.evaluate(RUN))['tiles'] if x['on']]) == 1 and await pg2.evaluate("document.querySelector('.pace button.on').getAttribute('aria-checked')") == 'true')
+                    check('"חזרה למשחק" as the round back at the top right (named by its words)', m['back']['w'] == 48 and m['back']['h'] == 48 and m['back']['round'] == '50%' and m['back']['right'] <= 16 and m['back']['top'] <= 24 and m['back']['name'] == 'חזרה למשחק', m['back'])
+                    await pg2.locator('a.sm-btn[href="index.html"]').click(); await pg2.wait_for_url(re.compile(r'/index\.html'), timeout=8000)
+                    check('it leads back to the game', '/index.html' in pg2.url)
+                else:
+                    check('Beach Run\'s menu without the flag: the old buttons and pill, as before', all(x['skew'] == 'none' for x in m['tiles']) and m['back']['round'] != '50%' and not e2, (m, e2[:2]))
+                await c2.close()
+            await bg.close()
+
             c, pg, errs = await page(b, query='?ds=0')
             m = await pg.evaluate("[getComputedStyle(document.querySelector('.coll .ball')).borderTopLeftRadius,getComputedStyle(document.querySelector('#bg .bgl.on')).backgroundImage]")
             check('without the flag: the old light collection (its bubbles, the paper background)', m[0] != '50%' and '/assets/bg/paper' in m[1], m)
