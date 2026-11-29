@@ -576,6 +576,10 @@ class Setup:
         # the grade by its id, read from this class, and only when no other class has it
         gline = (f"delete from private.grades g where g.id = '{gid}' and not exists (select 1 from public.classes c where c.grade_id = g.id);"
                  if gid and re.fullmatch(r'[0-9a-f-]{36}', gid) else '')
+        # while the cleanup runs, a second cancel (GitHub sends SIGTERM 7.5 s after SIGINT) is ignored, so the delete
+        # finishes and its line, "deleted" or "NOT deleted", is always printed
+        old_int = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         try:
             self.sql(f"""begin;
 do $$ begin
@@ -594,9 +598,10 @@ delete from public.classes where id = '{cid}' and name = {lit(name)};
 {gline}
 commit;""")
             self.say('  the throwaway class, its pupil, the pupil\'s sign-in user and the attempts are deleted')
-        except Exception as e:
+        except BaseException as e:
             cleanup_err = (str(e) if isinstance(e, Stop) else type(e).__name__)[:200]
         finally:
+            signal.signal(signal.SIGINT, old_int)
             signal.signal(signal.SIGTERM, old_term)
         del code
         if cut is not None:                          # cancelled: cleaned up, then the cancel goes on

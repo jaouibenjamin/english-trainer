@@ -73,6 +73,7 @@ class Fake:
         self.rt_pw = False       # the new sign-in user keeps a password (0013 could not remove it)
         self.rt_cancel = False   # the workflow is cancelled (SIGTERM to the tool) while the sign-in step waits
         self.child = None        # the tool's process during a run (setup_check's run())
+        self.rt_cancel2 = False  # and a second SIGTERM while the cleanup runs (GitHub sends it 7.5 s after SIGINT)
         self.vault_broken = False
         self.requests = []
         self.garbage = kw.get('garbage', False)
@@ -83,6 +84,9 @@ class Fake:
     def sql(self, q):
         if self.vault_broken and ('vault.create_secret(' in q or 'vault.update_secret(' in q):
             return 400, {'message': 'ERROR: the stand-in Vault is broken on purpose'}
+        if self.rt_cancel2 and 'private.delete_pupil' in q and self.child:
+            os.kill(self.child.pid, signal.SIGTERM)          # the second cancel, while the cleanup's request is under way
+            time.sleep(0.5)
         rows, err = self.db.psql(q, user='supabase_admin')
         if err and 'ERROR' in err:
             return 400, {'message': err.strip().splitlines()[-1]}
@@ -381,6 +385,11 @@ def fresh():
         fake.rt_cancel = False
         check('a cancel in the middle of step 8: the throwaway class is still deleted, then the run ends as cancelled',
               rc.returncode != 0 and 'cancelled: the throwaway class was deleted' in rc.stdout and rt_left() == [['0', '0', '0', '0', '0']], (rc.stdout[-400:], rt_left()))
+        fake.rt_cancel = fake.rt_cancel2 = True
+        rc2, _ = run(srv, fake)
+        fake.rt_cancel = fake.rt_cancel2 = False
+        check('a second cancel while the cleanup runs is ignored: the cleanup finishes and its line is printed',
+              rc2.returncode != 0 and 'cancelled: the throwaway class was deleted' in rc2.stdout and rt_left() == [['0', '0', '0', '0', '0']], (rc2.stdout[-400:], rt_left()))
         # the password Auth made is still there after the first sign-in
         fake.rt_pw = True
         rw, _ = run(srv, fake)
