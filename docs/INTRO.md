@@ -86,8 +86,18 @@ The platform is **ניצני אופק**. The closing title, "ברוכים הבא
   first 2.6 s are slowed and the rest sped up slightly so the turn lands on "ופתאום".
 - A share version for the teacher or a presentation (704 x 1280, the clips' native size, about 20 MB) is built the same
   way from a native-size master; it is not in the repo (too large, not played).
-- The player (`js/intro.js`) plays the light one by default, the full one only when the browser reports a 4G link with
-  data saving off (Safari reports nothing, so iPhones get the light one).
+- The player (`js/intro.js`, `films()`) chooses by the screen. The film fills it with `object-fit: contain`, so it
+  needs (drawn width) x (device pixel ratio) pixels across.
+  - The tiers are a small table in `js/intro.js`, `TIERS`, best first: [the screen's pixels at least, file]. Adding
+    or removing a tier is one line, and a tier whose file is empty is skipped. The designer fixes the list. Today it
+    is 900 → the 1080 film, 600 → the 720 film (both empty until the designer's art PR lands them), 0 → 540.
+  - The choice is the first tier the screen reaches, then every smaller one, then light.
+  - The connection lowers this only when the browser says it is slow (2g, 3g) or data saving is on: then light only.
+    A browser that says nothing (Safari, so every iPhone) gets what its screen wants. Before the owner's iPhone test
+    (2026-11-29), a browser that said nothing got the light film, which looked blurred on a 3x screen.
+  - A file that fails before the film plays hands over to the next one down, with the same tap.
+  - Nothing is fetched before the tap (`preload="none"`). On an iPhone the tap now costs about 8.4 MB (540), about
+    10 MB with the 720 film, instead of 2.6 MB. Slow or saved-data links still get 2.6 MB.
 - The sound starts with a 1 s fade-in (the school bell no longer jumps in at full level).
 - A hidden tab pauses the film; it goes on only when the child taps "watch" again. While it is open the rest of the
   page is inert; on close, focus goes back where it was.

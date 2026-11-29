@@ -51,6 +51,21 @@ def files_check():
     check('the film is H.264 at most 560 px wide with AAC at 44.1 or 48 kHz (a 96 kHz track crackled on phones, LESSONS 13), at most 40 s and under 9.5 MB', fmt_ok and size < 9.5 * 1024 * 1024, [size, list(st)])
     ls = os.path.getsize(os.path.join(ROOT, light))
     check('the light version is under 3.5 MB', ls < 3.5 * 1024 * 1024, ls)
+    # every film tier in js/intro.js TIERS that has its file (the designer's 720 / 1080 films once they land): the same rules
+    for px, f in re.findall(r"\[(\d+),'([^']+)'\]", js[js.index('const TIERS='):js.index('];', js.index('const TIERS='))]):
+        if f == film or not f.startswith('assets/'):
+            continue
+        p = os.path.join(ROOT, f)
+        listed = os.path.isfile(p) and rows.get(f, [None] * 6)[5] == hashlib.sha256(open(p, 'rb').read()).hexdigest()
+        try:
+            pr = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,channels,sample_rate,width:format=duration', '-of', 'json', p], capture_output=True, text=True).stdout)
+            st = {x['codec_name']: x for x in pr['streams']}
+            ok_f = 'h264' in st and st.get('aac', {}).get('sample_rate') in ('44100', '48000') and st['h264'].get('width', 0) <= 1088 and float(pr['format']['duration']) <= 40
+        except Exception as e:
+            ok_f = False; st = str(e)
+        size = os.path.getsize(p) if os.path.isfile(p) else None
+        check(f'the film tier from {px} px ({f.split("/")[-1][:24]}...) exists, is listed with its sha256, H.264 at most 1088 px wide, AAC 44.1 or 48 kHz, at most 40 s, under 20 MB',
+              listed and ok_f and size and size < 20 * 1024 * 1024, [f, listed, size])
     return film
 
 
@@ -229,7 +244,7 @@ async def run(film):
             st = await pg.evaluate("(()=>{const v=document.querySelector('#wi-intro video');const c=document.querySelector('#wi-intro .wi-intro__cap');return {t:v.currentTime,muted:v.muted,cap:c.hidden?'':c.textContent}})()")
             check('a tap requests the film and plays it with sound', [u for u in seen if '.mp4' in u] and st['t'] > 0.5 and not st['muted'], st)
             mp4 = [u for u in seen if '.mp4' in u]
-            check('a browser that does not report its link (Safari, iPhones) gets the light film', mp4 and all('intro-light' in u for u in mp4), mp4)
+            check('a browser that does not report its link (Safari, iPhones) gets the film its screen wants, never the light one by default (here 1x: the 540 film)', mp4 and all('/intro.hf_' in u for u in mp4), mp4)
             check('while the film is open the rest of the page is inert', await pg.evaluate("[...document.body.children].filter(n=>n.id!=='wi-intro').every(n=>n.inert)"))
             check('"skip" stays on screen while the film plays', await pg.locator('#wi-intro .wi-intro__skip').is_visible())
             check('the narration shows as a live caption', st['cap'].startswith('הצלצול'), st['cap'])
@@ -261,7 +276,7 @@ async def run(film):
             await pg.add_init_script("Object.defineProperty(navigator,'connection',{get:()=>({saveData:false,effectiveType:'4g'})})")
             await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro'); await pg.locator('#wi-intro .wi-intro__play').tap(); await pg.wait_for_timeout(900)
             mp4 = [u for u in seen if '.mp4' in u]
-            check('on a fast link (4G, no data saving) the tap loads the full film', mp4 and all('/intro.hf_' in u for u in mp4), mp4)
+            check('on a fast link (4G, no data saving) the tap loads the film its screen wants (1x: the 540 film)', mp4 and all('/intro.hf_' in u for u in mp4), mp4)
             await ctx.close()
 
             ctx, pg, seen, errs = await page()
@@ -269,6 +284,59 @@ async def run(film):
             await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro'); await pg.locator('#wi-intro .wi-intro__play').tap(); await pg.wait_for_timeout(900)
             mp4 = [u for u in seen if '.mp4' in u]
             check('on a slow (3G) or saved-data connection the tap loads the light film only', mp4 and all('intro-light' in u for u in mp4), mp4)
+            await ctx.close()
+
+            # review of the owner's iPhone test: the film is chosen by the screen, the connection only lowers it when it is
+            # reported slow or data saving is on (js/intro.js films(); 'HD' stands for the 720 file until the art PR lands)
+            ctx, pg, seen, errs = await page()
+            await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro')
+            # a sample table with three tiers (what the designer may settle on: 1080 for 3x, 720 for 2x, then 540) and the real
+            # table as it is now; the owner's devices (2026-11-29): current Android phones and iPhone 14 and up
+            M = await pg.evaluate("""import('./js/intro.js').then(m=>{const out={};
+              const T=[[900,'T1080'],[600,'T720'],[0,'assets/al/intro/intro.hf_x.mp4']];
+              const name=u=>u==='T1080'?'1080':u==='T720'?'720':/intro-light/.test(u)?'light':'540';
+              const C={none:undefined,'4g':{effectiveType:'4g',saveData:false},odd:{},'3g':{effectiveType:'3g',saveData:false},'2g':{effectiveType:'2g',saveData:false},save:{effectiveType:'4g',saveData:true}};
+              const S={'360x800@3':[360,800,3],'412x915@2.625':[412,915,2.625],'360x740@2':[360,740,2],'393x852@3':[393,852,3],'430x932@3':[430,932,3],
+                       '390x844@3':[390,844,3],'390x844@2':[390,844,2],'390x844@1':[390,844,1],'1366x768@1':[1366,768,1],'768x1024@1.5':[768,1024,1.5]};
+              for(const [k,c] of Object.entries(C))for(const [sn,[w,h,d]] of Object.entries(S)){
+                out[k+' '+sn]=m.films({conn:c,w,h,dpr:d,tiers:T}).map(name).join('>');
+                out['real '+k+' '+sn]=m.films({conn:c,w,h,dpr:d}).map(name).join('>')}
+              return out})""")
+            want = {}
+            sample = {'360x800@3': '1080>720>540>light', '412x915@2.625': '1080>720>540>light', '360x740@2': '720>540>light', '393x852@3': '1080>720>540>light',
+                      '430x932@3': '1080>720>540>light', '390x844@3': '1080>720>540>light', '390x844@2': '720>540>light', '390x844@1': '540>light',
+                      '1366x768@1': '540>light', '768x1024@1.5': '720>540>light'}
+            for k in ('none', '4g', 'odd'):
+                for sn, v in sample.items():
+                    want[f'{k} {sn}'] = v
+                    want[f'real {k} {sn}'] = '540>light'   # the real table until the designer's files land (empty tiers are skipped)
+            for k in ('3g', '2g', 'save'):
+                for sn in sample:
+                    want[f'{k} {sn}'] = want[f'real {k} {sn}'] = 'light'
+            bad = {k: (M.get(k), v) for k, v in want.items() if M.get(k) != v}
+            check(f'the choice on the owner\'s devices ({len(sample)} screens, Android and iPhone, x 6 connections, a 3-tier sample table and the real one): connection absent, 4g or unknown -> by the screen; 2g, 3g or data saving -> light only; a tier without its file is skipped', not bad, dict(list(bad.items())[:6]))
+            await ctx.close()
+
+            ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, has_touch=True)
+            await ctx.route('**/*', lambda r: r.abort() if not r.request.url.startswith(f'http://127.0.0.1:{port}/') else (r.fulfill(body="window.API_URL='';", content_type='text/javascript') if r.request.url.split('?')[0].endswith('/config.js') else r.continue_()))
+            pg = await ctx.new_page(); seen = []; pg.on('request', lambda r: seen.append(r.url) if '.mp4' in r.url else None)
+            await pg.add_init_script("Object.defineProperty(navigator,'connection',{get:()=>undefined})")
+            await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro'); await pg.wait_for_timeout(900)
+            await pg.locator('#wi-intro .wi-intro__play').tap(); await pg.wait_for_timeout(1200)
+            js_ = open(os.path.join(ROOT, 'js', 'intro.js'), encoding='utf-8').read()
+            tiers = re.findall(r"\[(\d+),('[^']*'|FILM)\]", js_[js_.index('const TIERS='):js_.index('];', js_.index('const TIERS='))])
+            want1 = next((f.strip("'") for px, f in tiers if 1170 >= int(px) and f.strip("'")), 'FILM')
+            want1 = '/intro.hf_' if want1 == 'FILM' else want1.split('/')[-1]
+            first = seen[0] if seen else ''
+            check(f'a 3x phone that reports no connection (an iPhone): the tap loads the best film its screen wants first ({want1}), not the light one', first and want1 in first, seen[:3])
+            await ctx.close()
+
+            ctx, pg, seen, errs = await page()
+            await pg.route('**/intro.hf_*.mp4', lambda r: r.abort())
+            await pg.goto(base + '?ds=1&intro=1'); await pg.wait_for_selector('#wi-intro'); await pg.wait_for_timeout(900)
+            await pg.locator('#wi-intro .wi-intro__play').tap(); await pg.wait_for_timeout(2500)
+            st = await pg.evaluate("(()=>{const v=document.querySelector('#wi-intro video');return {src:v.currentSrc,t:v.currentTime,s:document.querySelector('#wi-intro').dataset.s}})()")
+            check('the 540 film fails to load: the same tap goes on with the light one, and it plays (no failure line)', 'intro-light' in st['src'] and st['t'] > 0.3 and st['s'] == 'film' and await pg.evaluate("document.querySelector('#wi-intro .wi-intro__fail').hidden"), st)
             await ctx.close()
 
             ctx, pg, seen, errs = await page()
