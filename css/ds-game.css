@@ -461,6 +461,7 @@ html.ds .coll .ball .lk{object-position:-9999px 0;background:url(../assets/al/ui
    character). Without the hub the map keeps its buttons and its dock. */
 html.ds .map .isl .tag{transform:skewX(-12deg);border-radius:6px;background:#FFFFFF;background-image:linear-gradient(#FFFFFF,#D9E6F7);border:2px solid var(--wi-navy-900);box-shadow:0 3px 0 var(--wi-scrim);color:var(--wi-navy-900);border-image:none}
 html.ds .map .isl .tag>*{transform:skewX(12deg)}
+html.ds .map .isl .tag>.hb{transform:translateX(-50%) skewX(12deg)}   /* the "here now" badge keeps game.css's centring */
 html.ds .map .isl .tag b{color:var(--wi-navy-900);font-weight:900}
 html.ds .map .isl .tag small{color:var(--wi-ink-2)}
 html.ds .map .isl.locked .tag{background:var(--wi-navy-800);background-image:none;border:2px solid var(--wi-locked-line);box-shadow:0 2px 0 var(--wi-scrim);color:var(--wi-text-dim)}
