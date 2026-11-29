@@ -69,6 +69,9 @@ const T={
  regDone:'נרשמתם!',regDoneT:'המכשיר הזה יזכור אתכם. אם תשכחו את הקוד, התמונות יעזרו.',go:'יוצאים לדרך',
  bh:'נכנסים',enter:'כניסה',ePin:'השם או הקוד לא נכונים. נסו שוב.',
  e1h:'שכחתם את הקוד? זה קורה.',e2h:'התמונות הסודיות, לפי הסדר',
+ // why the code and the pictures (docs/SIGNIN.md, the designer's, 29.11; on the teacher-review list)
+ a2why:'עם הקוד הזה נכנסים למשחק, מכל מחשב או טלפון.',a3why:'אם תשכחו את הקוד, שתי התמונות יוכיחו שזה אתם.',
+ a3why2:'בחרו תמונות שתזכרו, ואל תגלו אותן לאף אחד.',e2why:'הקישו על שתי התמונות שבחרתם בהרשמה. כך נדע שזה אתם.',
  e2wrong:'לא התאים. קחו רגע לחשוב על הסדר ונסו שוב.',e2end:'הפעם התמונות לא עבדו. המורה תעזור לכם עם קוד חדש.',
  e2month:'כבר החלפתם קוד החודש. המורה תעזור לכם עם קוד חדש.',e2paused:'היום אי אפשר לשחזר עם תמונות. המורה תעזור לכם עם קוד חדש, או נסו מחר.',
  gotOtc:'קיבלתי קוד מהמורה',e3h:'הקוד מהמורה',otcL:'6 ספרות',eOtc:'הקוד לא נכון או שפג תוקפו. בקשו מהמורה קוד חדש.',
@@ -220,15 +223,15 @@ export function mount(root,o){
    <button type="button" class="wi-btn wi-btn--quiet" data-si="start" data-f="rec">${T.forgot}</button>
    ${o.trial?`<a class="wi-btn wi-btn--quiet si-trial" href="?new=0#login">${T.trial}</a>`:''}</div>`,
   a1:()=>`${top()}${head(T.a1h)}<div class="si-mid">${field('c',T.classL,T.classH,st.c,'dir="ltr" class="si-en" autocapitalize="characters" maxlength="16"')}${nrow(true)}${err()}</div>${bar(T.next,'a1')}`,
-  a2:()=>`${top()}${head(T.a2h)}<div class="si-mid"><p class="si-txt">${T.a2t}</p>${code('p',T.codeL,4,st.p)}${code('p2',T.code2L,4,st.p2)}${err()}${keypad()}</div>${bar(T.next,'a2',st.p.length===4&&st.p2.length===4)}`,
-  a3:()=>`${top()}${head(T.a3h)}<button type="button" class="wi-btn wi-btn--quiet si-names" data-si="names" aria-pressed="${st.names}">${st.names?T.namesOn:T.namesOff}</button>${slots(st.pics)}<p class="si-hint si-c">${st.hint?esc(st.hint):T.a3hint}</p><div class="si-mid">${grid(false)}</div>${bar(T.next,'a3',st.pics.length===2)}`,
+  a2:()=>`${top()}${head(T.a2h)}<div class="si-mid"><p class="si-txt">${T.a2t}</p><p class="si-txt si-why">${T.a2why}</p>${code('p',T.codeL,4,st.p)}${code('p2',T.code2L,4,st.p2)}${err()}${keypad()}</div>${bar(T.next,'a2',st.p.length===4&&st.p2.length===4)}`,
+  a3:()=>`${top()}${head(T.a3h)}<p class="si-txt si-why">${T.a3why}</p><p class="si-txt si-why si-tall">${T.a3why2}</p><button type="button" class="wi-btn wi-btn--quiet si-names" data-si="names" aria-pressed="${st.names}">${st.names?T.namesOn:T.namesOff}</button>${slots(st.pics)}<p class="si-hint si-c">${st.hint?esc(st.hint):T.a3hint}</p><div class="si-mid">${grid(false)}</div>${bar(T.next,'a3',st.pics.length===2)}`,
   a4:()=>{const[a,b]=st.pics.map(P);return`${top()}${head(T.a4h)}<div class="si-mid si-center">${slots(st.pics,false,true)}<p class="si-pair">${T.pair(a.he,b.he)}</p><p class="si-txt si-c">${T.a4say}</p><p class="si-txt si-c">${T.a4t}</p></div>${bar(T.a4b,'a4')}`},
   a5:()=>`${top()}${head(T.a5h)}<p class="si-txt">${T.a5t}</p>${slots(st.rec)}${err()}<div class="si-mid">${grid(true)}</div>${bar(T.next,'a5',st.rec.length===2)}`,
   done:()=>`<div class="si-mid si-center"><h2 class="si-h si-c" tabindex="-1">${st.flow==='rec'?T.recDone:T.regDone}</h2><p class="si-txt si-c">${st.flow==='rec'?T.recDoneT:T.regDoneT}</p></div>${bar(T.go,'go')}`,
   b:()=>`${top()}${head(T.bh)}<div class="si-mid">${field('c',T.classL,'',st.c,'dir="ltr" class="si-en" autocapitalize="characters" maxlength="16"')}${nrow(false)}${code('p',T.codeL,4,st.p)}${err()}${keypad()}
    <button type="button" class="wi-btn wi-btn--quiet si-link" data-si="start" data-f="rec">${T.forgot}</button></div>${bar(T.enter,'b')}`,
   e1:()=>`${top()}${head(T.e1h)}<div class="si-mid">${field('c',T.classL,'',st.c,'dir="ltr" class="si-en" autocapitalize="characters" maxlength="16"')}${nrow(false)}${err()}</div>${bar(T.next,'e1')}`,
-  e2:()=>`${top()}${head(T.e2h)}${slots(st.proof,true)}${err()}<div class="si-mid">${st.closed?'':grid(true)}
+  e2:()=>`${top()}${head(T.e2h)}<p class="si-txt si-why">${T.e2why}</p>${slots(st.proof,true)}${err()}<div class="si-mid">${st.closed?'':grid(true)}
    <button type="button" class="wi-btn wi-btn--quiet si-link" data-si="otc">${T.gotOtc}</button></div>${st.closed?'':bar(T.next,'e2',st.proof.length===2)}`,
   e3:()=>`${top()}${head(T.e3h)}<div class="si-mid">${code('otc',T.otcL,6,st.otc)}${err()}${keypad()}</div>${bar(T.next,'e3',st.otc.length===6)}`
  };
