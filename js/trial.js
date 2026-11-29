@@ -17,6 +17,11 @@ const PITZI='assets/al/pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204
 export function ask(){
  try{if(sessionStorage.getItem('wi_new_ask')!=='1')return}catch(e){return}
  if(document.getElementById('wi-trial-ask')||!document.body)return;
+ /* the welcome film is open (js/dsflag.js, js/intro.js: html.wi-intro-open): it makes everything added to the page inert,
+    and this would make the film inert in turn, so neither could be tapped (the owner's first try, 29.11; an automated
+    browser never sees it, the film skips navigator.webdriver). The question waits for the film to close: dsflag says
+    'wi-intro-closed' also when the film never came (its 4 s fallback), so the question is never lost */
+ if(document.documentElement.classList.contains('wi-intro-open')){addEventListener('wi-intro-closed',()=>setTimeout(ask,0),{once:true});return}
  /* its look: css/ds.css (wi- classes and tokens only, nothing outside them) and css/trial.css. The screen covers the page
     at once (navy, inline), so nothing behind it can be seen or tapped while they load */
  for(const h of['css/ds.css','css/trial.css'])if(!document.querySelector(`link[href="${h}"]`)){const l=document.createElement('link');l.rel='stylesheet';l.href=h;document.head.appendChild(l)}
@@ -33,11 +38,16 @@ export function ask(){
  const made=[];
  const hush=c=>{if(c===d||c.inert||c.hasAttribute('inert'))return;try{c.inert=true;c.setAttribute('inert','');made.push(c)}catch(e){}};
  for(const c of Array.from(document.body.children))hush(c);
- let mo=null;try{mo=new MutationObserver(rs=>{for(const r of rs)for(const n of r.addedNodes)if(n.nodeType===1&&n.parentNode===document.body)hush(n)});mo.observe(document.body,{childList:true})}catch(e){}
  /* keys pressed on the screen do not reach the page's own key handlers (the Beach Run listens on window); the buttons
     still take them (nothing is prevented) */
  const KEYS=['keydown','keyup','keypress'],keys=e=>{if(d.contains(e.target))e.stopImmediatePropagation()};
  for(const t of KEYS)window.addEventListener(t,keys,true);
+ /* the film can still come after the question opened (a slow line: intro.js after dsflag's 4 s fallback, review of #154):
+    the question steps aside (wi_new_ask kept) and asks again when the film closes. What it made inert stays inert under
+    the film (the film skips what is inert already) and is given back on 'wi-intro-closed', before the question comes back */
+ let mo=null;const aside=()=>{if(mo)mo.disconnect();for(const t of KEYS)window.removeEventListener(t,keys,true);d.remove();
+  addEventListener('wi-intro-closed',()=>{for(const c of made){try{c.inert=false;c.removeAttribute('inert')}catch(e){}}setTimeout(ask,0)},{once:true})};
+ try{mo=new MutationObserver(rs=>{for(const r of rs)for(const n of r.addedNodes)if(n.nodeType===1&&n.parentNode===document.body){if(n.id==='wi-intro')return aside();hush(n)}});mo.observe(document.body,{childList:true})}catch(e){}
  const done=()=>{stay.disabled=go.disabled=true;try{sessionStorage.removeItem('wi_new_ask')}catch(e){}for(const t of KEYS)window.removeEventListener(t,keys,true)};
  go.addEventListener('click',()=>{done();try{localStorage.setItem('wi_new','1')}catch(e){}location.reload()});
  stay.addEventListener('click',()=>{done();if(mo)mo.disconnect();
