@@ -519,14 +519,29 @@ class Setup:
         del keys
         if not pub:
             raise Stop('the project has no publishable key to call the functions with. Next: tell the lead')
+        # leftovers of an earlier run that was stopped half-way (a killed job): reported, never deleted by name here
+        left = self.rows(f"""select c.name from public.classes c join private.grades g on g.id = c.grade_id
+            where g.label = '{self.RT_GRADE}' and c.name like 'roundtrip %' and c.kind = 'class'
+              and not exists (select 1 from public.teachers t where t.class_id = c.id) order by c.name""")
+        for r in left:
+            self.say(f'  a throwaway class of an earlier run is still there: {r["name"]}')
+            self.manual.append(f'a throwaway class of an earlier round trip is left: "{r["name"]}". Delete it by hand: '
+                               'docs/owner/DAY0.md, "Round-trip leftovers"')
+        st = (self.rows('select pic_count, pic_choices from private.settings') or [{}])[0]
+        n, m = int(st.get('pic_count') or 0), int(st.get('pic_choices') or 0)
+        if not (1 <= n <= m):
+            raise Stop(f'the picture settings are {n} of {m}: no sign-up could pass. Next: tell the lead')
+        pics, new_pics = list(range(1, n + 1)), list(range(m, m - n, -1))   # as the settings allow, two different sets
+        t0 = self.one('select now()::text as t')
         name = 'roundtrip ' + os.urandom(3).hex()
         code, cid = self.admin_class({'action': 'create', 'name': name, 'grade': self.RT_GRADE})
-        failed = None
+        failed, pw_ok, err, gid = None, None, None, None
         try:
-            self.sql(f"update public.classes set roster_only = false, name_form = 'first' where id = '{cid}'")
-            steps = [('register', 'pupil-register', {'class_code': code, 'name': 'Roundtrip', 'code': '4827', 'pictures': [3, 11]}),
+            self.sql(f"update public.classes set roster_only = false, name_form = 'first' where id = '{cid}' and name = {lit(name)}")
+            gid = self.one(f"select grade_id::text as g from public.classes where id = '{cid}' and name = {lit(name)}")
+            steps = [('register', 'pupil-register', {'class_code': code, 'name': 'Roundtrip', 'code': '4827', 'pictures': pics}),
                      ('sign in', 'pupil-login', {'class_code': code, 'name': 'Roundtrip', 'code': '4827'}),
-                     ('I forgot my code', 'pupil-recover', {'class_code': code, 'name': 'Roundtrip', 'pictures': [3, 11], 'new_code': '5938', 'new_pictures': [7, 2]})]
+                     ('I forgot my code', 'pupil-recover', {'class_code': code, 'name': 'Roundtrip', 'pictures': pics, 'new_code': '5938', 'new_pictures': new_pics})]
             head = {'apikey': pub, **({'authorization': f'Bearer {pub}'} if pub.startswith('eyJ') else {})}
             for label, fn, body in steps:
                 s, j = self.http('POST', f'{self.a.project_url}/functions/v1/{fn}', body, head)
@@ -541,21 +556,59 @@ class Setup:
                     word = j.get('e') if isinstance(j.get('e'), str) and re.fullmatch(r'[a-z]{1,12}', j.get('e')) else '-'
                     failed = f'{label} (HTTP {s}, answer {word})'
                     break
-        finally:
+                if fn == 'pupil-register':
+                    # 0013: the password Auth made for the new user is gone once it is linked (yes or no, nothing else)
+                    pw_ok = self.one(f"""select coalesce(bool_and(u.encrypted_password is null), false) as v from public.pupils p
+                        join auth.users u on u.id = p.auth_user_id where p.class_id = '{cid}'""") is True
+                    self.say(f'  the sign-in user holds no password: {"yes" if pw_ok else "no"}')
+        except Exception as e:                       # a stop or an unexpected error: the cleanup below still runs
+            err = str(e) if isinstance(e, Stop) else type(e).__name__
+        # the cleanup deletes only this run's class: it checks first that cid is the class made just now (its name,
+        # a real class, no teacher), else nothing is deleted at all
+        cleanup_err = None
+        # the grade by its id, read from this class, and only when no other class has it
+        gline = (f"delete from private.grades g where g.id = '{gid}' and not exists (select 1 from public.classes c where c.grade_id = g.id);"
+                 if gid and re.fullmatch(r'[0-9a-f-]{36}', gid) else '')
+        try:
             self.sql(f"""begin;
+do $$ begin
+  if not exists (select 1 from public.classes c where c.id = '{cid}' and c.name = {lit(name)} and c.kind = 'class'
+                   and not exists (select 1 from public.teachers t where t.class_id = c.id)) then
+    raise exception 'not the round trip class: nothing deleted';
+  end if;
+end $$;
 select private.delete_pupil(p.id, p.class_id, null) from public.pupils p
  where p.class_id = '{cid}' or p.class_id in (select limbo_id from private.limbo where class_id = '{cid}');
 delete from private.auth_attempts where class_id = '{cid}';
 delete from private.auth_buckets where class_id = '{cid}';
 delete from private.auth_lock_events where class_id = '{cid}';
-delete from public.classes where id = '{cid}' or id in (select limbo_id from private.limbo where class_id = '{cid}');
-delete from private.grades g where g.label = '{self.RT_GRADE}' and not exists (select 1 from public.classes c where c.grade_id = g.id);
+delete from public.classes where id in (select limbo_id from private.limbo where class_id = '{cid}');
+delete from public.classes where id = '{cid}' and name = {lit(name)};
+{gline}
 commit;""")
             self.say('  the throwaway class, its pupil, the pupil\'s sign-in user and the attempts are deleted')
-            del code
+        except Exception as e:
+            cleanup_err = (str(e) if isinstance(e, Stop) else type(e).__name__)[:200]
+        del code
+        # a sign-in user Auth made that never got linked (a failure after the user was made) is not reached by the
+        # cleanup; it is counted, not deleted (a pupil signing in at this very moment could own it)
+        stray = self.one(f"""select count(*) as n from auth.users u where u.email like 'p-%@pupils.invalid' and u.created_at >= '{t0}'::timestamptz
+            and not exists (select 1 from public.pupils p where p.auth_user_id = u.id)""") if not cleanup_err else None
+        note = f' ({stray} unlinked pupil sign-in user(s) made during the round trip were left: they open nothing; tell the lead)' if stray else ''
+        if stray:
+            self.manual.append(note.strip(' ()'))
+        if cleanup_err:
+            raise Stop(f'the throwaway class "{name}" could not be deleted ({cleanup_err})'
+                       + (f'; before that the round trip failed at {failed}' if failed else '') + (f'; and: {err[:200]}' if err else '')
+                       + '. Next: send the lead this line, and delete the class by hand: docs/owner/DAY0.md, "Round-trip leftovers"')
+        if err:
+            raise Stop(f'the sign-in round trip stopped: {err[:300]}. The throwaway class was deleted{note}. Next: send the lead this line')
         if failed:
-            raise Stop(f'the sign-in round trip failed at {failed}: no pupil can sign in on this project yet. Next: send the lead '
+            raise Stop(f'the sign-in round trip failed at {failed}: no pupil can sign in on this project yet{note}. Next: send the lead '
                        'this line and the lines of Supabase -> Edge Functions -> pupil-* -> Logs from this minute (they hold no secret)')
+        if pw_ok is False:
+            raise Stop('the round trip passed, but the sign-in user still holds the password Auth made (0013 could not remove it), '
+                       f'so each sign-in would replace it{note}. Next: send the lead this line')
 
     def run(self):
         if self.a.confirm != CONFIRM:

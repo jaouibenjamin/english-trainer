@@ -68,6 +68,9 @@ class Fake:
         self.accept = {self.secret_key} if kw.get('legacy_refused') else {self.service, self.secret_key}
         self.codes, self.log = [], []
         self.rt, self.rt_tokens, self.rt_fail = {}, [], None      # the sign-in round trip (step 8): code -> class, tokens handed out
+        self.rt_hijack = None    # an id admin-class answers instead of the class it made (review of #157: the cleanup must refuse it)
+        self.rt_stray = False    # the login fails after Auth made a user it never linked
+        self.rt_pw = False       # the new sign-in user keeps a password (0013 could not remove it)
         self.vault_broken = False
         self.requests = []
         self.garbage = kw.get('garbage', False)
@@ -151,7 +154,7 @@ class Fake:
             if body.get('name', '').startswith('roundtrip '):        # step 8's throwaway class: made and deleted again
                 cid = self.db.psql(f"select private.class_create('{body['name']}', '{body['grade']}', '{secrets.token_hex(32)}')", user='supabase_admin')[0][0][0]
                 self.rt[code] = cid
-                return 200, {'ok': True, 'class_id': cid, 'class_code': code}
+                return 200, {'ok': True, 'class_id': self.rt_hijack or cid, 'class_code': code}
             self.codes.append(code)
             if body['action'] == 'rotate':
                 self.db.psql(f"select private.class_rotate('{body['class_id']}'::uuid, '{secrets.token_hex(32)}')", user='supabase_admin')
@@ -164,13 +167,21 @@ class Fake:
             fn = p.rsplit('/', 1)[1]
             if headers.get('apikey') != self.publishable or 'authorization' in headers:
                 return 401, {'message': 'the phone sends the publishable key as apikey only'}
+            if self.rt_stray and fn == 'pupil-login':
+                self.db.psql("insert into auth.users (email) values ('p-' || gen_random_uuid() || '@pupils.invalid')", user='supabase_admin')
+                return 500, {'ok': False, 'e': 'server'}
             if self.rt_fail == fn:
                 return 500, {'ok': False, 'e': 'server'}
+            n = int(self.db.psql('select pic_count from private.settings', user='supabase_admin')[0][0][0])
+            for k in ('pictures', 'new_pictures'):
+                if k in body and len(body[k]) != n:
+                    return 200, {'ok': False, 'e': 'input'}
             cid = self.rt.get(body.get('class_code'))
             if not cid:
                 return 200, {'ok': False, 'e': 'class'}
             if fn == 'pupil-register':           # what the real function leaves behind: a pupil, its sign-in user, an attempt
-                self.db.psql(f"""with u as (insert into auth.users (email) values ('p-' || gen_random_uuid() || '@pupils.invalid') returning id)
+                pw = "'$2a$10$kept'" if self.rt_pw else 'null'
+                self.db.psql(f"""with u as (insert into auth.users (email, encrypted_password) values ('p-' || gen_random_uuid() || '@pupils.invalid', {pw}) returning id)
                     insert into public.pupils (class_id, display_name, auth_user_id) select '{cid}', 'Roundtrip', id from u;
                     insert into private.auth_attempts (class_id, kind, outcome) values ('{cid}', 'register', 'ok')""", user='supabase_admin')
             elif not self.db.psql(f"select 1 from public.pupils where class_id = '{cid}'", user='supabase_admin')[0]:
@@ -297,6 +308,7 @@ def fresh():
         check('step 8: register, sign in and "I forgot my code" through the functions, each PASS, with the publishable key alone',
               all(f'  {x}: PASS' in out for x in ('register', 'sign in', 'I forgot my code')) and len(fake.rt) == 1, out[out.find('8. a sign-in'):][:400])
         check('step 8 leaves nothing: no throwaway class, pupil, grade, sign-in user or attempt', rt_left() == [['0', '0', '0', '0', '0']], rt_left())
+        check('step 8 says, yes or no only, that the new sign-in user holds no password (0013)', '  the sign-in user holds no password: yes' in out)
         check('step 8 shows no class code, session or device token (masked, never printed)', not [t for t in list(fake.rt) + fake.rt_tokens if t in out.replace('::add-mask::' + t, '')])
         n_writes = len(fake.log)
         r2, cli2 = run(srv, fake)
@@ -312,6 +324,45 @@ def fresh():
         check('a sign-in that fails in step 8 makes the run red: the step, its HTTP status and answer word, a Next line; still cleaned up',
               rf.returncode == 1 and '  register: PASS' in outf and '  sign in: FAIL' in outf and 'failed at sign in (HTTP 500, answer server)' in outf
               and 'Next:' in outf and rt_left() == [['0', '0', '0', '0', '0']], (outf[-600:], rt_left()))
+        # review of #157, blocker: admin-class answers with an id that is not the class it made (here the Trial's)
+        trial = db.psql("select id from public.classes where name = 'Trial'", user='supabase_admin')[0][0][0]
+        tstate = lambda: db.psql(f"select (select count(*) from public.roster where class_id = '{trial}'), (select count(*) from public.classes where id = '{trial}')", user='supabase_admin')[0]
+        before_t = tstate()
+        fake.rt_hijack = trial
+        rh, _ = run(srv, fake)
+        outh = rh.stdout + rh.stderr
+        fake.rt_hijack = None
+        check("admin-class answering another class's id: the cleanup checks it first and deletes nothing; the run is red and names the class left",
+              rh.returncode == 1 and 'could not be deleted' in outh and 'Round-trip leftovers' in outh
+              and tstate() == before_t, outh[-500:])
+        rn, _ = run(srv, fake)
+        outn = rn.stdout + rn.stderr
+        check('the next run reports the class left behind, does not delete it, and its own round trip still passes',
+              'a throwaway class of an earlier run is still there: roundtrip ' in outn and 'Round-trip leftovers' in outn and '  I forgot my code: PASS' in outn
+              and rt_left()[0][0] == '1', (outn[-500:], rt_left()))
+        db.psql("delete from public.pupils where display_name = 'Roundtrip'; delete from public.classes where name like 'roundtrip %'; "
+                "delete from private.grades where label = 'roundtrip'; delete from auth.users u where u.email like 'p-%' and not exists (select 1 from public.pupils p where p.auth_user_id = u.id); "
+                "delete from private.auth_attempts a where not exists (select 1 from public.classes c where c.id = a.class_id)", user='supabase_admin')
+        # the picture settings are read, not assumed
+        db.psql('update private.settings set pic_count = 3, pic_choices = 12', user='supabase_admin')
+        rp, _ = run(srv, fake)
+        db.psql('update private.settings set pic_count = 2, pic_choices = 20', user='supabase_admin')
+        check("the pictures follow the project's settings (3 of 12 here)", rp.returncode == 0 and '  I forgot my code: PASS' in rp.stdout, rp.stdout[-400:])
+        # a sign-in user Auth made and never linked: counted for the owner, not deleted
+        fake.rt_stray = True
+        rs, _ = run(srv, fake)
+        fake.rt_stray = False
+        strays = db.psql("select count(*) from auth.users u where u.email like 'p-%@pupils.invalid' and not exists (select 1 from public.pupils p where p.auth_user_id = u.id)", user='supabase_admin')[0]
+        check('an unlinked sign-in user left by a failure: the run is red, the owner is told the count, it is not deleted',
+              rs.returncode == 1 and 'unlinked pupil sign-in user' in rs.stdout and strays == [['1']], (rs.stdout[-500:], strays))
+        db.psql("delete from auth.users u where u.email like 'p-%@pupils.invalid' and not exists (select 1 from public.pupils p where p.auth_user_id = u.id)", user='supabase_admin')
+        # the password Auth made is still there after the first sign-in
+        fake.rt_pw = True
+        rw, _ = run(srv, fake)
+        fake.rt_pw = False
+        check('a sign-in user that keeps its password: "no", and the run is red with a Next line; still cleaned up',
+              rw.returncode == 1 and '  the sign-in user holds no password: no' in rw.stdout and 'still holds the password' in rw.stdout
+              and rt_left() == [['0', '0', '0', '0', '0']], (rw.stdout[-500:], rt_left()))
         # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
         db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
         r2b, _ = run(srv, fake)

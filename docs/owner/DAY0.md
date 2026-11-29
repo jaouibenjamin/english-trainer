@@ -248,3 +248,31 @@ first names only, never a surname, not even joined with a hyphen.
 
 If a run stops, the last lines say why and what to do next (`Next: …`). If unsure, send the lead only that line: it
 holds no secret.
+
+## Round-trip leftovers (only when a run says so)
+
+Step 8 of every `real` run makes a throwaway class `roundtrip <6 letters and digits>` in grade `roundtrip`, signs a
+made-up pupil in and out, and deletes it all again. The tool first checks that the class it is about to delete is
+exactly that class (its name, no teacher), so it can never delete the Trial or a real class. If a run was stopped
+half-way, or the delete was refused, the next run says `a throwaway class of an earlier run is still there:
+roundtrip …` and leaves it alone. Delete it by hand in Supabase → SQL editor, with the name the run printed, as one
+piece:
+
+```sql
+begin;
+select private.delete_pupil(p.id, p.class_id, null) from public.pupils p join public.classes c on c.id = p.class_id
+ where c.name = 'roundtrip 1a2b3c' and c.kind = 'class';
+delete from private.auth_attempts    where class_id in (select id from public.classes where name = 'roundtrip 1a2b3c' and kind = 'class');
+delete from private.auth_buckets     where class_id in (select id from public.classes where name = 'roundtrip 1a2b3c' and kind = 'class');
+delete from private.auth_lock_events where class_id in (select id from public.classes where name = 'roundtrip 1a2b3c' and kind = 'class');
+delete from public.classes c where c.name = 'roundtrip 1a2b3c' and c.kind = 'class'
+   and not exists (select 1 from public.teachers t where t.class_id = c.id);
+commit;
+```
+
+**Done when** `select count(*) from public.classes where name like 'roundtrip %';` shows `0`.
+
+Not checked offline (only a real run shows it): whether the Management API's SQL endpoint takes `begin; … commit;` in
+one request, and whether its role may run `private.delete_pupil` (which deletes the pupil's sign-in user). If either
+is refused, the run is red, says `could not be deleted` with the class name, and nothing is half deleted: the check
+that comes first stops every delete after it.
