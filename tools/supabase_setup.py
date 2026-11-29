@@ -212,10 +212,12 @@ class Setup:
                 want[k] = False
         google = cfg.get('external_google_enabled') is True
         has_id = bool(str(cfg.get('external_google_client_id') or '').strip())
+        has_secret = bool(str(cfg.get('external_google_secret') or '').strip())      # yes or no only, the value never
         self.say(f'  Google sign-in (for the teacher): {"on" if google else "off"}'
-                 + (f', client id {"set" if has_id else "MISSING"}' if google else ' (docs/owner/TEACHER.md switches it on)'))
-        if google and not has_id:
-            self.manual.append('Authentication → Google is on but has no client id: docs/owner/TEACHER.md, step T3')
+                 + (f', client id {"set" if has_id else "MISSING"}, secret {"set" if has_secret else "MISSING"}' if google
+                    else ' (docs/owner/TEACHER.md switches it on)'))
+        if google and not (has_id and has_secret):
+            self.manual.append('Authentication → Google is on but its client id or secret is missing: docs/owner/TEACHER.md, step T3')
         if not isinstance(cfg.get('rate_limit_verify'), int) or cfg['rate_limit_verify'] < RATE_VERIFY:
             want['rate_limit_verify'] = RATE_VERIFY
         diff = {k: v for k, v in want.items() if cfg.get(k) != v}

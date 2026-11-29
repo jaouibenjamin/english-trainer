@@ -4,7 +4,7 @@ The teacher signs in to `teacher.html` with her own Google account. Before that,
 Supabase must know Google, and her user must exist with her as the teacher of a class. This page does it for the
 **Trial** class first (made-up names only); her real class comes later (`docs/LIVE_STAGE.md` E8).
 
-**Never** paste the Google client secret, her password or a token into a chat, a note, an issue or a screenshot. Her
+**Never** paste the Google client secret, her password or a token into a chat, a note, an issue, a commit or a screenshot. Her
 email address goes only into the Google and Supabase dashboards, never into a workflow input (inputs are public).
 
 Steps marked 💻 are easier on a laptop; 📱 works on the phone.
@@ -15,6 +15,8 @@ Steps marked 💻 are easier on a laptop; 📱 works on the phone.
 
 1. https://console.cloud.google.com, signed in with **your own** Google account (never the school's, never anyone
    else's). Top bar → the project picker → **New project** → name `word-islands-auth` → **Create**, then select it.
+   It needs **no billing account**: if Google asks for a card or a billing account at any step, stop and tell the lead
+   (the owner's rule: free only).
 2. Menu → **APIs & Services** → **OAuth consent screen** (on newer pages: **Google Auth Platform**) → **Get started**:
    app name `ניצני אופק`, user support email: yours; audience: **External**; contact email: yours; agree; **Create**.
 3. **Audience** → **Test users** → **Add users** → her Google address → **Save**. The publishing status stays
@@ -27,10 +29,10 @@ Steps marked 💻 are easier on a laptop; 📱 works on the phone.
 
 1. **APIs & Services** → **Credentials** (or **Clients**) → **Create credentials / Create client** → **OAuth client ID**.
 2. Application type: **Web application**; name `supabase`.
-3. **Authorized redirect URIs** → **Add URI**, exactly (your project's ref is in `supabase/project_ref`; the
-   add-teacher run of T5 also prints this line as "Google sends her back to: …"):
+3. **Authorized redirect URIs** → **Add URI**, exactly this (the project's ref, `ibmhoqgpdbyfwrsnwqoy`, is public:
+   it is in `supabase/project_ref`; the add-teacher run of T5 prints the same line as "Google sends her back to: …"):
 
-   `https://<project ref>.supabase.co/auth/v1/callback`
+   `https://ibmhoqgpdbyfwrsnwqoy.supabase.co/auth/v1/callback`
 
    Authorized JavaScript origins: leave empty.
 4. **Create**. A window shows the **Client ID** and the **Client secret**. Keep that window open for T3.
