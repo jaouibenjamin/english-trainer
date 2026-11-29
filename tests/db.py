@@ -12,6 +12,9 @@ can run against a real project's REST API later (docs/BACKEND.md section 11 list
 Set-up and the "what is really in the table" checks use SQL as the owner. All names and codes are made up.
 Exit code 0 only when every check passed."""
 import secrets, json, os, sys, threading, time, uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+JLM = ZoneInfo('Asia/Jerusalem')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'db'))
 import pg
 
@@ -53,7 +56,21 @@ kid = lambda k: ('authenticated', uid(k))
 TEACHER1, TEACHER2, NOBODY = ('authenticated', T1), ('authenticated', T2), ('authenticated', STRAY)
 SERVER = ('service_role', None)
 NOW = int(time.time() * 1000)
-BASE = NOW - 40 * 3600 * 1000                 # answers are placed on a timeline that starts 40 hours ago
+
+
+def noon_base(now_ms):
+    """the latest Jerusalem noon at least 23 hours before now_ms (always an earlier day). The answers' timeline starts there and is at most
+    about two hours long, so it never crosses a Jerusalem midnight (the server counts days in Jerusalem: a run at 15:52
+    started the old "40 hours ago" timeline at 23:52 and split nine answers over two days), and it stays inside the
+    49-hour back-fill window (between 23 and 48 hours ago, 49 on the day the clocks go back)"""
+    lim = datetime.fromtimestamp(now_ms / 1000 - 23 * 3600, JLM)
+    noon = lim.replace(hour=12, minute=0, second=0, microsecond=0)
+    if noon > lim:
+        noon -= timedelta(days=1)
+    return int(noon.timestamp() * 1000)
+
+
+BASE = noon_base(NOW)                         # answers are placed on a timeline that starts at a Jerusalem noon
 
 
 def ans(n=1, minute=0, step_s=30, key='cat', correct=True, first=True, **extra):

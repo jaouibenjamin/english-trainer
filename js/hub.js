@@ -102,6 +102,9 @@ export function still(){
 /* the hub's loop is ended (paused, its source dropped so the download stops and the player is freed, its listener
    removed) when the hub is left: another address (a tile, the back button), or the hub drawn again. Review of #178 */
 let off=()=>{};
+/* main.js route() calls this on every screen change, so a loop never outlives its hub, even when the screen is
+   replaced with no change of address (review of #178) */
+export function leave(){off()}
 function later(fig,sec){if(still())return;
  let v=null,vis=null;
  const end=()=>{removeEventListener('hashchange',end);if(vis)document.removeEventListener('visibilitychange',vis);vis=null;
@@ -111,10 +114,10 @@ function later(fig,sec){if(still())return;
  const start=()=>{if(!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
   v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
-  const me=v;me.addEventListener('playing',()=>me.classList.add('on'),{once:true});
+  const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')},{once:true});
   me.addEventListener('error',end,{once:true});   // a loop that cannot play: the poster stays
   v.src=fig.dataset.loop;fig.appendChild(v);
-  vis=()=>{if(!v)return;if(document.hidden)v.pause();else v.play().catch(()=>{})};
+  vis=()=>{if(!v)return;if(!sec.isConnected)return end();if(document.hidden)v.pause();else v.play().catch(()=>{})};
   document.addEventListener('visibilitychange',vis);
   if(!document.hidden)v.play().catch(()=>{})};
  const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:3000});else setTimeout(start,1200)};
