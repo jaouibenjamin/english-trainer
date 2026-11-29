@@ -14,11 +14,12 @@ alone, one tester each.
 1. **Secrets for one run:** DAY0.md "The fast way", steps 2 to 5: a new access token (7 days), the database
    password, both as secrets of the `supabase-setup` environment.
 2. **The run:** Actions → supabase-setup → Run workflow → branch `main`, confirm `setup trial`, mode **`real`**, tick
-   **redeploy**; approve it. **Done when** green, and the log says `migrations 0001 to …` with the last one on `main` (or
-   "already applied"), `… deployed` for the five functions, and `roster of Trial: Test, Tester, Alpha, …`.
-3. **The Trial class's code:** if it is in your password manager as "Trial", use it. If not: run the workflow again
-   with mode **`rotate-trial`**, then Supabase → Project Settings → Vault → `wi_trial_class_code` → reveal, copy it
-   into the password manager as "Trial", **delete that secret**.
+   **redeploy**; approve it. **Done when** green, and the log says `migrations 0001 to … applied; new in this run: …` (the last one
+   is the newest on `main`; or "already applied"), `… deployed` for the five functions, and `roster of Trial: Test, Tester, Alpha, …`.
+3. **The Trial class's code:** it is in your password manager as "Trial" (copied after the first setup). If not, it
+   may still be in the Vault from then: Supabase → Project Settings → Vault → `wi_trial_class_code` → reveal, copy it
+   into the password manager as "Trial", **delete that secret**. Only if it is in neither: run the workflow with mode
+   **`rotate-trial`** (a new code; the old one stops working), then the same Vault step.
 4. **Close up:** revoke the token, delete both environment secrets (DAY0.md step 9).
 
 ## What each tester gets from you (in person or a private message to that one adult)

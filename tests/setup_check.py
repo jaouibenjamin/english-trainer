@@ -242,6 +242,9 @@ def fresh():
         v = db.psql('select string_agg(version, \',\' order by version) from supabase_migrations.schema_migrations', user='supabase_admin')[0][0][0]
         want = ','.join(os.path.basename(f).split('_')[0] for f in sorted(glob.glob(os.path.join(ROOT, 'supabase', 'migrations', '*.sql'))))
         check(f'migrations {want} applied through the CLI (link, then db push confirmed)', v == want and ['link', '--project-ref', REF] in cli, (v, cli[:2]))
+        w = want.split(',')
+        check('the log says which migrations this run added, after a stable start the docs quote',
+              f'migrations {w[0]} to {w[-1]} applied; new in this run: {", ".join(w)}' in out, [l for l in out.splitlines() if 'migrations' in l])
         n = db.psql('select (select count(*) from public.items), (select count(*) from public.levels), (select raw_days from private.settings)', user='supabase_admin')[0][0]
         check('catalog seeded (88 items, 39 levels) and raw_days 30', n == ['88', '39', '30'], n)
         pep = fake.secrets.get('PUPIL_PEPPER', '')

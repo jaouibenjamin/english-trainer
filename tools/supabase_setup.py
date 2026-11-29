@@ -275,11 +275,14 @@ class Setup:
         if self.history() == self.versions:
             self.say(f'  migrations {self.versions[0]} to {self.versions[-1]} already applied')
         else:
+            before = set(self.history())
             self.cli('link', '--project-ref', self.ref)
             self.cli('db', 'push', '--include-all', input_='y\n')
             if self.history() != self.versions:
                 raise Stop(f'after db push the project records {self.history()}, not {self.versions}')
-            self.change(f'migrations {self.versions[0]} to {self.versions[-1]} applied')
+            # a stable start the owner's docs quote, then the ones this run added (review of the seventh ship)
+            new = [v for v in self.versions if v not in before]
+            self.change(f'migrations {self.versions[0]} to {self.versions[-1]} applied; new in this run: {", ".join(new)}')
         if self.one("select to_regclass('cron.job') is not null as e"):
             if not self.one("select count(*) as n from cron.job where jobname = 'wi-maintenance'"):
                 raise Stop('the nightly maintenance is NOT scheduled (cron job wi-maintenance missing)')
