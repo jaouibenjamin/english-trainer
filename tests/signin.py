@@ -67,7 +67,8 @@ W.__enter = async (kind, f) => {
   return {ok: false, e: 'net'};
 };
 W.__clips = []; W.Audio = function (src) { W.__clips.push(String(src).split('/').pop().split('.')[0]); return {play: () => Promise.resolve(), pause() {}}; };
-W.__mount = () => { if (W.__si) W.__si.destroy(); W.__si = M.mount(document.getElementById('view'), {enter: W.__enter, done: () => { W.__done++; }, sound: () => true, lastC: ''}); };
+// keep: the device keeps what it remembered of the class's form (wi-si-form); lastC: the class code the game passes
+W.__mount = (keep, lastC) => { if (W.__si) W.__si.destroy(); if (!keep) localStorage.removeItem('wi-si-form'); W.__si = M.mount(document.getElementById('view'), {enter: W.__enter, done: () => { W.__done++; }, sound: () => true, lastC: lastC || ''}); };
 W.__mount();
 </script></body></html>"""
 NO = {'apple': 1, 'banana': 2, 'watermelon': 3, 'cactus': 4, 'grapes': 5, 'flower': 6, 'umbrella': 7, 'kite': 8, 'drum': 9, 'hat': 10}
@@ -452,7 +453,7 @@ async def letter_form(b):
     await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
     await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg); await typ(pg, 'l', 'כ')
     await pg.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))"); await tap(pg, '[data-si="start"][data-f="in"]')
-    check('after pagehide: no name left, and no letter box (the next child starts as before any answer)', await pg.input_value('#si-n') == '' and await pg.locator('#si-l').count() == 0)
+    check('after pagehide: no name and no letter left (the box stays: the device remembers this class takes the letter)', await pg.input_value('#si-n') == '' and await pg.input_value('#si-l') == '')
     # the letter asked for, then the class code changed: the letter is not asked for any more (the other class may be 'first')
     await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
     await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg)
@@ -468,6 +469,38 @@ async def letter_form(b):
     last = (await pg.evaluate('__calls'))[-1]
     check('the letter asked for by one class (and typed), then another class code: the box goes, the request goes with the first name only',
           asked == 'true' and last['f']['c'] == 'TRIAL01' and last['f']['n'] == 'דנה' and 'חסרה האות' not in await err(pg) and await pg.locator('#si-l').count() == 0, [await err(pg), last])
+    # the device remembers which class code takes the letter (wi-si-form: the code and the form's name, nothing else)
+    await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg)
+    kept = await pg.evaluate("localStorage.getItem('wi-si-form')")
+    await pg.evaluate(f"__mount(true, '{CLASS}')"); await tap(pg, '[data-si="start"][data-f="in"]')
+    check('after the server asked, the device keeps only the class code and the form; the next sign-in with that last class shows the letter box at once, asked for',
+          kept == '{"c":"' + CLASS + '","f":"first_initial"}' and await pg.locator('#si-l').count() == 1 and await pg.get_attribute('#si-l', 'aria-required') == 'true', kept)
+    await pg.evaluate("__mount(true, '')"); await tap(pg, '[data-si="start"][data-f="in"]')
+    no_box = await pg.locator('#si-l').count(); await typ(pg, 'c', CLASS)
+    check('a new screen with no last class: no box; the remembered class code typed by hand: the box', no_box == 0 and await pg.locator('#si-l').count() == 1)
+    await pg.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))"); await tap(pg, '[data-si="start"][data-f="in"]'); await typ(pg, 'c', CLASS)
+    check('pagehide forgets what was typed, not the class\'s form: the box with that class code', await pg.locator('#si-l').count() == 1 and await pg.input_value('#si-n') == '')
+    # the caret stays where the child was typing when the box appears or goes
+    await pg.evaluate('document.querySelector("#si-c").setSelectionRange(3,3)'); await pg.keyboard.type('Z')
+    check('typing in the middle of the class code: the box goes, the caret stays after the typed character', await pg.locator('#si-l').count() == 0 and await pg.evaluate("[document.activeElement.id,document.activeElement.selectionStart]") == ['si-c', 4] and await pg.input_value('#si-c') == CLASS[:3] + 'Z' + CLASS[3:])
+    # "דנה כ" typed in the first name before the server asked: once it asks, the letter goes into its box
+    await pg.evaluate('__mount()'); await tap(pg, '[data-si="start"][data-f="in"]')
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה כ'); await keys(pg, '5831'); await main_btn(pg)
+    check('"דנה כ" in the first name: once the server asks, "דנה" in the name and "כ" in the box, "בדקו שהשם והאות נכונים"',
+          await pg.input_value('#si-n') == 'דנה' and await pg.input_value('#si-l') == 'כ' and await err(pg) == 'בדקו שהשם והאות נכונים, ונסו שוב.', [await pg.input_value('#si-n'), await err(pg)])
+    await main_btn(pg)
+    check('... and going on sends "דנה כ."', (await pg.evaluate('__calls'))[-1]['f']['n'] == 'דנה כ.' and await pg.evaluate('__done') >= 1, (await pg.evaluate('__calls'))[-1])
+    # the server says this class takes first names: the device forgets the class's letter
+    await pg.evaluate("__next.push({ok:false,e:'name',form:'first'})"); await pg.evaluate('__mount(true)'); await tap(pg, '[data-si="start"][data-f="in"]')
+    await typ(pg, 'c', CLASS); await typ(pg, 'l', 'כ'); await typ(pg, 'n', 'דנה'); await keys(pg, '5831'); await main_btn(pg)
+    check('form "first" answered for a remembered class: the device forgets it, the box goes, the first name in focus',
+          await pg.evaluate("localStorage.getItem('wi-si-form')") is None and await pg.locator('#si-l').count() == 0 and await err(pg) == 'כתבו את השם כמו ברשימה של המורה: השם הפרטי בלבד.'
+          and await pg.evaluate("document.activeElement&&document.activeElement.id") == 'si-n')
+    await pg.evaluate("__form=''")   # the stand-in as that class now is: first names
+    await main_btn(pg)
+    last = (await pg.evaluate('__calls'))[-1]
+    check('... and the next try goes out, with the first name only (no "חסרה האות" held on the screen)', last['f']['n'] == 'דנה' and 'חסרה האות' not in await err(pg), [last, await err(pg)])
     # a class of first names answers e:name with form 'first' (a letter typed where the list has none): its own message
     await pg.evaluate("__form=''; __mount()"); await tap(pg, '[data-si="start"][data-f="in"]')
     check('a class of first names, before any answer: no letter box', await pg.locator('#si-l').count() == 0)

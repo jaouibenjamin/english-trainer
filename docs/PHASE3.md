@@ -58,7 +58,15 @@ Status: a proposal for the lead and the owner. Steps 1 and 2 are open pull reque
        and the question waits for the game (`js/main.js`) or the Beach Run (`js/run.js`). It is removed when the
        question is answered or on `?new=0`, and it lives only as long as the tab.
      - The session keys `wi-sb-*` (`js/api.js`, `K`).
-     - `?new=0` removes `wi_new`, `wi_new_ask`, `wi-new-v1` and every `wi-sb-*` key. The session is ended on the
+     - `localStorage` `wi-si-form` = `{"c": <class code>, "f": "first_initial"}` (`js/signin.js`): the last class code
+       whose server asked for the surname letter, so the sign-in screen shows the letter box at once for it after a
+       sign-out. Only the code (the device keeps it anyway as the last class) and the form's name; removed when that
+       class answers `form: "first"`, and by `?new=0`. A sign-out keeps it (it is the class's, not the pupil's).
+       On a shared computer it can hold a class code the server confirmed for a pupil who never signed in on this
+       device (any pupil who tried that class there); the class code is already kept on the device in `wi-new-v1` (the
+       last class). Cache mix: a new `js/signin.js` with an older cached `js/api.js` leaves the key after `?new=0` until
+       the cache refreshes (10 minutes); it then holds a class code and a word only, and the next `?new=0` removes it.
+     - `?new=0` removes `wi_new`, `wi_new_ask`, `wi-new-v1`, `wi-si-form` and every `wi-sb-*` key. The session is ended on the
        server first, then its device token goes, so nothing of the trial stays on the device.
    - a session that ended (expired and not renewable, or signed out everywhere) asks the pupil to sign in again
      (`signin`); what the device played waits for the same pupil;
