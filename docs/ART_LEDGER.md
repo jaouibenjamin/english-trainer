@@ -15,7 +15,7 @@ owner's approval in the designer's session (briefs: `docs/ART_QUEUE.md`):
 | B | Fraction Bay islands in the new look, with locked versions | 20 | approved by the owner on 2026-11-26; **2.00 charged, 18.00 left** (batch l2) |
 | C | ten more avatars with their tap animations | 45 | approved by the owner on 2026-11-26; **44.00 charged, 1.00 left** (batch l3) |
 | D | held: walking characters 25, two new subject worlds 100, reserve 86 | 211 | only on the lead's word; **167.72 used**: the teaser music (batch l8, 8.72);: the waist-up hands test (batch l4, 14.50), option 2 for all 30 characters (batch l5, 109.50, working cap 125) and the welcome film's laughing shot redone (batch l6, 35.00, ceiling 48 approved by the owner on 2026-11-29), 52.00 left |
-| E | ten signature hero loops for the home screen (full-height still + 5 s full-body loop, upscaled to 1080), `docs/mock/hub.html` | 400 | approved by the owner on 2026-11-29 (first 250, raised to 400 the same day: "use it for quality"); **171.00 charged, 229.00 left** (batch l7: all ten; l7b: the cat retake; l9: tab icons) |
+| E | ten signature hero loops for the home screen (full-height still + 5 s full-body loop, upscaled to 1080), `docs/mock/hub.html` | 400 | approved by the owner on 2026-11-29 (first 250, raised to 400 the same day: "use it for quality"); **173.50 charged, 226.50 left** (batch l7: all ten; l7b: the cat retake; l9: tab icons and banners) |
 
 Batches after the raise:
 
@@ -32,6 +32,7 @@ Batches after the raise:
 | l7b | E | Cat loop retake, asked by the lead before merging #172: the first take (6a93196a) changed the moon and lit the horizon mid-loop, so every restart jumped; one retake with the background locked (19965773), upscaled (e7e83ce8), cut to the same seamless 4.5 s loop. The poster (the still) is unchanged and matches its first frame | grok_video 5 s 9:16 (1 x 7.5); topaz_video 1080p (1) | 2 | 10.25 | 10.50 | 168.50 of 400 |
 | l8 | D | "Coming soon" teaser music for the owner's meeting with the teacher (the lead's brief, at most 15): one original instrumental track, 26 s, mysterious start and a beat drop (the teaser itself is made from existing art; not in the repo) | elevenlabs_music_v2_5, 26 s, instrumental | 1 | 8.72 | 8.72 | D 167.72 |
 | l9 | E | Home screen tab icons, the owner's notes on the hub (illustrated, glossy): two sheets of five (board, characters, home, collection, settings); the second chosen, cut to `docs/mock/hub2/` | gpt_image_2_5 high 16:9 (2 x 1.25) | 2 | 2.50 | 2.50 | 171.00 of 400 |
+| l9b | E | Home screen take 4 (the owner's reference screenshot, format only): two feature banners, English (girl-curls with flying letters) and Math (fox with fraction pieces), made with each character's hero still as reference; `docs/mock/hub2/ban-*.webp` | gpt_image_2_5 high 16:9 (2 x 1.25) | 2 | 2.50 | 2.50 | 173.50 of 400 |
 
 The voice quote (0.75 a take) is above what the account charges (0.15); the cap is counted on what was charged. The
 quote alone would have crossed cap A with the retakes; next time the retakes are quoted at 0.15 only after checking
