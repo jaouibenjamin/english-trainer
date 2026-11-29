@@ -92,8 +92,13 @@ export async function draw(view,c){
  if(c.board)tab('board',ART4.board,'לוח');const tc=tab('avatar',ART4.chars,'דמויות');tab('',ART4.home,'בית',true);tab('collection',ART4.coll,'אוסף');tab('settings',ART4.set,'הגדרות');
  sec.appendChild(nav);
 
- sec.addEventListener('click',e=>{const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b))return;const to=b.dataset.hubTo;
-  if(to==='run'){location.href='run.html';return}c.go(to)});
+ /* the tapped piece "opens" (a little larger and brighter for 120 ms) before the move, so the tap is felt
+    (docs/UI_AUDIT.md); at once with reduced motion or calm mode. One tap only: a second one in those 120 ms is ignored */
+ let opening=false;
+ sec.addEventListener('click',e=>{const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b)||opening)return;const to=b.dataset.hubTo;
+  const go=()=>{if(to==='run'){location.href='run.html';return}c.go(to)};
+  if(still()==='motion'||still()==='calm')return go();
+  opening=true;b.classList.add('hub--tap');setTimeout(()=>{opening=false;if(sec.isConnected)go()},120)});
  /* the column and the card sit under the top, whatever it holds (the pill, the Sheet's line): its height as --hub-top */
  const fit=()=>{if(sec.isConnected)sec.style.setProperty('--hub-top',Math.round(top.getBoundingClientRect().height)+'px')};
  try{new ResizeObserver(fit).observe(top)}catch(e){}

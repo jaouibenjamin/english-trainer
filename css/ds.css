@@ -201,3 +201,46 @@ html.calm .wi-av__art--bob{animation:none}
  .wi-root *,.wi-root *::before,.wi-root *::after{animation:none!important;transition-duration:.01ms!important}
 }
 html.calm .wi-root *,html.calm .wi-root *::before,html.calm .wi-root *::after{animation:none!important;transition-duration:.01ms!important}
+
+/* ---------- one header, one back, one move (docs/UI_AUDIT.md, step 1) ----------
+   Every screen behind the hub gets the same header: the back at the inline start (right in Hebrew), a 48 px round navy
+   button with an arrow (never the word alone), and the title in a slanted plate, the shape of the hub's tiles. It styles
+   the markup the screens already have (main.js, math.js and mock.js header.top; boards.js .bd-top; the character
+   picker's .wpick__top), so nothing changes without the flag. The mock exam keeps its paper look (the exam stays light). */
+html.ds :is(header.top,.bd-top,.wpick__top){position:sticky;top:0;z-index:5;min-block-size:64px;box-sizing:border-box;display:flex;align-items:center;gap:var(--wi-s3);padding:var(--wi-s2) var(--wi-s3)}
+html.ds header.top>.rb:first-child,html.ds .bd-back,html.ds .wpick__back{inline-size:48px;block-size:48px;min-inline-size:48px;min-block-size:48px;padding:0;border-radius:50%;
+ background:var(--wi-navy-800);background-image:none;border:2px solid var(--wi-line);box-shadow:0 3px 0 var(--wi-scrim);color:var(--wi-text);display:grid;place-items:center;flex:none;cursor:pointer}
+html.ds header.top>.rb:first-child .ico{inline-size:26px;block-size:26px;fill:currentColor;stroke:currentColor}
+html.ds .bd-back{font-size:24px;line-height:1}
+html.ds .wpick__back{font-size:0}   /* the word stays its accessible name; an arrow is drawn */
+html.ds .wpick__back::before{content:"→";font-size:24px;line-height:1}
+html.ds :is(header.top>.rb:first-child,.bd-back,.wpick__back):active{transform:translateY(2px);box-shadow:0 1px 0 var(--wi-scrim)}
+html.ds :is(header.top>.rb:first-child,.bd-back,.wpick__back):focus-visible{outline:3px solid var(--wi-focus);outline-offset:2px}
+html.ds header.top .ribbon,html.ds .wpick__h{inline-size:auto;block-size:auto;margin:0 auto;padding:6px 18px;background:var(--wi-navy-900);background-image:none;
+ border:2px solid var(--wi-gold);border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:skewX(-12deg);color:var(--wi-text)}
+html.ds header.top .ribbon span,html.ds .wpick__h{font:800 var(--wi-fs-lg)/1.2 var(--wi-font-ui);-webkit-text-stroke:1px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
+html.ds header.top .ribbon span{display:inline-block;padding:0;transform:skewX(12deg);white-space:nowrap}
+html.ds .wpick__h{display:inline-block}
+html.ds .wpick__top::after{content:"";inline-size:48px;flex:none}   /* the title stays centred against the back */
+html.ds header.top .rbsp{inline-size:48px}   /* the title stays centred against the back */
+/* the exam stays light: the same shapes on paper */
+html.ds #stage:is([data-scr=mock],[data-scr=mockrun],[data-scr=mockprac]) header.top .ribbon{inline-size:auto;block-size:auto;padding:6px 18px;background:var(--wi-paper);border:2px solid var(--wi-focus-paper);
+ border-radius:6px;box-shadow:0 3px 0 var(--wi-ink);transform:skewX(-12deg);color:var(--wi-ink)}
+html.ds #stage:is([data-scr=mock],[data-scr=mockrun],[data-scr=mockprac]) header.top .ribbon span{display:inline-block;padding:0;transform:skewX(12deg);color:var(--wi-ink);-webkit-text-stroke:0;text-shadow:none}
+
+/* the move: forward, the new screen slides in 24 px from the inline end (the left in Hebrew) and fades in; back, the
+   other way and quicker; the title plate lands with a small scale. Reduced motion and calm mode: a 120 ms crossfade */
+@keyframes wi-mv-in{from{opacity:0;transform:translateX(-24px)}}
+@keyframes wi-mv-back{from{opacity:0;transform:translateX(24px)}}
+@keyframes wi-mv-fade{from{opacity:0}}
+@keyframes wi-mv-plate{from{transform:skewX(-12deg) scale(.92)}}
+html.ds #view.wi-mv{animation:wi-mv-in 220ms var(--wi-ease)}
+html.ds.wi-mv-back #view.wi-mv{animation:wi-mv-back 180ms var(--wi-ease)}
+html.ds #view.wi-mv header.top .ribbon{animation:wi-mv-plate 180ms var(--wi-ease) 60ms both}
+html.ds.wi-mv-calm #view.wi-mv{animation:wi-mv-fade 120ms linear}
+html.ds.wi-mv-calm #view.wi-mv header.top .ribbon{animation:none}
+@media (prefers-reduced-motion:reduce){html.ds #view.wi-mv,html.ds.wi-mv-back #view.wi-mv{animation:wi-mv-fade 120ms linear}html.ds #view.wi-mv header.top .ribbon{animation:none}}
+/* the game's calm mode shortens every animation to nothing (css/game.css); the move keeps its 120 ms crossfade, which
+   the calm setting allows (it stops movement, not a fade) */
+html.ds.calm #view.wi-mv{animation:wi-mv-fade 120ms linear!important}
+html.ds.calm #view.wi-mv header.top .ribbon{animation:none!important}
