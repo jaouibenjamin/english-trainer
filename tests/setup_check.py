@@ -67,6 +67,7 @@ class Fake:
         self.publishable = 'pk_' + secrets.token_hex(20)
         self.accept = {self.secret_key} if kw.get('legacy_refused') else {self.service, self.secret_key}
         self.codes, self.log = [], []
+        self.rt, self.rt_tokens, self.rt_fail = {}, [], None      # the sign-in round trip (step 8): code -> class, tokens handed out
         self.vault_broken = False
         self.requests = []
         self.garbage = kw.get('garbage', False)
@@ -82,6 +83,8 @@ class Fake:
             return 400, {'message': err.strip().splitlines()[-1]}
         if q.lstrip().lower().startswith("select coalesce(json_agg(wi_row)"):
             return 201, [{'rows': '\n'.join(r[0] for r in rows) if rows else '[]'}]     # psql splits a multi-line value
+        if any(c in q for c in self.rt.values()):    # step 8's own class, made and deleted in the same run: not a change
+            return 201, []
         self.log.append(('sql', q.strip()[:60], self.ntables()))
         return 201, []
 
@@ -145,6 +148,10 @@ class Fake:
             if key not in self.accept or 'admin-class' not in self.functions:
                 return 403, {'ok': False, 'e': 'forbidden'}
             code = ''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(8))
+            if body.get('name', '').startswith('roundtrip '):        # step 8's throwaway class: made and deleted again
+                cid = self.db.psql(f"select private.class_create('{body['name']}', '{body['grade']}', '{secrets.token_hex(32)}')", user='supabase_admin')[0][0][0]
+                self.rt[code] = cid
+                return 200, {'ok': True, 'class_id': cid, 'class_code': code}
             self.codes.append(code)
             if body['action'] == 'rotate':
                 self.db.psql(f"select private.class_rotate('{body['class_id']}'::uuid, '{secrets.token_hex(32)}')", user='supabase_admin')
@@ -153,6 +160,24 @@ class Fake:
             cid = self.db.psql(f"select private.class_create('{body['name']}', '{body['grade']}', '{secrets.token_hex(32)}')", user='supabase_admin')[0][0][0]
             self.log.append(('class', body['name'], self.ntables()))
             return 200, {'ok': True, 'class_id': cid, 'class_code': code}
+        if method == 'POST' and p in ('/functions/v1/pupil-register', '/functions/v1/pupil-login', '/functions/v1/pupil-recover'):
+            fn = p.rsplit('/', 1)[1]
+            if headers.get('apikey') != self.publishable or 'authorization' in headers:
+                return 401, {'message': 'the phone sends the publishable key as apikey only'}
+            if self.rt_fail == fn:
+                return 500, {'ok': False, 'e': 'server'}
+            cid = self.rt.get(body.get('class_code'))
+            if not cid:
+                return 200, {'ok': False, 'e': 'class'}
+            if fn == 'pupil-register':           # what the real function leaves behind: a pupil, its sign-in user, an attempt
+                self.db.psql(f"""with u as (insert into auth.users (email) values ('p-' || gen_random_uuid() || '@pupils.invalid') returning id)
+                    insert into public.pupils (class_id, display_name, auth_user_id) select '{cid}', 'Roundtrip', id from u;
+                    insert into private.auth_attempts (class_id, kind, outcome) values ('{cid}', 'register', 'ok')""", user='supabase_admin')
+            elif not self.db.psql(f"select 1 from public.pupils where class_id = '{cid}'", user='supabase_admin')[0]:
+                return 200, {'ok': False, 'e': 'pin'}
+            tok = ['rt-' + secrets.token_hex(12) for _ in range(3)]
+            self.rt_tokens += tok
+            return 200, {'ok': True, 'session': {'access_token': tok[0], 'refresh_token': tok[1]}, 'device_token': tok[2]}
         if method == 'POST' and p == '/_fake/db_push':
             return 200, self.db_push()
         if method == 'POST' and p == '/_fake/deploy':
@@ -220,7 +245,7 @@ def leaks(out, values):
 
 
 def secrets_of(fake):
-    return [fake.token, fake.dbpw, fake.service, fake.secret_key, fake.secrets.get('PUPIL_PEPPER', '')] + fake.codes
+    return [fake.token, fake.dbpw, fake.service, fake.secret_key, fake.secrets.get('PUPIL_PEPPER', '')] + fake.codes + list(fake.rt) + fake.rt_tokens
 
 
 def fresh():
@@ -266,6 +291,13 @@ def fresh():
               'server keys, pepper, class code only on ::add-mask:: lines',
               not bad and all(f'::add-mask::{s}' in out for s in (fake.token, fake.dbpw, fake.service, pep, fake.codes[0] if fake.codes else '-')), bad)
         check('the log ends with the revoke reminder', 'revoke the access token' in out)
+        rt_left = lambda: db.psql("select (select count(*) from public.classes where name like 'roundtrip %'), (select count(*) from public.pupils where display_name = 'Roundtrip'), "
+                "(select count(*) from private.grades where label = 'roundtrip'), (select count(*) from auth.users u where not exists (select 1 from public.pupils p where p.auth_user_id = u.id)), "
+                "(select count(*) from private.auth_attempts a where not exists (select 1 from public.classes c where c.id = a.class_id))", user='supabase_admin')[0]
+        check('step 8: register, sign in and "I forgot my code" through the functions, each PASS, with the publishable key alone',
+              all(f'  {x}: PASS' in out for x in ('register', 'sign in', 'I forgot my code')) and len(fake.rt) == 1, out[out.find('8. a sign-in'):][:400])
+        check('step 8 leaves nothing: no throwaway class, pupil, grade, sign-in user or attempt', rt_left() == [['0', '0', '0', '0', '0']], rt_left())
+        check('step 8 shows no class code, session or device token (masked, never printed)', not [t for t in list(fake.rt) + fake.rt_tokens if t in out.replace('::add-mask::' + t, '')])
         n_writes = len(fake.log)
         r2, cli2 = run(srv, fake)
         out2 = r2.stdout + r2.stderr
@@ -273,6 +305,13 @@ def fresh():
               and not [c for c in cli2 if c[:1] != ['link']] and len(fake.codes) == 1, (out2[-800:], fake.log[n_writes:], cli2))
         check('the second run leaves the pepper as it was', fake.secrets.get('PUPIL_PEPPER') == pep)
         check('the second run says where the code is (still in the Vault)', 'its code is in the Vault' in out2, out2[-600:])
+        fake.rt_fail = 'pupil-login'
+        rf, _ = run(srv, fake)
+        outf = rf.stdout + rf.stderr
+        fake.rt_fail = None
+        check('a sign-in that fails in step 8 makes the run red: the step, its HTTP status and answer word, a Next line; still cleaned up',
+              rf.returncode == 1 and '  register: PASS' in outf and '  sign in: FAIL' in outf and 'failed at sign in (HTTP 500, answer server)' in outf
+              and 'Next:' in outf and rt_left() == [['0', '0', '0', '0', '0']], (outf[-600:], rt_left()))
         # a trial made before the 8 names (Test, Tester only, as on the real project): the next run adds the other six
         db.psql("delete from public.roster where display_name not in ('Test', 'Tester')", user='supabase_admin')
         r2b, _ = run(srv, fake)

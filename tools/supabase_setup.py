@@ -21,6 +21,8 @@ so):
      project's Vault for the owner to copy in the dashboard; the roster of made-up test names (TRIAL_PUPILS).
   7. live_check.py --stage 1 with the publishable key; the checklist of what only the dashboard can set; the reminder
      to revoke the access token.
+  8. a sign-in round trip through the deployed functions (register, sign in, "I forgot my code") on a throwaway
+     class, deleted after with its pupil, sign-in user and attempts; a failure makes the run red.
 
   --rotate-trial does only this: a new code for the trial class (admin-class rotate), put in the Vault. For when the
   code was lost (the Vault refused it, the answer never came, or it was deleted before it was copied).
@@ -499,6 +501,62 @@ class Setup:
         if r.returncode:
             self.manual.append('live_check stage 1 is not all green: fix the FAIL lines above in the dashboard')
 
+    # ---------- 8. a sign-in round trip on a throwaway class ----------
+    RT_GRADE = 'roundtrip'
+
+    def roundtrip(self):
+        """Register, sign in and "I forgot my code" through the deployed functions, as a pupil's phone calls them (the
+        publishable key only), on a class made for it and deleted after, with its pupil, the pupil's sign-in user and
+        the attempts. Prints PASS or FAIL per step and nothing an answer holds (its session and tokens are masked).
+        A failure stops the run red: until it passes, no pupil can sign in on the project (incident of 2026-11-29)."""
+        self.say('8. a sign-in round trip: register, sign in, "I forgot my code" on a throwaway class, deleted after')
+        keys = self.api('GET', f'/v1/projects/{self.ref}/api-keys?reveal=true') or []
+        pub = next((k.get('api_key') for k in keys if k.get('type') == 'publishable'), None) or \
+            next((k.get('api_key') for k in keys if k.get('name') == 'anon'), None)
+        for k in keys:
+            if k.get('api_key') and k.get('api_key') != pub:
+                self.mask(k.get('api_key'))
+        del keys
+        if not pub:
+            raise Stop('the project has no publishable key to call the functions with. Next: tell the lead')
+        name = 'roundtrip ' + os.urandom(3).hex()
+        code, cid = self.admin_class({'action': 'create', 'name': name, 'grade': self.RT_GRADE})
+        failed = None
+        try:
+            self.sql(f"update public.classes set roster_only = false, name_form = 'first' where id = '{cid}'")
+            steps = [('register', 'pupil-register', {'class_code': code, 'name': 'Roundtrip', 'code': '4827', 'pictures': [3, 11]}),
+                     ('sign in', 'pupil-login', {'class_code': code, 'name': 'Roundtrip', 'code': '4827'}),
+                     ('I forgot my code', 'pupil-recover', {'class_code': code, 'name': 'Roundtrip', 'pictures': [3, 11], 'new_code': '5938', 'new_pictures': [7, 2]})]
+            head = {'apikey': pub, **({'authorization': f'Bearer {pub}'} if pub.startswith('eyJ') else {})}
+            for label, fn, body in steps:
+                s, j = self.http('POST', f'{self.a.project_url}/functions/v1/{fn}', body, head)
+                j = j if isinstance(j, dict) else {}
+                sess = j.get('session') if isinstance(j.get('session'), dict) else {}
+                for v in (sess.get('access_token'), sess.get('refresh_token'), j.get('device_token')):
+                    if isinstance(v, str) and v:
+                        self.mask(v)
+                ok = s == 200 and j.get('ok') is True and isinstance(sess.get('access_token'), str)
+                self.say(f'  {label}: {"PASS" if ok else "FAIL"}')
+                if not ok:
+                    word = j.get('e') if isinstance(j.get('e'), str) and re.fullmatch(r'[a-z]{1,12}', j.get('e')) else '-'
+                    failed = f'{label} (HTTP {s}, answer {word})'
+                    break
+        finally:
+            self.sql(f"""begin;
+select private.delete_pupil(p.id, p.class_id, null) from public.pupils p
+ where p.class_id = '{cid}' or p.class_id in (select limbo_id from private.limbo where class_id = '{cid}');
+delete from private.auth_attempts where class_id = '{cid}';
+delete from private.auth_buckets where class_id = '{cid}';
+delete from private.auth_lock_events where class_id = '{cid}';
+delete from public.classes where id = '{cid}' or id in (select limbo_id from private.limbo where class_id = '{cid}');
+delete from private.grades g where g.label = '{self.RT_GRADE}' and not exists (select 1 from public.classes c where c.grade_id = g.id);
+commit;""")
+            self.say('  the throwaway class, its pupil, the pupil\'s sign-in user and the attempts are deleted')
+            del code
+        if failed:
+            raise Stop(f'the sign-in round trip failed at {failed}: no pupil can sign in on this project yet. Next: send the lead '
+                       'this line and the lines of Supabase -> Edge Functions -> pupil-* -> Logs from this minute (they hold no secret)')
+
     def run(self):
         if self.a.confirm != CONFIRM:
             raise Stop(f'the confirmation was not "{CONFIRM}". Next: run it again and type exactly: {CONFIRM}')
@@ -542,6 +600,7 @@ class Setup:
         self.functions()
         self.trial()
         self.stage1()
+        self.roundtrip()
 
 
 def main():

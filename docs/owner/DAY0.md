@@ -226,7 +226,8 @@ as secrets of the `supabase-setup` environment. **After**: revoke the token and 
 
 **G1. Bring the project up to the grades version** (once, about 5 minutes). Mode `real`, and tick **redeploy**
 (the functions changed too). **Done when** green, the log says `migrations 0001 to 0012 applied; new in this run: …` (the
-ones the project lacked, e.g. `0010, 0011, 0012`) and `… deployed` for each of the five functions. The trial class keeps working: first names alone, no grade, on no grade board.
+ones the project lacked, e.g. `0010, 0011, 0012`) and `… deployed` for each of the five functions, and step 8 shows `register: PASS`, `sign in: PASS` and `I forgot my code: PASS`
+(a sign-in round trip on a throwaway class, deleted after). The trial class keeps working: first names alone, no grade, on no grade board.
 
 **G2. One class** (once per class, 2 minutes). Mode `add-class`, `class_name` the class (e.g. `ה׳2`; at most 26
 characters; not `Trial`, not `removed`), `grade` its grade (e.g. `ה׳`). The log first says `about to make ה׳2 in

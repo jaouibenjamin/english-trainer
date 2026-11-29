@@ -15,7 +15,9 @@ alone, one tester each.
    password, both as secrets of the `supabase-setup` environment.
 2. **The run:** Actions → supabase-setup → Run workflow → branch `main`, confirm `setup trial`, mode **`real`**, tick
    **redeploy**; approve it. **Done when** green, and the log says `migrations 0001 to … applied; new in this run: …` (the last one
-   is the newest on `main`; or "already applied"), `… deployed` for the five functions, and `roster of Trial: Test, Tester, Alpha, …`.
+   is the newest on `main`; or "already applied"), `… deployed` for the five functions, `roster of Trial: Test, Tester, Alpha, …`, and under `8. a sign-in round trip`
+   three lines `register: PASS`, `sign in: PASS`, `I forgot my code: PASS`. A `FAIL` there makes the run red: send the
+   lead its STOPPED line (it holds no secret).
 3. **The Trial class's code:** it is in your password manager as "Trial" (copied after the first setup). If not, it
    may still be in the Vault from then: Supabase → Project Settings → Vault → `wi_trial_class_code` → reveal, copy it
    into the password manager as "Trial", **delete that secret**. Only if it is in neither: run the workflow with mode
