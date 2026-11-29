@@ -33,7 +33,7 @@ QUICK = '--quick' in sys.argv
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 NOAPI = 'window.API_URL="";'
 SIZES = [(390, 844), (412, 915)] if QUICK else [(360, 740), (360, 800), (390, 844), (412, 915), (430, 932)]
-HUBFILES = re.compile(r'/js/hub\.js|/css/hub\.css|/assets/al/hero/')
+HUBFILES = re.compile(r'/js/hub\.js|/css/hub\.css|/assets/al/hero/|/assets/al/hub/')
 
 
 def world(av, en=130):
@@ -71,9 +71,8 @@ async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI
 
 
 BOXES = """(()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
- const q=s=>[...document.querySelectorAll(s)];
- return {W:innerWidth,H:innerHeight,isl:q('.hub__isl').map(e=>({k:e.className,lb:r(e.querySelector('.hub__lb')),pic:r(e.querySelector('.hub__pic'))})),
-  go:r(document.querySelector('.hub__go')),on:document.querySelector('.hub__on')&&r(document.querySelector('.hub__on')),tabs:q('.hub__tab').map(r),strip:r(document.querySelector('.hub__strip'))}})()"""
+ const q=s=>[...document.querySelectorAll(s)],one=s=>document.querySelector(s)&&r(document.querySelector(s));
+ return {W:innerWidth,H:innerHeight,ban:q('.hub__ban').map(r),side:q('.hub__sd').map(r),card:one('.hub__card'),go:one('.hub__go'),tabs:q('.hub__tab').map(r),strip:one('.hub__strip')}})()"""
 
 
 def over(a, b, pad=0):
@@ -101,19 +100,25 @@ async def main():
             c, pg, hits, errs = await page(b)
             m = await pg.evaluate("""(()=>({hero:(document.querySelector('.hub__hero')||{}).src||'',lvl:document.querySelector('.hub__lvl').textContent,lvlShown:!document.querySelector('.hub__lvl').hidden,
               fill:document.querySelector('.hub__bar i').style.inlineSize,stars:document.querySelector('.hub__chip').textContent,go:document.querySelector('.hub__go').textContent,
-              tabs:[...document.querySelectorAll('.hub__tab')].map(t=>t.textContent),home:document.querySelector('.hub__tab--home').getAttribute('aria-current')}))()""")
+              tabs:[...document.querySelectorAll('.hub__tab')].map(t=>t.textContent),goLabel:document.querySelector('.hub__go').getAttribute('aria-label'),home:document.querySelector('.hub__tab--home').getAttribute('aria-current')}))()""")
             check('the hub: the chosen character\'s hero poster is the backdrop', '/assets/al/hero/girl-braids.' in m['hero'], m['hero'])
             check('the status strip: the level ("רמה 3" at 130 energy), the energy bar, the stars', m['lvlShown'] and m['lvl'] == 'רמה 3' and re.match(r'^\d+%$', m['fill']) and m['stars'] == '0', m)
-            check('one big "ממשיכים" to the newest open island; the bar: דמויות · בית (current) · אוסף · הגדרות (no board when nobody is signed in)',
-                  m['go'] == '▶ ממשיכים · אי התחביבים' and m['tabs'] == ['✦דמויות', '⌂בית', '❖אוסף', '⚙הגדרות'] and m['home'] == 'page', m)
-            for sel, want in (('.hub__isl--en', '#map'), ('.hub__isl--math', '#math'), ('.hub__isl--mock', '#mock'), ('.hub__go', '#island/1'),
+            check('the round "ממשיכים" (named for the newest open island); the bar from the right: דמויות · בית (current) · אוסף · הגדרות (no לוח when nobody is signed in)',
+                  m['go'] == '▶ממשיכים' and m['goLabel'] == 'ממשיכים · אי התחביבים' and m['tabs'] == ['דמויות', 'בית', 'אוסף', 'הגדרות'] and m['home'] == 'page', m)
+            for sel, want in (('.hub__ban--en', '#map'), ('.hub__ban--math', '#math'), ('.hub__sd--mock', '#mock'), ('.hub__go', '#island/1'),
                               ('.hub__tab[data-hub-to="avatar"]', '#avatar'), ('.hub__tab[data-hub-to="collection"]', '#collection'), ('.hub__tab[data-hub-to="settings"]', '#settings')):
                 await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
-                await pg.locator(sel).tap(); await pg.wait_for_function(f"location.hash==={json.dumps(want)}", timeout=5000)
+                if sel == '.hub__go':   # it pulses (never "stable" for Playwright): checked as on top at its centre, then tapped there
+                    top = await pg.evaluate("(()=>{const g=document.querySelector('.hub__go').getBoundingClientRect(),h=document.elementFromPoint(g.left+g.width/2,g.top+g.height/2);return !!(h&&h.closest('.hub__go'))})()")
+                    check('the round "ממשיכים" is on top at its centre (nothing over it)', top)
+                    await pg.locator(sel).tap(force=True)
+                else:
+                    await pg.locator(sel).tap()
+                await pg.wait_for_function(f"location.hash==={json.dumps(want)}", timeout=5000)
                 await pg.wait_for_timeout(300)
                 check(f'tap {sel}: opens {want} (the screen the game already has)', await pg.evaluate('location.hash') == want and await pg.locator('.scr.hub').count() == 0)
             await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
-            await pg.locator('.hub__isl--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
+            await pg.locator('.hub__sd--run').tap(); await pg.wait_for_url(re.compile(r'/run\.html'), timeout=8000)
             check('tap ריצת החוף: Beach Run (run.html)', '/run.html' in pg.url, pg.url)
             check('the hub: no page error', not errs, errs[:3])
             await c.close()
@@ -124,24 +129,31 @@ async def main():
             check('a character without hero art: its 640 px still (assets/al/avhero/), no hero picture asked for', not m[0] and '/assets/al/avhero/turtle' in m[1] and not [h for h in hits if '/assets/al/hero/' in h], m)
             await c.close()
             c, pg, hits, errs = await page(b, av=None)
-            m = await pg.evaluate("[(document.querySelector('.hub__pz')||{}).src||'',document.querySelector('.hub__go').textContent,document.querySelector('.hub__go').dataset.hubTo]")
-            check('no character yet: Pitzi, and the big button invites "✦ בוחרים דמות" (the picker)', '/pitzi/wave' in m[0] and m[1] == '✦ בוחרים דמות' and m[2] == 'avatar', m)
-            m = await pg.evaluate("(()=>{const o=document.querySelector('.hub__on'),g=document.querySelector('.hub__go').getBoundingClientRect(),r=o.getBoundingClientRect();return {t:o.textContent,to:o.dataset.hubTo,h:r.height,under:r.top>=g.bottom-1}})()")
-            check('and under it "או ממשיכים ללמוד" (44 px tall), to the newest open island', m['t'] == 'או ממשיכים ללמוד' and m['to'] == 'island/1' and m['h'] >= 44 and m['under'], m)
-            await pg.locator('.hub__on').tap(); await pg.wait_for_function("location.hash==='#island/1'", timeout=5000)
-            check('"או ממשיכים ללמוד" opens the island', await pg.evaluate('location.hash') == '#island/1')
+            m = await pg.evaluate("[(document.querySelector('.hub__pz')||{}).src||'',(document.querySelector('.hub__card--pick')||{}).textContent||'',document.querySelector('.hub__go').dataset.hubTo]")
+            check('no character yet: Pitzi, a card inviting "✦ בוחרים דמות", and "ממשיכים" still goes on learning (the designer, 29.11)', '/pitzi/wave' in m[0] and m[1] == 'חדש✦ בוחרים דמות' and m[2] == 'island/1', m)
+            await pg.locator('.hub__card--pick').tap(); await pg.wait_for_function("location.hash==='#avatar'", timeout=5000)
+            check('the card opens the character picker', await pg.evaluate('location.hash') == '#avatar')
+            await c.close()
+            # today's focus (the map's "המיקוד להיום"): a word of island 1 missed and not known yet
+            c, pg, hits, errs = await page(b)
+            await pg.evaluate("import('./js/data.js').then(d=>{const i=d.ISLANDS.find(x=>x.id===1),ps=new Set(i.levels.map(l=>l[1])),w=d.WORDS.find(x=>ps.has(x.p)&&x.p<6);const k='aam-unit1-v1',o=JSON.parse(localStorage.getItem(k)||'{}');o.st={[w.en]:[1,1]};localStorage.setItem(k,JSON.stringify(o))})")
+            await pg.reload(); await pg.wait_for_selector('.hub__card', timeout=8000)
+            m = await pg.evaluate("[document.querySelector('.hub__card').textContent,document.querySelector('.hub__card').dataset.hubTo]")
+            check('today\'s focus: a card "המיקוד להיום · 1 מילים לחזק" that opens that island', m == ['היוםהמיקוד להיום1 מילים לחזק', 'island/1'], m)
             await c.close()
 
             # ---- the minimum devices
             for (w, h), av in [(z, a) for z in SIZES for a in ('girl-braids', None)]:
-                c, pg, hits, errs = await page(b, w, h, av=av, wait='.scr.hub .hub__pz' if av is None else '.scr.hub .hub__fig img')
+                c, pg, hits, errs = await page(b, w, h, av=av, wait='.scr.hub .hub__card' if av is None else '.scr.hub .hub__fig img')
                 m = await pg.evaluate(BOXES)
-                tg = [x['lb'] for x in m['isl']] + [m['go']] + m['tabs'] + ([m['on']] if m['on'] else [])
-                inside = all(t['l'] >= 0 and t['r'] <= m['W'] + .5 and t['t'] >= 0 and t['b'] <= m['H'] + .5 for t in tg + [m['strip']])
+                tg = m['ban'] + m['side'] + [m['go']] + m['tabs'] + ([m['card']] if m['card'] else [])
+                inside = all(t['l'] >= -.5 and t['r'] <= m['W'] + .5 and t['t'] >= 0 and t['b'] <= m['H'] + .5 for t in tg + [m['strip']])
                 big = all(t['w'] >= 44 and t['h'] >= 44 for t in tg)
-                clash = [i for i, a in enumerate(m['isl']) for o in [m['go'], m['strip']] + m['tabs'] + ([m['on']] if m['on'] else []) if over(a['lb'], o) or over(a['pic'], o, 6)]
-                clash += [(i, j) for i in range(len(m['isl'])) for j in range(i + 1, len(m['isl'])) if over(m['isl'][i]['pic'], m['isl'][j]['pic'], 6) or over(m['isl'][i]['lb'], m['isl'][j]['lb'])]
-                check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over the strip, the button or the bar, no place over another, every target 44 px or more', inside and big and not clash, (inside, big, clash))
+                # the round button sits between the two banners by design; nothing else touches anything
+                parts = [('strip', m['strip'])] + ([('card', m['card'])] if m['card'] else []) + [(f'side{i}', x) for i, x in enumerate(m['side'])] + [(f'ban{i}', x) for i, x in enumerate(m['ban'])] + [(f'tab{i}', x) for i, x in enumerate(m['tabs'])]
+                clash = [(a, b2) for i, (a, x) in enumerate(parts) for (b2, y) in parts[i + 1:] if not (a.startswith('ban') and b2.startswith('ban')) and not (a.startswith('tab') and b2.startswith('tab')) and over(x, y, 1)]
+                clash += [(n, 'go') for n, x in parts if not n.startswith('ban') and over(x, m['go'], 1)]
+                check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over anything (the round button only between the banners), every target 44 px or more', inside and big and not clash, (inside, big, clash))
                 if SHOTS:
                     os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}{"" if av else "-none"}.png'))
                 await c.close()
@@ -153,8 +165,8 @@ async def main():
                     await r.fulfill(response=resp, body=body); return True
                 return False
             c, pg, hits, errs = await page(b, route=old_avatar, wait='.scr.hub .hub__pz')
-            m = await pg.evaluate("[document.querySelector('.hub__lvl').hidden,document.querySelector('.hub__chip').textContent,document.querySelector('.hub__go').textContent]")
-            check('an older avatar.js (no hubInfo): the hub still draws, with Pitzi and the stars, the level left out; no page error', m[0] is True and m[1] == '0' and m[2].startswith('▶ ממשיכים') and not errs, (m, errs[:2]))
+            m = await pg.evaluate("[document.querySelector('.hub__lvl').hidden,document.querySelector('.hub__chip').textContent,document.querySelector('.hub__go').getAttribute('aria-label'),document.querySelectorAll('.hub__card').length]")
+            check('an older avatar.js (no hubInfo): the hub still draws, with Pitzi and the stars, the level and the card left out; no page error', m[0] is True and m[1] == '0' and m[2].startswith('ממשיכים') and m[3] == 0 and not errs, (m, errs[:2]))
             await c.close()
 
             # ---- js/hub.js cannot be loaded: the subjects screen
@@ -204,18 +216,20 @@ async def main():
             await pg.wait_for_timeout(800)
             got = await pg.evaluate("performance.getEntriesByType('resource').map(e=>[e.name,e.encodedBodySize||e.transferSize||0])")
             loop = sum(s for n, s in got if n.endswith('.mp4'))
+            idle = re.compile(r'/hero/(fox|boy-blond|girl-curls|cat)\.')   # the faded figures, once idle
+            ghost = sum(s for n, s in got if idle.search(n))
             for n, s in got:
-                if (HUBFILES.search(n) or '/bg/sea.' in n or '/map/island-' in n) and not n.endswith('.mp4'):
+                if (HUBFILES.search(n) or '/bg/sea.' in n or '/map/island-' in n) and not n.endswith('.mp4') and not idle.search(n):
                     sizes[n.split('/')[-1][:40]] = s
             print('first load, the hub\'s own files: ' + ', '.join(f'{k} {v // 1024} KB' for k, v in sizes.items()) + f'; total {sum(sizes.values()) // 1024} KB'
-                  + f'; then, once idle, the loop {loop // 1024} KB (not with reduced motion, calm, data saver or a slow line)')
+                  + f'; then, once idle, the faded figures {ghost // 1024} KB (not on data saver or a slow line) and the loop {loop // 1024} KB (not with reduced motion, calm, data saver or a slow line)')
             await c.close()
 
             # ---- the hero's loop: after the poster is drawn and the page idle; muted, inline, looping; paused while hidden
             c, pg, hits, errs = await page(b)
             await pg.wait_for_selector('.hub__loop.on', timeout=15000)
             m = await pg.evaluate("""(()=>{const v=document.querySelector('.hub__loop'),t=performance.getEntriesByType('resource'),
-              p=t.find(e=>/\/hero\/girl-braids\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\/hero\/girl-braids-loop\..*mp4$/.test(e.name));
+              p=t.find(e=>/\\/hero\\/girl-braids\\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\\/hero\\/girl-braids-loop\\..*mp4$/.test(e.name));
               return {src:v.currentSrc,muted:v.muted,inline:v.playsInline,loop:v.loop,playing:!v.paused&&v.currentTime>0,after:!!(p&&l&&l.startTime>=p.responseEnd),poster:!!document.querySelector('.hub__hero')}})()""")
             check('the loop: fetched only after the poster arrived, muted, inline and looping; it plays over the poster (which stays under it)',
                   '/hero/girl-braids-loop.' in m['src'] and m['muted'] and m['inline'] and m['loop'] and m['playing'] and m['after'] and m['poster'], m)
@@ -232,13 +246,13 @@ async def main():
             COUNT = """(()=>{window.__vids=[];window.__vis=0;const ce=Document.prototype.createElement;
              Document.prototype.createElement=function(t,...a){const e=ce.call(this,t,...a);if(String(t).toLowerCase()==='video')__vids.push(e);return e};
              const ad=EventTarget.prototype.addEventListener,rm=EventTarget.prototype.removeEventListener,L=new Set();
-             EventTarget.prototype.addEventListener=function(t,f,o){if(this===document&&t==='visibilitychange'&&!L.has(f)&&/v\.pause\(\)/.test(String(f))){L.add(f);__vis++}return ad.call(this,t,f,o)};
+             EventTarget.prototype.addEventListener=function(t,f,o){if(this===document&&t==='visibilitychange'&&!L.has(f)&&/v\\.pause\\(\\)/.test(String(f))){L.add(f);__vis++}return ad.call(this,t,f,o)};
              EventTarget.prototype.removeEventListener=function(t,f,o){if(this===document&&t==='visibilitychange'&&L.delete(f))__vis--;return rm.call(this,t,f,o)}})()"""
             STATE = "({n:__vids.length,live:__vids.filter(v=>v.isConnected).length,left:__vids.filter(v=>!v.isConnected&&(v.hasAttribute('src')||!v.paused)).length,vis:__vis})"
             c, pg, hits, errs = await page(b, init=COUNT)
             await pg.wait_for_selector('.hub__loop.on', timeout=15000)
             for k in range(3):
-                await pg.locator('.hub__isl--en').tap(); await pg.wait_for_selector('.scr.map', timeout=8000); await pg.wait_for_timeout(300)
+                await pg.locator('.hub__ban--en').tap(); await pg.wait_for_selector('.scr.map', timeout=8000); await pg.wait_for_timeout(300)
                 await pg.go_back(); await pg.wait_for_selector('.hub__loop.on', timeout=15000)
             m = await pg.evaluate(STATE)
             check('hub, map by a tile, Back, three times: four loops made, one in the page, every other one ended (no source, paused), one visibility listener', m == {'n': 4, 'live': 1, 'left': 0, 'vis': 1}, m)
