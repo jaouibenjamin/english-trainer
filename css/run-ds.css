@@ -93,3 +93,21 @@ html.ds #nogl a{color:var(--wi-aqua)}
 html.ds.calm .banner,html.ds.calm .pb,html.ds.calm .big-btn{animation:none!important;transition:none!important}
 /* "נכון!" / "כמעט!" only fade in calm mode, and end hidden: the plate never stays over the road where the next signs come down */
 html.ds.calm #flash.show{animation:dsstill 1.2s linear!important;opacity:0}
+
+/* ---- the menu's pieces in the hub's shapes (docs/UI_AUDIT.md step 4, row 7) ----
+   The speed choices as the hub's slanted white tiles (the chosen one gold); "רצים!" stays the gold button; "חזרה למשחק"
+   becomes the shared back: a 48 px round navy button with an arrow at the top right (its words stay its name).
+   The play scene and the HUD are left as they are. Behind ?ds=1 only. */
+html.ds .pace{gap:6px}
+html.ds .pace button{position:relative;isolation:isolate;background:none;border:0;box-shadow:none;color:var(--wi-navy-900);font-weight:800;text-shadow:none}
+/* the slanted tile is drawn behind the words, so the words stay upright */
+html.ds .pace button::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);border-radius:5px;background:linear-gradient(#FFFFFF,#D9E6F7);border:2px solid var(--wi-navy-900);box-shadow:0 3px 0 var(--wi-scrim)}
+html.ds .pace button.on::before{background:linear-gradient(#FFE58A,#FFC21F);box-shadow:0 3px 0 var(--wi-scrim),0 0 14px rgba(255,210,63,.6)}
+html.ds .pace button:active{transform:translateY(2px)}
+html.ds .pace button:focus-visible{outline:3px solid var(--wi-focus);outline-offset:2px}
+html.ds a.sm-btn[href="index.html"]{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0));inset-inline-start:12px;inset-inline-end:auto;margin:0;padding:0;
+ inline-size:48px;block-size:48px;min-height:48px;border-radius:50%;background:var(--wi-navy-800);border:2px solid var(--wi-line);box-shadow:0 3px 0 var(--wi-scrim);
+ font-size:0;color:var(--wi-text);display:grid;place-items:center;text-decoration:none}
+html.ds a.sm-btn[href="index.html"]::before{content:"→";font-size:24px;line-height:1;font-weight:800}
+html.ds a.sm-btn[href="index.html"]:focus-visible{outline:3px solid var(--wi-focus);outline-offset:2px}
+html.ds .pace button.on{background:none;border:0;box-shadow:none}   /* the gold tile alone marks the choice */
