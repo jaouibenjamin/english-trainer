@@ -246,6 +246,13 @@ async def main():
             m = await pg.evaluate(STATE)
             check('then away from the hub: no loop left in the page or playing or holding a source, no visibility listener; no page error', m['live'] == 0 and m['left'] == 0 and m['vis'] == 0 and not errs, (m, errs[:2]))
             await c.close()
+            # the screen replaced with no change of address and no new hub: the next visibility change ends the loop
+            c, pg, hits, errs = await page(b, init=COUNT)
+            await pg.wait_for_selector('.hub__loop.on', timeout=15000)
+            await pg.evaluate("document.getElementById('view').replaceChildren();Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
+            m = await pg.evaluate(STATE)
+            check('the hub replaced with no change of address: its loop is ended at the next visibility change (no source, no listener)', m['live'] == 0 and m['left'] == 0 and m['vis'] == 0, m)
+            await c.close()
             for label, kw in (('reduced motion', {'motion': 'reduce'}),
                               ('the game\'s calm mode', {'init': "localStorage.setItem('word-islands-settings-v1',JSON.stringify({music:true,sfx:true,calm:true}))"}),
                               ('data saver', {'init': "Object.defineProperty(navigator,'connection',{configurable:true,get:()=>({saveData:true,effectiveType:'4g'})})"}),

@@ -47,13 +47,13 @@ const BRAND='ניצני אופק';
 /* the home hub (js/hub.js, docs/mock/hub.html) in place of the subjects screen: on a device given ?hub=1 (kept in
    localStorage wi_hub, ?hub=0 removes it), and only with the new look on (?ds=1). Either flag off: this screen is drawn
    as before and js/hub.js is never fetched. If js/hub.js cannot be loaded, the subjects screen is drawn instead */
-let HUB=false,hubFail=false;
+let HUB=false,hubFail=false,HUBM=null;   // HUBM: js/hub.js once it was loaded
 try{const v=new URLSearchParams(location.search).get('hub');if(v==='1')localStorage.setItem('wi_hub','1');else if(v==='0')localStorage.removeItem('wi_hub');HUB=localStorage.getItem('wi_hub')==='1'}catch(e){}
 const hubOn=()=>HUB&&!hubFail&&dsOn();
 function hub(){setBg('title','bottom');const my=navId,tot=totalStars();
  const cur=ISLANDS.filter(i=>isOpen(i)&&islandStars(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;   // the map's own "continue here" island
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5);
- import('./hub.js').then(m=>{if(my!==navId)return;if(typeof m.draw!=='function')throw 0;
+ import('./hub.js').then(m=>{HUBM=m;if(my!==navId)return;if(typeof m.draw!=='function')throw 0;
   return m.draw(view,{go,live:()=>my===navId,stars:tot,max:MAX_STARS,en:tot+'/'+MAX_STARS,board:!!(API&&S.u),
    cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,who:API&&S.u&&!(ST.NEW??false)?{n:String(S.u.n||''),pts:Math.max(0,Math.floor(+S.pts||0))}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
   .catch(()=>{if(my!==navId)return;hubFail=true;title()})}
@@ -392,7 +392,8 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest('input'))e.prev
 document.addEventListener('touchmove',e=>{if(e.target.closest('.lv canvas'))e.preventDefault()},{passive:false});
 
 /* ---------- router ---------- */
-function route(){navId++;if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
+function route(){navId++;if(HUBM&&typeof HUBM.leave==='function')HUBM.leave();   // the hub's loop ends with it (js/hub.js)
+ if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
  if(API&&!S.u&&n!=='teacher')n='login';
