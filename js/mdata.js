@@ -31,22 +31,22 @@ const D_ALL=[2,3,4,5,6,7,8,9,10,12],D_PIZZA=[2,3,4,5,6,8];
 /* a distractor is kept only if it is a real, different value written in the asked form, so no two balloons can both be right */
 function alts(ans,form,cands,fill){
  const out=[],seen=new Set([id(ans)]);
- const add=(f,why)=>{if(!f||f.d<2||f.n<0||f.w<0||top(f)<=0)return;if(same(f,ans)||!formOK(f,form)||seen.has(id(f)))return;seen.add(id(f));out.push({f,why})};
- cands.forEach(([f,why])=>add(f,why));
- for(let k=0;out.length<6&&k<80;k++)add(fill(),'');
+ const add=(f,why,tag)=>{if(!f||f.d<2||f.n<0||f.w<0||top(f)<=0)return;if(same(f,ans)||!formOK(f,form)||seen.has(id(f)))return;seen.add(id(f));out.push({f,why,tag})};
+ cands.forEach(([f,why,tag])=>add(f,why,tag));
+ for(let k=0;out.length<6&&k<80;k++)add(fill(),'','');
  return out}
 
 export function m2i(d=pick(D_ALL),w=R(1,4),n=R(1,d-1)){
  const a=F(w,n,d),ans=impOf(a);
- return{kind:'m2i',a,ans,form:'imp',ask:'כתבו כשבר גדול מהשלם',
-  alts:alts(ans,'imp',[[F(0,w+n,d),`כל שלם הוא ${d} חלקים: כופלים ${w} × ${d}`],[F(0,w*d-n,d),`מוסיפים את ${n} החלקים, לא מורידים`],[F(0,w*d+n,w*d),'המכנה לא משתנה'],[F(0,(w+1)*d+n,d),`יש כאן ${w} שלמים`],[F(0,w*n+d,d),`כופלים את השלמים במכנה: ${w} × ${d}`]],
+ return{kind:'m2i',skill:'m2i',a,ans,form:'imp',ask:'כתבו כשבר גדול מהשלם',
+  alts:alts(ans,'imp',[[F(0,w+n,d),`כל שלם הוא ${d} חלקים: כופלים ${w} × ${d}`,'m2i-no-mult'],[F(0,w*d-n,d),`מוסיפים את ${n} החלקים, לא מורידים`,'m2i-sub'],[F(0,w*d+n,w*d),'המכנה לא משתנה','den-change'],[F(0,(w+1)*d+n,d),`יש כאן ${w} שלמים`,'w-off'],[F(0,w*n+d,d),`כופלים את השלמים במכנה: ${w} × ${d}`,'m2i-mult-n']],
    ()=>F(0,top(ans)+pick([-2,-1,1,2,d,-d]),d)),
   steps:[`כל שלם הוא ${parts(d,d)}, אז ${w} שלמים הם ${w} × ${d} = ${parts(w*d,d)}`,`ועוד ${parts(n,d)}: ${w*d} + ${n} = ${top(ans)}, כלומר ${fx(ans)}`]}}
 
 export function i2m(d=pick(D_ALL),w=R(1,4),n=Math.random()<.15?0:R(1,d-1)){
  const ans=F(w,n,d),a=impOf(ans);
- return{kind:'i2m',a,ans,form:'mixed',ask:'כתבו כמספר מעורב',
-  alts:alts(ans,'mixed',[[F(w+1,n,d),`${d} × ${w+1} = ${d*(w+1)}, וזה יותר מ־${top(ans)}`],[F(w-1,n,d),`נכנסים ${w} שלמים: ${d} × ${w} = ${d*w}`],[F(w,d-n,d),`נשארים ${top(ans)} − ${d*w} = ${n}`],[F(n,w,d),'השלמים הם כמה פעמים המכנה נכנס במונה'],[F(w,n+1,d),`נשארים ${n}`]],
+ return{kind:'i2m',skill:'i2m',a,ans,form:'mixed',ask:'כתבו כמספר מעורב',
+  alts:alts(ans,'mixed',[[F(w+1,n,d),`${d} × ${w+1} = ${d*(w+1)}, וזה יותר מ־${top(ans)}`,'i2m-too-many-w'],[F(w-1,n,d),`נכנסים ${w} שלמים: ${d} × ${w} = ${d*w}`,'i2m-too-few-w'],[F(w,d-n,d),`נשארים ${top(ans)} − ${d*w} = ${n}`,'i2m-rem-flip'],[F(n,w,d),'השלמים הם כמה פעמים המכנה נכנס במונה','i2m-swap'],[F(w,n+1,d),`נשארים ${n}`,'i2m-rem-off']],
    ()=>F(Math.max(0,w+pick([-1,0,1])),R(0,d-1),d)),
   steps:[`כמה פעמים ${d} נכנס ב־${top(ans)}? ${w} פעמים, כי ${w} × ${d} = ${w*d}`,n?`נשארו ${top(ans)} − ${w*d} = ${n}, אז התשובה ${fx(ans)}`:`לא נשאר כלום: ${w} שלמים בדיוק`]}}
 
@@ -54,9 +54,9 @@ export function i2m(d=pick(D_ALL),w=R(1,4),n=Math.random()<.15?0:R(1,d-1)){
 export function add(kind=pick(['ff','mf','mm','mm']),carry=Math.random()<.65,d=pick(D_ALL)){
  let a1,b1;for(let k=0;k<50;k++){a1=R(1,d-1);b1=R(1,d-1);if((a1+b1>=d)===carry&&a1+b1!==d*2)break}
  const w1=kind==='ff'?0:R(1,4),w2=kind==='mm'?R(1,3):0,A=F(w1,a1,d),B=F(w2,b1,d),s=a1+b1,ans=F(w1+w2+Math.floor(s/d),s%d,d);
- const c=[[F(w1+w2,s%d,2*d),`את המכנה לא מחברים. נשאר ${d}`],[F(w1+w2,s-d,d),'מהחלקים יצא עוד שלם: מוסיפים אותו לשלמים'],[F(ans.w+1,ans.n,d),'ספרו שוב את השלמים'],[F(ans.w,(ans.n+1)%d,d),'חברו שוב את המונים']];
+ const c=[[F(w1+w2,s%d,2*d),`את המכנה לא מחברים. נשאר ${d}`,'add-dens'],[F(w1+w2,s-d,d),'מהחלקים יצא עוד שלם: מוסיפים אותו לשלמים','carry-lost'],[F(ans.w+1,ans.n,d),'ספרו שוב את השלמים','w-count'],[F(ans.w,(ans.n+1)%d,d),'חברו שוב את המונים','n-count']];
  c[0][0]=F(w1+w2,s,2*d);   // the classic slip: numerators and denominators both added
- return{kind:'add',op:'+',a:A,b:B,ans,form:'mixed',carry:s>=d,
+ return{kind:'add',skill:'add-'+kind+(s>=d?'-c':''),op:'+',a:A,b:B,ans,form:'mixed',carry:s>=d,
   alts:alts(ans,'mixed',c,()=>F(Math.max(0,ans.w+pick([-1,0,1])),R(0,d-1),d)),
   steps:[`מחברים את החלקים: ${a1} + ${b1} = ${parts(s,d)}`,...(s>=d?[s===d?`${parts(s,d)} הם שלם אחד: ${fx(F(0,s,d))} = 1`:`${parts(s,d)} הם שלם אחד ועוד ${s-d}: ${fx(F(0,s,d))} = ${fx(F(1,s-d,d))}`]:[]),...(w1+w2?[`מחברים את השלמים: ${[w1,w2].filter(Boolean).join(' + ')}${s>=d?' + 1':''} = ${ans.w}`]:[])]}}
 
@@ -71,10 +71,10 @@ export function sub(kind=pick(['mf','mm','mm','wm']),borrow=Math.random()<.65,d=
  const A=F(w1,a1,d),B=F(w2,b1,d),N=top(A)-top(B);
  if(N<=0||(kind==='mm'&&!borrow&&w1===w2&&a1===b1))return sub(kind,borrow,d);
  const ans=mixedOf(N,d);
- const c=[[F(Math.max(0,w1-w2),Math.abs(a1-b1),d),`אי אפשר להוריד ${b1} מ־${a1}: פורטים שלם אחד ל־${d} חלקים`],[F(Math.max(0,w1-w2),a1+d-b1,d),'פרטתם שלם, אז נשאר שלם אחד פחות'],[F(ans.w+1,ans.n,d),'ספרו שוב את השלמים'],[F(ans.w,(ans.n+1)%d,d),'חסרו שוב את המונים']];
+ const c=[[F(Math.max(0,w1-w2),Math.abs(a1-b1),d),`אי אפשר להוריד ${b1} מ־${a1}: פורטים שלם אחד ל־${d} חלקים`,'borrow-abs'],[F(Math.max(0,w1-w2),a1+d-b1,d),'פרטתם שלם, אז נשאר שלם אחד פחות','borrow-keep-w'],[F(ans.w+1,ans.n,d),'ספרו שוב את השלמים','w-count'],[F(ans.w,(ans.n+1)%d,d),'חסרו שוב את המונים','n-count']];
  const steps=borrow?[a1?`אי אפשר להוריד ${b1} מ־${a1}: פורטים שלם אחד ל־${parts(d,d)}`:`אין חלקים להוריד מהם: פורטים שלם אחד ל־${parts(d,d)}`,`${fx(A)} = ${fx(F(w1-1,a1+d,d))}`,`חלקים: ${a1+d} − ${b1} = ${a1+d-b1}${w1-1||w2?`. שלמים: ${w1-1} − ${w2} = ${w1-1-w2}`:''}`]
   :[`מחסרים את החלקים: ${a1} − ${b1} = ${parts(a1-b1,d)}`,...(w1?[`מחסרים את השלמים: ${w1} − ${w2} = ${w1-w2}`]:[])];
- return{kind:'sub',op:'−',a:A,b:B,ans,form:'mixed',borrow,
+ return{kind:'sub',skill:kind==='wm'?'sub-wm':'sub-'+kind+(borrow?'-b':''),op:'−',a:A,b:B,ans,form:'mixed',borrow,
   alts:alts(ans,'mixed',c,()=>F(Math.max(0,ans.w+R(-2,2)),R(0,d-1),d)),steps}}
 
 /* plain-text fraction for the worked steps: "3 6/5". The screens turn these into stacked fractions. */
