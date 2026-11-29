@@ -99,6 +99,10 @@ The platform is **ניצני אופק**. The closing title, "ברוכים הבא
   - Nothing is fetched before the tap (`preload="none"`). The tap costs about 12.6 MB on a 3x phone (every iPhone
     14 and up, most current Androids), about 10.6 MB on a 2x screen and 8.5 MB on a 1x laptop. Before the owner's
     iPhone test an iPhone got 2.6 MB, the light film. Slow or saved-data links still get 2.6 MB.
+- **A new edit of the film keeps the same file names** (only the bytes and the sha256 in `assets/al/sources.tsv`
+  change, as in #170 and #174). GitHub Pages serves the files with `max-age=600`, so a browser that fetched the old
+  film in the last 10 minutes may still play it once. That is fine for a film; for a change that must reach every
+  device at once, give the file a new name.
 - The sound starts with a 1 s fade-in (the school bell no longer jumps in at full level).
 - A hidden tab pauses the film; it goes on only when the child taps "watch" again. While it is open the rest of the
   page is inert; on close, focus goes back where it was.

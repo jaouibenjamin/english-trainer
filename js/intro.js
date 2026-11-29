@@ -13,7 +13,7 @@
    - Captions of the narration are live text; a hidden tab pauses the film, and only a tap goes on.
    - Calm mode or prefers-reduced-motion: fades only (css/ds-intro.css).
    DOM is built with createElement and textContent only. The narration text is flagged for the teacher (docs/INTRO.md). */
-const FILM='assets/al/intro/intro.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 540 x 982, about 8.4 MB
+const FILM='assets/al/intro/intro.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 540 x 982, about 8.5 MB
 const FILM_LIGHT='assets/al/intro/intro-light.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4';   // 390 x 710, about 2.6 MB
 /* The film tiers, best first: [the screen's pixels across the film at least, file]. The designer fixes the list
    (docs/INTRO.md); adding or removing a tier is one line here, no change to the choice below. An empty file is skipped,
@@ -21,7 +21,7 @@ const FILM_LIGHT='assets/al/intro/intro-light.hf_20261125_164702_e78eef89-88e1-4
 const TIERS=[
  [900,'assets/al/intro/intro-fhd.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4'],   // 1080 x 1920, 12.0 MiB (3x phones, the 2.625x Android)
  [600,'assets/al/intro/intro-hd.hf_20261125_164702_e78eef89-88e1-4b0e-ab69-1469ee330bf6.mp4'],    // 720 x 1280, 10.1 MiB (2x phones)
- [0,FILM]];  // 540 x 982, about 8.4 MB
+ [0,FILM]];  // 540 x 982, about 8.5 MB
 /* Which film, best first (review of the owner's iPhone test: Safari reports no connection, and the light film looked
    blurred on a 3x screen). The film fills the screen with object-fit: contain, so it needs (its drawn width) x (device
    pixel ratio) pixels across: the first tier whose minimum that reaches, then every smaller tier, then the light film.
