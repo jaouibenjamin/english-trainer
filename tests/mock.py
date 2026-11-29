@@ -9,7 +9,7 @@ score, and the questions already shown count as seen, so the next paper draws fr
     python3 tests/mock.py --quick      # 390x844 only
     python3 tests/mock.py --shots DIR  # also save a PNG of every screen
 """
-import asyncio, os, re, subprocess, sys, time
+import asyncio, json, os, re, subprocess, sys, time
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import play as P
@@ -243,6 +243,36 @@ async def quit_button(b, w, h, errs, laptop=False):
         await c.close()
 
 
+async def long_answers(b, errs):
+    """a typed answer cannot grow the record without end (review of #194): the field takes at most 60 characters (twice
+    the longest right typed answer, and more), a wrong answer is kept with at most 40, and a record saved before with a
+    longer one is cut when the game opens it"""
+    c, pg = await new_page(b, 390, 844, errs=errs)
+    old = {'x': {'tries': [{'at': 1, 'sc': {'writing': [0, 1]}, 'total': [0, 20], 'miss': ['sent:5'], 'wrong': [['sent:5', 'z' * 5000], ['be:1', 'is']]}], 'prac': {}, 'seen': []}}
+    await pg.add_init_script("try{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aam-unit1-v1'," + json.dumps(json.dumps(old)) + ")}}catch(e){}")
+    await pg.goto(P.BASE); await pg.wait_for_selector('.title .sb')
+    w = await pg.evaluate("__game.S().x.tries[0].wrong")
+    check('a wrong answer saved before with 5,000 characters is cut to 40 when the game opens; a short one is kept', w == [['sent:5', 'z' * 40], ['be:1', 'is']], [len(w[0][1]), w[1]])
+    longest = await pg.evaluate("""import('./js/xdata.js').then(m=>{let n=0;const walk=o=>{if(Array.isArray(o))o.forEach(walk);else if(o&&typeof o==='object'){if(typeof o.k==='string'){if(!['choice','who','read','order'].includes(o.type))for(const a of [o.a,...(o.acc||[])])n=Math.max(n,String(a||'').length)}else Object.values(o).forEach(walk)}};for(const x of [m.POOL,m.PIC,m.TRIP,m.INVITE,m.KIDS])walk(x);return n})""")
+    await pg.evaluate("location.hash='mockrun'"); await pg.wait_for_selector('.xstation')
+    typed, ml = 0, None
+    for _ in range(20):
+        it = await to_question(pg)
+        if not it: break
+        if it['type'] in ('type', 'sentence'):
+            ml = await pg.get_attribute('#xi', 'maxlength')
+            await pg.type('#xi', 'z' * 100); typed = max(typed, len(await pg.input_value('#xi')))
+            await pg.click('[data-a=mockcheck]')
+        else:
+            await answer(pg, it, True)
+        await pg.wait_for_timeout(1000)
+    check(f'the typed field takes at most 60 characters, at least twice the longest right typed answer ({longest})', ml == '60' and typed == 60 and 60 >= 2 * longest, [ml, typed, longest])
+    await pg.wait_for_selector('.mockrep', timeout=15000)
+    last = await pg.evaluate("__game.S().x.tries.at(-1).wrong")
+    check('a long wrong typed answer is kept with 40 characters', bool(last) and all(len(v) <= 40 for _, v in last) and any(len(v) == 40 for _, v in last), last)
+    await c.close()
+
+
 async def run(b, w, h, errs, laptop=False):
     t = f'x{w}x{h}'
     P.LAPTOP = laptop
@@ -291,6 +321,7 @@ async def main():
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
             await run(b, 390, 844, errs)
+            await long_answers(b, errs)
             for w, h, lap in ((390, 844, False), (360, 740, False), (1366, 768, True)):
                 await quit_button(b, w, h, errs, laptop=lap)
             for w, h in ((390, 844), (360, 740), (320, 640)):
