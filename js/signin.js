@@ -74,7 +74,7 @@ const T={
  gotOtc:'קיבלתי קוד מהמורה',e3h:'הקוד מהמורה',otcL:'6 ספרות',eOtc:'הקוד לא נכון או שפג תוקפו. בקשו מהמורה קוד חדש.',
  recDone:'הקוד החדש מוכן!',recDoneT:'בטלפונים ובמחשבים אחרים תצטרכו להיכנס שוב עם הקוד החדש.',
  // NEW (not in docs/SIGNIN.md; for the teacher's review)
- eNet:'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.',
+ eNet:'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.',
  // review of #117: the project answered 404 (its sign-in is not set up yet), and the way back from a trial device
  eServer:'משהו השתבש בשרת. נסו שוב מאוחר יותר.',   // the line of js/state.js ERR.server, for the new screens too
  eUnset:'המערכת החדשה עוד לא מוכנה. אפשר לחזור למשחק הרגיל ולנסות שוב בהמשך.',trial:'חזרה למשחק הרגיל',trialTag:'מצב ניסיון',eFull:'אי אפשר להירשם לכיתה הזאת כרגע. בקשו מהמורה.',busy:'רגע…',

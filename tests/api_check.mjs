@@ -1049,6 +1049,7 @@ locks(false);
   // the owner's iPhone, 29.11: a 5xx from the function (a crash, a CPU limit 546, a gateway 504), JSON or not, is 'server', not
   // 'net'; a 4xx or a readable answer without a known word stays as before
   for (const [raw, want] of [[{ status: 546, badJson: true }, 'server'], [{ status: 504, json: { message: 'timeout' } }, 'server'], [{ status: 500, json: null }, 'server'],
+    [{ status: 500, json: { code: 'EDGE_FUNCTION_ERROR', message: 'Function failed' } }, 'server'],   // the platform's own body, as on the owner's logs
     [{ status: 502, json: { ok: false, e: 'locked', wait: 60, by: 'name', help: 'wait' } }, 'locked'], [{ status: 403, json: { message: 'no' } }, 'net']]) {
     const st = fresh9({ register: () => ({ __raw: raw }) });
     const { m } = await load(BASE, project(st));

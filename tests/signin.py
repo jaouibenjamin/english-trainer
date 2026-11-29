@@ -233,7 +233,7 @@ async def sign_in(b):
         await keys(pg, '1111'); await main_btn(pg)
         got = await err(pg)
         check(f'wait {ans["by"]}/{ans["help"]} {ans["wait"]}: its own message', got in (want.replace('{T}', T), want.replace('{T}', T[:-1] + str((int(T[-1]) + 1) % 10))), (got, want))
-    for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('net', 'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.')):
+    for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('net', 'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.')):
         await pg.evaluate(f"__next.push({{ok:false,e:'{e}'}})"); await pg.fill('#si-p', ''); await keys(pg, '1111'); await main_btn(pg)
         check(f'e:{e}: the code is kept for the retry', await pg.input_value('#si-p') == '1111', await pg.input_value('#si-p'))
         check(f'e:{e}: its own line ("{want[:20]}…"); a server fault is not told as "no connection"', await err(pg) == want, await err(pg))
