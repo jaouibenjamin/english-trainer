@@ -68,7 +68,13 @@ async def main():
             r = await rows(pg)
             check('the rows: rank, the name with its letter, the points; my row in gold; a name that is markup shown as text',
                   r == [['1', 'נועה כ.', '', '412', False], ['2', 'יואב ו.', '', '388', False], ['3', 'Testa', '', '351', True], ['4', 'דנה ש.', '', '297', False], ['5', '<b>x</b> ק.', '', '120', False]], r)
-            check('points LTR, gold outline on my row', await pg.evaluate("[getComputedStyle(document.querySelector('.bd-pt')).direction,getComputedStyle(document.querySelector('li.me')).borderTopWidth]") == ['ltr', '2px'])
+            # my row's ring is on its slanted plate (::before) since docs/UI_AUDIT.md step 4
+            check('points LTR, a ring on my row', await pg.evaluate("[getComputedStyle(document.querySelector('.bd-pt')).direction,getComputedStyle(document.querySelector('li.me'),'::before').borderTopWidth]") == ['ltr', '3px'])
+            # in the hub's shapes (docs/UI_AUDIT.md row 9): medals for the first three, slanted rows, tabs and title, a round back
+            m = await pg.evaluate("""(()=>{const b=e=>getComputedStyle(e,'::before'),L=[...document.querySelectorAll('.bd-mid .bd-list li')],t=document.querySelector('.bd-tab'),h=document.querySelector('.bd-h'),k=document.querySelector('.bd-back');
+             return {medal:L.slice(0,3).map(e=>b(e).backgroundImage.match(/rgb\\([^)]*\\)/)[0]),rest:L.slice(3).map(e=>b(e).transform),tab:t?b(t).transform:'none',title:getComputedStyle(h).transform,back:[getComputedStyle(k).borderRadius,Math.round(k.getBoundingClientRect().width)]}})()""")
+            check('the first three gold, silver and bronze; the other rows slanted; the title in a slanted plate; a round 48 px back',
+                  m['medal'] == ['rgb(255, 229, 138)', 'rgb(244, 247, 251)', 'rgb(243, 199, 154)'] and all(x.startswith('matrix(1, 0, -0.21') for x in m['rest']) and m['title'].startswith('matrix(1, 0, -0.21') and m['back'] == ['50%', 48], m)
             reads = [(l['path'], l['method'], l['auth'][:7]) for l in prj.log if 'board' in l['path']]
             check('both reads with the session: class_board and rpc/grade_board (GET)', ('/rest/v1/class_board', 'GET', 'Bearer ') in reads and ('/rest/v1/rpc/grade_board', 'GET', 'Bearer ') in reads, reads)
             await shot(pg, 'b1-class')
