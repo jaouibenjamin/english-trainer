@@ -3,6 +3,7 @@
    that needs it, and then a new paper. Content: xdata.js. Progress: S.x, saved with the account. */
 import {XSKILL,XORDER,XPASS,PIC,POOL,KIDS,TRIP,INVITE,WRITE_CHECK,RULES,paper,practice,shuf} from './xdata.js';
 import {S,save,award,esc} from './state.js';
+import * as ST from './state.js';
 import {WORDS} from './data.js';
 import {SND} from './audio.js';
 import {helpOn,words,sentBtn} from './help.js';
@@ -205,7 +206,8 @@ let pending=null,lineWords=[],waiter=null;
 const waitNext=()=>new Promise(r=>{waiter=r});
 export function next(){if(waiter){const f=waiter;waiter=null;f()}}
 function answer(it,mode,ctx,tries=0){lineWords=tries?lineWords:[];
- curIt=it;return new Promise(res=>{pending=r=>{pending=null;res(r)}})}
+ curIt=it;return new Promise(res=>{pending=r=>{pending=null;
+  if(!tries&&r&&typeof ST.recordAnswer==='function')ST.recordAnswer('x:'+it.k,{ok:!!r.ok});res(r)}})}
 export const MOCK_A={
  pick(d){const it=curItem();if(!pending||!it)return;const v=it.o[+d.j],ok=v===it.a,b=view.querySelectorAll('.xo')[+d.j];
   view.querySelectorAll('.xo').forEach(e=>e.disabled=true);b.classList.add(ok?'good':'bad');if(!ok){b.classList.add('shake')}

@@ -309,6 +309,13 @@ async def play(b, w, h, tag, qs=''):
     st = await pg.evaluate('JSON.parse(localStorage.getItem("aam-unit1-v1"))')
     check(st and st.get('r', {}).get('runs') == 1 and st['r']['best'] == 11, f'{tag}: run saved on the device (runs, best)')
     check(st and st.get('pts', 0) >= 34, f'{tag}: points added to the shared record')
+    # the learning history (js/hist.js): the new-look run has the device switch ?hist=1 too; every gate writes one update
+    xs = {k: v for k, v in (((st or {}).get('h') or {}).get('i') or {}).items() if k.startswith('x:')}
+    if 'hist=1' in qs:
+        check(len(xs) == 12 and sum(v[5] for v in xs.values()) == G['asked'] and sum(v[6] for v in xs.values()) == 2,
+              f'{tag}: with ?hist=1 each of the {G["asked"]} gates wrote one history update under x: (12 items; the miss and its retry counted wrong)')
+    else:
+        check(not (st or {}).get('h'), f'{tag}: without the switch the run writes no history')
     # play again works
     await pg.click('[data-go="run"]'); await pg.wait_for_timeout(800)
     check(await pg.evaluate('!__run.G().ended && __run.G().asked===0'), f'{tag}: run again starts fresh')
@@ -352,7 +359,7 @@ async def main():
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
             await bidi(b)
             await play(b, 390, 844, 'r390x844')
-            await play(b, 390, 844, 'r390x844_ds', '?ds=1')
+            await play(b, 390, 844, 'r390x844_ds', '?ds=1&hist=1')   # and the learning history's switch
             await ds_slow(b)
             await ds_calm_short(b)
             await looks(b)
