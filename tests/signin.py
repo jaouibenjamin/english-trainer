@@ -316,9 +316,20 @@ async def traces(pg, secrets):
     # only the heap's string objects count: the snapshot's own table of names also holds numbers (node ids, indexes), so
     # any four digits, typed or not, are in it (checked: 1234 and 5555 were there in a run that never typed them)
     snap = json.loads(''.join(chunks)); m = snap['snapshot']['meta']; N, S = snap['nodes'], snap['strings']
-    nf = m['node_fields']; w, ti, ni = len(nf), nf.index('type'), nf.index('name')
+    nf = m['node_fields']; w, ti, ni, ci = len(nf), nf.index('type'), nf.index('name'), nf.index('edge_count')
     kinds = {k for k, t in enumerate(m['node_types'][0]) if t in ('string', 'concatenated string', 'sliced string')}
-    strings = [S[N[i + ni]] for i in range(0, len(N), w) if N[i + ti] in kinds]
+    num = m['node_types'][0].index('number')
+    # A number in the heap is drawn as a number node whose 'value' edge leads to a string of its digits: a source
+    # offset in Playwright's own injected script (end_position of parseEvaluationResultValue) showed up as "4827" that
+    # way, with some Playwright builds only. A string held by number nodes alone is such a drawing, never the page's
+    # text, so it is left out; a string with any other holder (or none) still counts.
+    hit = {i for i in range(0, len(N), w) if N[i + ti] in kinds and any(x in S[N[i + ni]] for x in secrets)}
+    held = {i: [] for i in hit}; E, ew, tf = snap['edges'], len(m['edge_fields']), m['edge_fields'].index('to_node'); e = 0
+    for i in range(0, len(N), w):
+        for _ in range(N[i + ci]):
+            if E[e + tf] in held: held[E[e + tf]].append(N[i + ti])
+            e += ew
+    strings = [S[N[i + ni]] for i in hit if not (held[i] and all(t == num for t in held[i]))]
     return [(x, 'RegExp statics') for x in secrets if x in statics] + [(x, 'heap') for x in secrets if any(x in v for v in strings)]
 
 
@@ -358,6 +369,11 @@ async def secrets_gone(b):
           back['kept'] and back['scr'] == 'entry' and '4827' not in back['values'] and '4827' not in back['text'], back)
     found = await traces(pg, ['4827'])
     check('and the left code is not in the page either', not found, found)
+    # self-check: a code the page still holds in a variable (built at run time, so the test's own source is not it) is found
+    await pg.evaluate("window.__leak = ['48', '27'].join('')")
+    found = await traces(pg, ['4827'])
+    check('self-check: a code kept in a JS variable is found in the heap', ('4827', 'heap') in found, found)
+    await pg.evaluate('delete window.__leak')
     check('no page error', not errs, errs)
     await c.close()
 

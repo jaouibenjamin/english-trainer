@@ -22,3 +22,35 @@
 .bd-msg{margin:24px 0;text-align:center;color:var(--wi-text-dim)}
 .bd-note{margin:-4px 0 0;padding:0 16px;color:var(--wi-text-dim);font-size:var(--wi-fs-sm)}
 .bd-more{margin:8px 8px 0;color:var(--wi-text-dim);font-size:var(--wi-fs-sm);text-align:center}
+
+/* ---- in the hub's shapes (docs/UI_AUDIT.md step 4, row 9) ----
+   The title in the slanted plate; the class / grade switch as two slanted tiles (the chosen one gold); the rows as
+   slanted plates drawn behind their words (the words stay upright): the first three gold, silver and bronze, the rest
+   navy glass; the pupil's own row gold with a navy outline, also when it is pinned under the list. Names stay as they
+   are (first name and letter). The board is drawn only in 'supabase' mode (trial devices). */
+.bd-h{align-self:center;margin:0;padding:6px 18px;background:var(--wi-navy-900);border:2px solid var(--wi-gold);border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:skewX(-12deg);
+ color:var(--wi-text);-webkit-text-stroke:1px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
+.bd-tab{position:relative;isolation:isolate;border:0;border-radius:0;background:none;color:var(--wi-navy-900);font-weight:800}
+.bd-tab::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);border-radius:5px;background:linear-gradient(#FFFFFF,#D9E6F7);border:2px solid var(--wi-navy-900);box-shadow:0 3px 0 var(--wi-scrim)}
+.bd-tab.on{background:none;color:var(--wi-navy-900)}
+.bd-tab.on::before{background:linear-gradient(#FFE58A,#FFC21F);box-shadow:0 3px 0 var(--wi-scrim),0 0 14px rgba(255,210,63,.55)}
+.bd-list li{position:relative;isolation:isolate;background:none;border:0;border-radius:0;margin-inline:6px}
+.bd-list li::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);border-radius:6px;background:rgba(17,41,90,.92);border:1.5px solid var(--wi-line);box-shadow:0 3px 0 var(--wi-scrim)}
+.bd-mid .bd-list li:nth-child(-n+3){min-block-size:58px;color:var(--wi-navy-900)}
+.bd-mid .bd-list li:nth-child(-n+3) :is(.bd-rk,.bd-pt){color:var(--wi-navy-900)}
+.bd-mid .bd-list li:nth-child(1)::before{background:linear-gradient(#FFE58A,#FFC21F);border:2px solid var(--wi-navy-900)}
+.bd-mid .bd-list li:nth-child(2)::before{background:linear-gradient(#F4F7FB,#BFCCDD);border:2px solid var(--wi-navy-900)}
+.bd-mid .bd-list li:nth-child(3)::before{background:linear-gradient(#F3C79A,#C98A4E);border:2px solid var(--wi-navy-900)}
+.bd-mid .bd-list li:nth-child(-n+3) .bd-rk{font-size:var(--wi-fs-lg);font-weight:900}
+.bd-list li.me{border:0;background:none}
+.bd-list li.me::before{border:3px solid var(--wi-aqua);box-shadow:0 3px 0 var(--wi-scrim),0 0 12px rgba(46,230,197,.5)}
+.bd-mine .bd-list li.me{color:var(--wi-navy-900)}
+.bd-mine .bd-list li.me :is(.bd-rk,.bd-pt){color:var(--wi-navy-900)}
+.bd-mine .bd-list li.me::before{background:linear-gradient(#FFE58A,#FFC21F)}
+.bd-list li:nth-child(-n+3) .bd-cl,.bd-mine li.me .bd-cl{border-color:var(--wi-navy-900);color:var(--wi-navy-900)}
+/* the shared back (css/ds.css has it under ?ds=1; the board is always in the new look) */
+.bd-top{justify-content:flex-start;padding:8px 12px 0}
+.bd-back{inline-size:48px;block-size:48px;padding:0;border-radius:50%;background:var(--wi-navy-800);border:2px solid var(--wi-line);box-shadow:0 3px 0 var(--wi-scrim);color:var(--wi-text);display:grid;place-items:center;font-size:24px;line-height:1}
+.bd-back:active{transform:translateY(2px);box-shadow:0 1px 0 var(--wi-scrim)}
+/* my row keeps its aqua ring also when it is one of the first three (after the medal rules, the same weight) */
+.bd-mid .bd-list li.me::before,.bd-mine .bd-list li.me::before{border:3px solid var(--wi-aqua);box-shadow:0 3px 0 var(--wi-scrim),0 0 12px rgba(46,230,197,.5)}
