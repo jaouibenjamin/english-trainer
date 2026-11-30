@@ -46,8 +46,11 @@ from playwright.async_api import async_playwright
 QUICK = '--quick' in sys.argv
 WANT = tuple(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else ()
 # THE PREVIOUS SHIP: main's commit as the class has it now. Bump it with every ship (CLAUDE.md, "Branches and deploy").
-PREV_SHIP = '8c5be46'
+PREV_SHIP = '9959514'
 PREV = sys.argv[sys.argv.index('--prev') + 1] if '--prev' in sys.argv else PREV_SHIP
+# a device whose js/state.js predates the learning history (the last ship before #199): the history's "an old device saves
+# over it" case needs one, and PREV_SHIP has the history since ship 15
+NO_HIST_SHIP = '8c5be46'
 ROOT = P.ROOT
 SCREENS = [('title', 'index.html#', '.scr.title .btn'), ('map', 'index.html#map', '.map .isl'), ('collection', 'index.html#collection', '.scr.coll'),
            ('sling', 'index.html#play/1/sling', '.lv'), ('listen', 'index.html#play/1/listen', '.lv'), ('read', 'index.html#play/1/read', '.lv'),
@@ -205,6 +208,7 @@ async def history_mix(b, api):
         r = post(api, {'a': 'register', 'c': CLASS, 'n': n, 'p': PIN})
         check(f'history, test setup: a made-up pupil is on the mock backend', r.get('ok') or r.get('e') == 'taken', r)
     old_state = git('show', f'{PREV}:js/state.js').stdout
+    pre_hist = git('show', f'{NO_HIST_SHIP}:js/state.js').stdout
     # the switch off: the same record saved by this checkout and by the previous ship's js/state.js, byte for byte
     ca, a, sa, pa = await hist_device(b, api, HIST_PUPILS['off_new'], RECORD, errs=errs)
     cb, bb, sb, _ = await hist_device(b, api, HIST_PUPILS['off_old'], RECORD, old_state=old_state, errs=errs)
@@ -218,8 +222,8 @@ async def history_mix(b, api):
     cn, n, sn, _ = await hist_device(b, api, name, RECORD, switch=True, errs=errs)
     h = await until(lambda: (on_server(api, name).get('h') or {}).get('i'))
     check('history, switch on: the device makes the history from the record and saves it', bool(h) and 'w:goal' in h and 'w:far' in h, h)
-    # a device with the previous ship's js/state.js, of the same pupil, with more progress: its save has no h
-    co, o, so, _ = await hist_device(b, api, name, dict(RECORD, pts=80, st={'goal': [3, 0], 'far': [2, 1], 'sea': [1, 0]}, w={'goal': 2, 'far': 1, 'sea': 1}), old_state=old_state, errs=errs)
+    # a device with a js/state.js from before the history (NO_HIST_SHIP), of the same pupil, with more progress: its save has no h
+    co, o, so, _ = await hist_device(b, api, name, dict(RECORD, pts=80, st={'goal': [3, 0], 'far': [2, 1], 'sea': [1, 0]}, w={'goal': 2, 'far': 1, 'sea': 1}), old_state=pre_hist, errs=errs)
     gone = await until(lambda: (lambda s: s.get('pts') == 80 and 'h' not in s)(on_server(api, name)))
     check('history, test setup: the old device\'s save replaced the record on the server without the history', bool(gone), on_server(api, name))
     await co.close()
