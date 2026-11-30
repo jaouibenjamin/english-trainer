@@ -881,6 +881,11 @@ async def island_path(b, errs):
     check('one stone on, the fox (it has clips): its leg 1 to 2 is the clip, and only that clip is fetched', film and 'english-fox-12.' in film and len(mp4) == 1 and 'english-fox-12.' in mp4[0], [film, mp4])
     check('after the clip: no video left, the character on stone 2, visible; the device remembers stone 2', await pg.locator('.w-clip').count() == 0 and a['k'] == 1 and await pg.evaluate("document.querySelector('.w-walker').style.visibility") == '' and kept == {'local:1': 1}, [a, kept])
     await c.close()
+    # tearing a clip down mid-download (its end, a skip, leaving) cancels the download: the browser reports that one
+    # media request as aborted. It is the teardown doing its job, as for the voice clips (tests/play.py); nothing else
+    # is let through.
+    OWN_ABORT = lambda e: '/assets/al/path/' in e and e.endswith('(media, net::ERR_ABORTED)')
+    errs[:] = [e for e in errs if not OWN_ABORT(e)]
     # a character without clips: the hop, nothing fetched
     owl = json.dumps({'v': 1, 'p': {'local': {'av': 'owl', 'nm': [0, 0], 'en': 1500, 'at': 1}}})
     c, pg, reqs = await page(b, 390, 844, errs, one)
@@ -907,6 +912,7 @@ async def island_path(b, errs):
     check('the clip cannot load: the fox hops to stone 2 instead, no video left', a['k'] == 1 and not a['walking'] and await pg.locator('.w-clip').count() == 0, a)
     del errs[errs_before:]   # the aborted clip request is this test's own doing
     await c.close()
+    errs[:] = [e for e in errs if not OWN_ABORT(e)]
     # reduced motion: no clip, no walk
     c, pg, reqs = await page(b, 390, 844, errs, one)
     await pg.emulate_media(reduced_motion='reduce'); await pg.add_init_script(seed + walk0)
