@@ -113,7 +113,11 @@ class SideFails(list):
     def __init__(self, it=()):
         super().__init__(it); self.by = {'old': [], 'new': []}
     def append(self, x):
-        if SIDE.get() in self.by: self.by[SIDE.get()].append(x)
+        side = SIDE.get()
+        if side in self.by:
+            self.by[side].append(x)
+            # say at once which version failed it (tests/play.py check() has just printed the FAIL line)
+            print("     ^ on the " + ("live version" if side == "old" else "candidate (this checkout)"), flush=True)
         super().append(x)
 
 
@@ -247,7 +251,8 @@ async def main():
     for f in list(old['helper_fails']):
         if ('helper', f) in allowed_keys:
             old['helper_fails'].remove(f); P.fails.remove(f); used.add(('helper', f))
-            print(f'    allowed on the live version: {f}')
+            print(f'PASS allowed: the live version fails "{f}", declared in EXPECTED (the change it checks is not live yet); the candidate passes it', flush=True)
+    print(f'failures not declared in EXPECTED, by side: live version {old["helper_fails"]}, candidate {new["helper_fails"]}', flush=True)
     for s in ('old', 'new'):
         P.check(f'{s}: the walk reached every step ({len(res[s]["views"])} views, {len(res[s]["saves"])} saves)', not res[s]['helper_fails'] and len(res[s]['views']) == STEPS, res[s]['helper_fails'])
     P.check('both sides drew the same mock question', old['typed'] == new['typed'] and old['typed'], f'{old["typed"]} / {new["typed"]}')
