@@ -232,7 +232,7 @@ html.ds #stage:is([data-scr=play],[data-scr=result]){background:var(--wi-navy-90
 html.ds:has(#stage[data-scr=play]),html.ds:has(#stage[data-scr=result]),html.ds:has(#stage[data-scr=play]) body,html.ds:has(#stage[data-scr=result]) body{background:var(--wi-scrim)}
 html.ds:has(#stage[data-scr=play]) #backdrop,html.ds:has(#stage[data-scr=result]) #backdrop{display:none}
 html.ds #stage:is([data-scr=play],[data-scr=result]) :focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
-html.ds #stage:is([data-scr=play],[data-scr=result]) .toastin{background:var(--wi-navy-800);color:var(--wi-text);border:2px solid var(--wi-gold);border-radius:var(--wi-r-lg);box-shadow:0 0 0 2px var(--wi-scrim),var(--wi-e2);font-family:var(--wi-font-ui)}
+html.ds .toastin{background:var(--wi-navy-800);color:var(--wi-text);border:2px solid var(--wi-gold);border-radius:var(--wi-r-lg);box-shadow:0 0 0 2px var(--wi-scrim),var(--wi-e2);font-family:var(--wi-font-ui)}
 
 /* HUD: glass buttons with plates, the level's stars, progress dots */
 html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud .rb{background:var(--wi-navy-800);border:2px solid var(--wi-line);border-radius:50%;box-shadow:var(--wi-e1)}
@@ -479,3 +479,22 @@ html.ds.wi-hub .map:not(.mmap) .maphead{justify-content:flex-end}   /* the chip 
 html.ds.wi-hub .map:not(.mmap) .wd{display:none}
 html.ds.wi-hub .map:not(.mmap) .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}   /* a compact chip beside the centred title */
 @media (max-width:380px){html.ds.wi-hub .map:not(.mmap) .mapttl{padding:6px 12px;font-size:20px}}   /* 360 wide: the title clear of the chip */
+/* ---- Fraction Bay's map with the hub: the shared header, as the English map (docs/UI_AUDIT.md part 1 row 4): the round
+   back to the hub at the right, "מפרץ השברים" in the slanted plate in the middle, the stars as a compact chip at the
+   left; the board button goes (the hub's bar has it). ---- */
+html.ds.wi-hub .mmap .maphead{min-block-size:64px;box-sizing:border-box;padding:var(--wi-s2) var(--wi-s3);align-items:center}
+html.ds.wi-hub .mmap .maphead .tr{display:none}
+html.ds.wi-hub .mmap .maphead .mb[data-to=""] small{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.ds.wi-hub .mmap .maphead .mb[data-to=""] .rb{inline-size:48px;block-size:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1C3F7A,#0B1E3F 75%);border:2px solid var(--wi-text);box-shadow:0 3px 0 var(--wi-scrim)}
+html.ds.wi-hub .mmap .maphead{display:flex;justify-content:space-between}html.ds.wi-hub .mmap .maphead .sign.total{position:static;transform:none;margin:0;inset:auto;inline-size:auto;flex:none}
+html.ds.wi-hub .mmap .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}
+html.ds.wi-hub .mmap .mtitle{position:absolute;z-index:6;left:50%;top:var(--wi-s3);margin:0;padding:4px 18px;background:var(--wi-navy-900);background-image:none;border:2px solid var(--wi-gold);border-image:none;border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:translateX(-50%) skewX(-12deg);white-space:nowrap}
+html.ds.wi-hub .mmap .mtitle>*{display:block;transform:skewX(12deg);text-align:center}
+html.ds.wi-hub .mmap .mtitle b{font-size:18px;font-weight:900;color:var(--wi-text)}
+html.ds.wi-hub .mmap .mtitle small{font-size:var(--wi-fs-xs);color:var(--wi-text-dim)}
+@media (max-width:380px){html.ds.wi-hub .mmap .mtitle{padding:3px 10px;left:calc(50% + 16px)}html.ds.wi-hub .mmap .mtitle b{font-size:16px}}
+/* ---- help ("איך משחקים?") at night like settings and the collection: the night sea behind it, each row on dark glass ---- */
+html.ds #stage[data-scr=help] #bg .bgl{background-image:url(../assets/al/bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp)!important;background-size:cover;background-position:center}
+html.ds #stage[data-scr=help] #bg .bgl:not(.on){opacity:0}
+html.ds .help .hrow.label{background:rgba(17,41,90,.9);background-image:none;border:2px solid var(--wi-line);border-image:none;border-radius:var(--wi-r-lg);box-shadow:0 3px 0 var(--wi-scrim);color:var(--wi-text);font-family:var(--wi-font-ui)}
+html.ds .help .hrow b{color:var(--wi-text)}html.ds .help .hrow small{color:var(--wi-text-dim)}

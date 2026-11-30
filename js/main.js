@@ -213,6 +213,7 @@ function result(i,type,r){if(level){level.destroy();level=null}clearFx();hush();
  if(r.stars>=2){confetti();SND.win()}
  [0,1,2].forEach(n=>{if(n<r.stars)setTimeout(()=>SND.star(n),350+n*330)});
  if(opened.length)setTimeout(()=>SND.unlock(),1500);
+ {const my=navId;if(typeof UI.heroOnResult==='function')UI.heroOnResult(view,()=>my===navId)}
  /* the new look: a ball (a prize) won with these stars grows in, then flies up and away (docs/UI_AUDIT.md part 2) */
  if(dsOn()&&gained){const b=BALLS.findIndex(x=>x.need>tot-gained&&x.need<=tot);if(b>=0){const my=navId;setTimeout(()=>{if(my===navId)ballWin(b)},opened.length?2600:1500)}}}
 /* the moment: the same picture as in the collection, gold rays behind it, "כדור חדש!" and its name; a tap or 3 s ends it.
