@@ -17,7 +17,7 @@ Steps marked ⚠ change the project's data: the owner does them himself. 💻 = 
 
 ---
 
-## 1. Tuesday: the QA class and you as its teacher (about 2 hours, 💻)
+## 1. Tuesday: the QA class, you as its teacher, the keepalive (about 2.5 hours, 💻)
 
 ### 1.0 Before the button (10 minutes)
 As `docs/owner/DAY0.md` "Before", steps 2 to 5: a new access token (7 days, this project only) and the database
@@ -30,7 +30,8 @@ Supabase → SQL editor:
 select version from supabase_migrations.schema_migrations order by version desc limit 3;
 ```
 
-- The top row is `0014`: go on.
+- The top row is `0014`: go on. (The setup run of 29 Nov logged "migrations 0001 to 0014 applied" and region
+  `eu-central-1`, Frankfurt; this confirms nothing changed since.)
 - Lower: first bring it up to date, as `docs/owner/DAY0.md` G1: Actions → supabase-setup → Run workflow → branch
   `main`, confirm `setup trial`, mode `real`, tick **redeploy**. Green, and its step 8 says `register: PASS` and
   `sign in: PASS`. If it goes red, stop and send the lead the last line only.
@@ -79,6 +80,33 @@ the tab, open it again, 1 more answer. Then the SQL of section 3: your row shows
 
 ### 1.6 After the button (2 minutes)
 Revoke the token and delete both environment secrets (`docs/owner/DAY0.md` step 9).
+
+### 1.7 ⚠ The keepalive and the backup (💻, about 25 minutes; `docs/LIVE_STAGE.md` B4 and B8)
+So the project survives an idle week after the test (section 6). In a terminal on the laptop:
+
+1. **The backup key pair** (gpg asks for a passphrase: into the password manager):
+   `gpg --quick-generate-key "word-islands backup" rsa4096 encr never`
+   then the public key into a file: `gpg --armor --export "word-islands backup" > wi_backup_pub.asc`.
+   **The offline copy of the private key:** `gpg --armor --export-secret-keys "word-islands backup" > wi_backup_private.asc`,
+   copy that file to a USB stick (or the password manager as an attachment), then delete it from the laptop. The
+   private key never goes to GitHub, Supabase or a chat.
+2. **The export token** (shown once on the screen, never typed on a command line):
+   `T=$(openssl rand -hex 32); echo "$T"` → into the password manager as "WI backup token";
+   its hash: `printf %s "$T" | sha256sum | cut -d' ' -f1` (64 letters and digits; not secret).
+3. **Into the project** (Supabase → SQL editor; the public key and the hash are not secret):
+
+   ```sql
+   update private.settings set
+     backup_pubkey = $k$<paste the whole of wi_backup_pub.asc, BEGIN and END lines included>$k$,
+     backup_token_hash = '<the 64-character hash>';
+   ```
+4. **GitHub** → `english-trainer` → Settings → Secrets and variables → Actions → **Repository** secrets:
+   `SUPABASE_URL` = `https://<ref>.supabase.co`, `SUPABASE_ANON_KEY` = the publishable key, `BACKUP_TOKEN` = the token.
+   **Not** the server key, the database password, the pepper or the private key.
+5. Actions → **keepalive** → Run workflow → `main`. **Done when** green, the log says `ping ok`, and the run has a
+   `backup` file (encrypted; only your private key opens it). Then `unset T` and close the terminal.
+
+If it goes red, send the lead the last line of the log (it holds no secret).
 
 ---
 
@@ -166,10 +194,10 @@ A free project pauses after 7 days with no activity. **Today the keepalive does 
 (26 Nov, before the project existed) logged "not set up yet: nothing contacted", because the repository secrets of
 `docs/LIVE_STAGE.md` B8 are not set. Its schedule, twice a week (Monday and Thursday), is enough once it is set up.
 
-- **For this test it does not matter:** your setup on Tuesday and the children's play every day are activity.
-- **Before the project may sit idle for a week** (after the test, or a holiday): B4 (the backup token and key) and
-  B8 (the three repository secrets), then Actions → keepalive → Run workflow: green and "ping ok". Setting only
-  `SUPABASE_URL` and `SUPABASE_ANON_KEY` makes the ping work but the job red (the backup step wants its token too).
+- **Step 1.7 on Tuesday sets it up** (B4 and B8). From then on it pings the project and takes an encrypted backup
+  every Monday and Thursday, so an idle week after the test does not pause it.
+- Setting only `SUPABASE_URL` and `SUPABASE_ANON_KEY` makes the ping work but the job red (the backup step wants its
+  token too): do all of 1.7.
 - If it ever pauses: Supabase → the project → **Restore** (free); nothing is lost, the children just cannot play
   until it is up.
 
