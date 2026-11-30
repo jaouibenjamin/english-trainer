@@ -8,9 +8,8 @@
    spaces collapsed), never under the code or the name themselves; on a device that is not signed in, under 'local'.
    Every await is followed by a check that the same pupil is still signed in before anything is written (LESSONS.md 1).
    - avatar: one of the 20 ids in js/world_data.js. Locked characters open with the energy level.
-   - name: two indexes into the two fixed word lists (no free text: nothing a pupil types is stored or shown), and the
-     lists' version (nv). A name kept from earlier lists (no nv, or another one) reads as "no name yet", so nobody is
-     given a different name silently.
+   - name: no longer chosen (the owner, 30.11: the pill already shows the pupil's own name). A name kept from before
+     (two indexes into the word lists and their version, nv) stays in the record, read but never shown.
    - sl: the highest level whose new character the map has already announced ("דמות חדשה נפתחה!" shows once).
    - a pupil keeps a character chosen earlier even if it would be locked at their level now: nothing is taken away.
    - energy: only goes up. It is worked out from what the pupil has learned (English stars, words known, stories read,
@@ -71,8 +70,8 @@ function mine(id){const r=id.key&&Object.prototype.hasOwnProperty.call(readAll()
   sl:Number.isInteger(m.sl)&&m.sl>0&&m.sl<1000?m.sl:0,
   at:Number.isInteger(m.at)&&ISLANDS.some(i=>i.id===m.at&&isOpen(i))?m.at:0}}   // the island the character last stood on (for the hop); an island not open (yet) is no position
 const KEY_OK=/^(local|h:[0-9a-f]{64})$/;   // the only keys a record may have; anything else is dropped on the next write
-/* only the known fields, and a name always with the lists' version */
-const clean=r=>{const o={av:r.av,nm:r.nm,en:r.en};if(r.nm)o.nv=NAME_V;if(r.sl)o.sl=r.sl;if(r.at)o.at=r.at;return o};
+/* only the known fields, and a name (kept from before) always with the lists' version */
+const clean=r=>{const o={av:r.av,en:r.en};if(r.nm){o.nm=r.nm;o.nv=NAME_V}if(r.sl)o.sl=r.sl;if(r.at)o.at=r.at;return o};
 function keep(id,rec){if(!id.key||!same(id))return false;try{const all=readAll(),p={};for(const k of Object.keys(all.p))if(KEY_OK.test(k))p[k]=all.p[k];p[id.key]=clean(rec);localStorage.setItem(KEY,JSON.stringify({v:1,p}));return true}catch(e){return false}}
 
 /* the picture of the character this pupil chose on this device (the "who is playing" pill, js/signin.js notMe), or
@@ -117,8 +116,6 @@ const lockedSay=(a,level)=>{const n=a.open-level;return a.he+': אפשר לפת�
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function pic(id,cls){const i=el('img',cls);i.src=ART['av/'+id];i.alt='';i.decoding='async';i.draggable=false;return i}
 function btn(cls,txt,fn){const b=el('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b}
-const ltr=t=>{const b=el('bdi',null,t);b.dir='ltr';return b};
-const nameText=nm=>NAME_A[nm[0]].en+' '+NAME_B[nm[1]].en;
 /* the two style sheets, added once; the promise settles when both have loaded (or failed), for what is measured after */
 let styled=null;
 function style(){if(styled)return styled;const w=[];for(const h of['css/worldpath.css','css/avatar.css']){const l=document.createElement('link');l.rel='stylesheet';l.href=h;
@@ -136,9 +133,9 @@ export async function decorateMap(view,go,live=()=>true){
  const meB=id.key?btn('wd__me',null,()=>go('avatar')):el('span','wd__me wd__me--off');
  if(me.av)meB.appendChild(pic(me.av,'wd__pic'));else if(id.key)meB.appendChild(el('span','wd__pic wd__pic--none','?'));   // no "?" ring where nothing can be chosen
  const txt=el('span','wd__txt');
- if(me.av&&me.nm){const hi=el('span','wd__hi');for(const w of nameText(me.nm).split(' '))hi.appendChild(ltr(w));txt.appendChild(hi)}   // one word per line
- else txt.appendChild(el('span','wd__hi',!id.key?'במכשיר הזה אין דמויות. משחקים כרגיל!':me.av?'שלום!':'בוחרים דמות'));
- if(id.key)meB.setAttribute('aria-label',me.av?'הדמות שלי'+(me.nm?': '+nameText(me.nm):''):'בוחרים דמות');
+ /* the character alone, no name beside it (the pill shows the pupil's own name); before one is chosen, an invitation */
+ if(!me.av)txt.appendChild(el('span','wd__hi',!id.key?'במכשיר הזה אין דמויות. משחקים כרגיל!':'בוחרים דמות'));
+ if(id.key)meB.setAttribute('aria-label',me.av?'הדמות שלי':'בוחרים דמות');
  meB.appendChild(txt);
  const en=btn('wd__en',null,()=>{note.hidden=!note.hidden;en.setAttribute('aria-expanded',note.hidden?'false':'true')});
  en.append(el('b',null,'⚡'),el('span','wd__lvw','רמה'),el('span',null,String(E.level)));   // the word goes on narrow phones (css/avatar.css); the label keeps it
@@ -370,13 +367,13 @@ export async function islandPath(view,i,go,live=()=>true){
  window.__world={...(window.__world||{}),path:{island:i.id,levels:lv.map(x=>x.t),here,next,walker:!!walker,from:where,key:id.key}};   // for the tests
  return true}
 
-/* ---------- the character picker: choose, then name ---------- */
+/* ---------- the character picker: choose, and it is kept ---------- */
 export async function picker(view,go,live=()=>true){
  const id=await ident();
  if(!live()||!same(id))return;
  if(!id.key)return go('map');   // nothing could be kept on this device: the dock says so
  style();
- const me=mine(id),E=energyOf(id);let pick=me.av,nm=me.nm?[...me.nm]:[0,0],seen=false,io=null;
+ const me=mine(id),E=energyOf(id);let pick=me.av,seen=false,io=null;
  const sec=el('section','scr wpick');view.replaceChildren(sec);document.getElementById('stage').dataset.scr='avatar';
  const head=el('header','wpick__top');
  head.appendChild(btn('wpick__back','חזרה',()=>go('map')));
@@ -415,22 +412,9 @@ export async function picker(view,go,live=()=>true){
    for(const i of later)io.observe(i)}
   seen=true;
   const why=el('p','wpick__why',pick?'':'קודם בוחרים דמות.');
-  const nx=btn('wpick__ok','הלאה: בוחרים שם',()=>{if(!pick){why.textContent='קודם בוחרים דמות.';return}name()});
+  const nx=btn('wpick__ok','זו הדמות שלי',()=>{if(!pick){why.textContent='קודם בוחרים דמות.';return}
+   if(same(id))keep(id,{...mine(id),av:pick,en:energyOf(id).points});go('map')});
   nx.setAttribute('aria-disabled',pick?'false':'true');body.append(nx,why)}
- function name(){h.textContent='איך קוראים לדמות?';body.replaceChildren();sec.scrollTop=0;   // each step starts at its heading (the picker may have scrolled to its button)
-  body.appendChild(el('p','wpick__sub','בוחרים מילה אחת מכל רשימה. השם באנגלית.'));
-  const who=el('div','wpick__who');who.appendChild(pic(pick,'wpick__big'));const shown=el('p','wpick__name');shown.setAttribute('aria-live','polite');who.appendChild(shown);body.appendChild(who);
-  const rows=[0,1].map(k=>{const L=k?NAME_B:NAME_A,row=el('div','wpick__spin');row.appendChild(el('span','wpick__l',k?'מילה שנייה':'מילה ראשונה'));
-   const w=el('span','wpick__w');
-   const prev=btn('wpick__arrow','→',()=>{nm[k]=(nm[k]-1+L.length)%L.length;draw()}),next=btn('wpick__arrow','←',()=>{nm[k]=(nm[k]+1)%L.length;draw()});
-   prev.setAttribute('aria-label','המילה הקודמת');next.setAttribute('aria-label','המילה הבאה');
-   row.append(prev,w,next);body.appendChild(row);return w});
-  function draw(){shown.replaceChildren(ltr(nameText(nm)));
-   rows.forEach((w,k)=>{const x=(k?NAME_B:NAME_A)[nm[k]];w.replaceChildren(ltr(x.en),el('small',null,x.he))})}
-  body.appendChild(btn('wpick__dice','הפתעה',()=>{let a,b;do{a=Math.random()*NAME_A.length|0;b=Math.random()*NAME_B.length|0}while(a===nm[0]&&b===nm[1]);nm=[a,b];draw()}));
-  body.appendChild(btn('wpick__ok','זה השם שלי',()=>{if(same(id))keep(id,{...mine(id),av:pick,nm:[...nm],en:energyOf(id).points});go('map')}));
-  body.appendChild(btn('wpick__quiet','חזרה לדמויות',choose));
-  draw();h.focus({preventScroll:true})}
  choose();h.focus({preventScroll:true});
  window.__world={picker:true,level:E.level};   // for the tests
 }
