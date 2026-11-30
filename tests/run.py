@@ -268,10 +268,12 @@ async def play(b, w, h, tag, qs=''):
         st = await pg.evaluate('(()=>{const G=__run.G();return G?{ended:G.ended,gate:!!G.gate,z:G.gateObj?G.gateObj.position.z:null,asked:G.asked}:null})()')
         if st['ended']: break
         if st['gate'] and st['z'] is not None:
-            if not shot_gate and st['z'] > -30:
+            if not shot_gate and st['z'] > -50:
                 await shot(pg, f'{tag}_03_gate'); shot_gate = True
                 if qs: await ds_targets(pg, tag, 'the question card and the dash button')
-            if st['z'] > -12:
+            # answered from z -50 (the gate comes at -82 and is judged at 0): on a loaded runner (CI, --jobs 2) a frame
+            # can move a gate 4 units and a poll take 100 ms or more, and from -12 a gate was judged before the lane changed
+            if st['z'] > -50:
                 # the gate's lanes and its answer in one read: two reads could straddle the gate passing (lanes of this
                 # gate, no answer any more), which a slow machine (all.py's parallel load) once did
                 lanes, a = await pg.evaluate('[__run.lanes(),__run.answer()]')
@@ -323,8 +325,13 @@ async def play(b, w, h, tag, qs=''):
     await pg.evaluate('__run.G().lane=1')
     await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('ArrowLeft')
     check(await pg.evaluate('__run.G().lane') == 0, f'{tag}: arrow keys change lane and stop at the edge')
-    await pg.evaluate('window.__runFast=1'); await pg.keyboard.press('Space'); await pg.wait_for_timeout(120)
-    check(await pg.evaluate('__run.G().y') > 0, f'{tag}: space jumps')
+    # a wait on the jump itself, not a fixed 120 ms read: on a slow runner the first frame after the key can come later
+    await pg.evaluate('window.__runFast=1'); await pg.keyboard.press('Space')
+    try:
+        await pg.wait_for_function('__run.G().y>0', timeout=3000); up = True
+    except Exception:
+        up = False
+    check(up, f'{tag}: space jumps')
     # dash: once a gate is up, ArrowDown makes it come fast
     await pg.evaluate('window.__runFast=4')
     await pg.wait_for_function('!!__run.G().gate', timeout=60000)
