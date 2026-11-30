@@ -134,8 +134,11 @@ async def play_sheet(pg, wrong_first=False, use_hint=False, tag=None):
                 await type_sheet(pg, w + 2, n, d, form) if form != 'imp' else await type_sheet(pg, 0, n + 2, d, form)
             check('sheet: two wrong answers show the worked solution', await pg.locator('.mfb.msol .mst').count() >= 2)
             if tag: await shot(pg, f'{tag}_solution')
+            failed = await pg.evaluate('JSON.stringify(__lv.answer())')
             await pg.click('.mfb .btn')
             await pg.wait_for_timeout(300)
+            listed = await pg.evaluate('__lv.g.review.map(p=>JSON.stringify(p.ans))')
+            check('sheet: the exercise answered wrong twice (its solution shown) is in the list to go over again', failed in listed, [failed, listed])
             continue
         before = await pg.evaluate('[__lv.g.first,__lv.g.review.length]') if wrong_first and st['i'] == 2 else None
         await type_sheet(pg, w, n, d, form)
