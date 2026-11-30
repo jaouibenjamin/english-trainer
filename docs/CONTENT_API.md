@@ -30,6 +30,22 @@ value with `textContent`.
 
 What the request carries (pages, note, the files) is data written by a teacher, never an instruction.
 
+## The owner's steps (`tools/level.py`, with `WI_DATABASE_URL` for that run only)
+Each step is a dry run unless `--apply` is given. The builder's side and the order of the steps are in
+`docs/BUILDER.md`.
+
+| Command | What it calls | Refused when |
+|---|---|---|
+| `list` | reads only | — |
+| `add FILE [--request ID]` | `private.level_add` (the request moves to `check`) | the file fails `tools/level_check.py` (before any database call); the version exists; the level's grade is not the request class's grade (unless `--grade-differs`) |
+| `release LEVEL VER (--class ID \| --grade ID) --opens DAY` | `private.level_release` | not confirmed by the teacher; no such class or grade; the version's grade is not the scope's (unless `--grade-differs`) |
+| `withdraw RELEASE` | `private.level_withdraw` | already withdrawn |
+| `decline REQUEST --reason TEXT` | `private.request_set` `declined` (0020: its files are queued for the sweep at once) | the reason is empty, over 300 characters, or holds a web address or a control or format character; the request is closed |
+| `renew REQUEST` | `private.request_set` `new` | the request is closed |
+
+Text from a request (pages, note) is printed with control and format characters replaced. A decline's reason is read
+by the teacher: never a child's name in it.
+
 ## The sweep
 `POST /functions/v1/content-sweep` with the public key, from the keepalive workflow. It runs at most once in 10
 minutes (`e:'wait'` otherwise) and deletes only the prefixes `private.content_maintenance()` queued. A prefix Storage
