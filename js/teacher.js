@@ -40,7 +40,11 @@ function requests(){if(!tsb||!tup||!auth||!auth.signedIn()||REQ)return;const g=e
    /* a file's bytes to its signed upload URL on the project (the token is in the URL; apikey as every call to the project) */
    put:(u,file,type)=>{let url;try{url=new URL(u,P.url)}catch(e){return Promise.resolve(false)}
     if(url.origin!==new URL(P.url).origin)return Promise.resolve(false);   // only to the project, never anywhere a reply could point
-    return FETCH.call(window,url.href,{method:'PUT',headers:{apikey:P.key,'content-type':type},body:file}).then(r=>r.ok,()=>false)}})}).catch(()=>{})}
+    return FETCH.call(window,url.href,{method:'PUT',headers:{apikey:P.key,'content-type':type},body:file}).then(async r=>{if(r.ok)return true;
+     /* the URL creates its object once (docs/CONTENT_API.md): a retry of a file that did arrive, though its answer was lost, is told
+        it already exists. That file is there: it counts as sent */
+     if(r.status===409)return true;if(r.status===400){try{const j=await r.json();return String(j.statusCode)==='409'||/duplicate|already exists/i.test(String(j.error||j.message||''))}catch(e){}}
+     return false},()=>false)}})}).catch(()=>{})}
 const STATUS=r=>[r.locked_today>0?`ננעל היום ${r.locked_today} פעמים`:'',r.code_status==='waiting'?'מחכה לקוד חדש':'',r.recovery_status==='closed'?'השחזור סגור':r.recovery_status==='locked'?'השחזור נעול לזמן קצר':'',r.flags_week>0?'לבדיקה':''].filter(Boolean).join(' · ');
 const num=x=>Number.isFinite(+x)?String(Math.round(+x)):'0';
 const txt=x=>x==null?'':String(x);                          // a missing name is empty, never "null"

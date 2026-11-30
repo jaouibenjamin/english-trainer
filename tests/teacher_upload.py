@@ -47,6 +47,14 @@ def standin(log, st):
             if st.get('put_fail') and u.path.endswith('/' + str(st['put_fail'])):   # the network drops this file once
                 st.pop('put_fail')
                 return await r.fulfill(status=500, headers=CORS, body='')
+            stored = st.setdefault('stored', set())
+            if u.path in stored:                                                      # the URL creates its object once (docs/CONTENT_API.md)
+                st.setdefault('dups', []).append(u.path)
+                return await r.fulfill(status=400, headers=CORS, json={'statusCode': '409', 'error': 'Duplicate', 'message': 'The resource already exists'})
+            stored.add(u.path)
+            if st.get('put_lost') and u.path.endswith('/' + str(st['put_lost'])):    # it arrives, but its answer is lost
+                st.pop('put_lost')
+                return await r.abort()
             st.setdefault('puts', []).append(dict(path=u.path, query=u.query, type=req.headers.get('content-type', ''), apikey=req.headers.get('apikey', ''),
                                                     auth=req.headers.get('authorization', ''), body=req.post_data_buffer))
             return await r.fulfill(status=200, headers=CORS, json={'Key': u.path})
@@ -202,6 +210,22 @@ async def run(b, w, h, tag):
     paths = [p_['path'].rsplit('/', 1)[1] for p_ in st['puts'][n_puts:]]
     check(f'[{tag}] a file the network dropped: her files stay; "send" again reuses the same request (one request-upload), sends only that file, then submits',
           first == [1, 1, 2] and len(st['uploads']) - n_up == 1 and paths == ['1', '2'] and st['submits'][-1] == {'request_id': st['submits'][-1]['request_id']}, [first, len(st['uploads']) - n_up, paths])
+    # a file that arrived but whose answer was lost: the retry is told it already exists, and counts it as sent
+    n_up, n_sub = len(st['uploads']), len(st['submits'])
+    st['put_lost'] = 1
+    await pick(pg, [('lost.pdf', 'application/pdf', PDF)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('אין חיבור')", timeout=8000)
+    await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('הבקשה נשלחה')", timeout=8000)
+    check(f'[{tag}] a file that arrived though its answer was lost: the retry hears "already exists", counts it as sent and submits (one request)',
+          len(st['uploads']) - n_up == 1 and len(st['submits']) - n_sub == 1 and len(st.get('dups', [])) == 1, [len(st['uploads']) - n_up, len(st['submits']) - n_sub, st.get('dups')])
+    # nothing usable arrived and no pages: which file, and why
+    st['submit_reply'] = dict(ok=False, e='empty', files=[dict(n=1, ok=False, e='type')])
+    await pick(pg, [('bad.pdf', 'application/pdf', PDF)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('לא קיבלנו')", timeout=8000)
+    check(f'[{tag}] "empty": she is told which file and why', 'bad.pdf' in await pg.inner_text('#req .reqform .said'))
+    st.pop('submit_reply')
+    await pg.click('#req .files button[aria-label="הסרת bad.pdf"]')
     # an upload URL that does not point at the project: the file is never sent there
     st['upload_host'] = 'https://evil.example'
     await pick(pg, [('a.pdf', 'application/pdf', PDF)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
@@ -224,8 +248,13 @@ async def run(b, w, h, tag):
     check(f'[{tag}] signed out: the request section is gone, and the list that came back late is not drawn', await pg.locator('#req').count() == 0)
     await c.close()
     # the one 500 is the dropped file this test makes on purpose (put_fail): the browser logs it; nothing else is allowed
-    errs[:] = [e for e in errs if 'status of 500' not in e] if sum('status of 500' in e for e in errs) == 1 else errs
-    check(f'[{tag}] no page error, no console error (but the one dropped upload this test makes)', not errs, errs[:4])
+    # the browser logs the three failures this test makes on purpose, once each: the dropped file (500), the lost answer
+    # (failed request) and the retry told it already exists (400). Nothing else is allowed.
+    for mark in ('status of 500', 'net::ERR_FAILED', 'status of 400'):
+        hits = [e for e in errs if mark in e]
+        if len(hits) == 1:
+            errs.remove(hits[0])
+    check(f'[{tag}] no page error, no console error (but the three failures this test makes)', not errs, errs[:4])
 
 
 async def main():
