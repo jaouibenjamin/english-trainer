@@ -60,6 +60,25 @@ jobs:
           if [ -n "$need" ]; then sudo apt-get update -qq && sudo apt-get install -y -qq $need; fi
           test -x /usr/bin/google-chrome || { echo "no Chrome at /usr/bin/google-chrome (the suites look there; CHROME=... overrides it for some)"; exit 1; }
           google-chrome --version; node --version; psql --version; ffmpeg -version | head -1; gpg --version | head -1
+      # The game's own fonts cover Hebrew only ('WI Hebrew', 'Playpen Sans Hebrew' in css/ds.css and css/game.css): digits,
+      # spaces and Latin names fall through to the machine's system font. The dev machines' is Inter (sans-serif and
+      # system-ui), the runner's DejaVu Sans, which is about 13 % wider: at 320 px "רמה 10" wraps in a 56 px tile and a long
+      # Latin first name pushes the sign-in button (world, signin). The same font as the dev machines, so a width check means
+      # the same here as there.
+      - name: Inter as the system font (as on the dev machines)
+        run: |
+          dpkg -s fonts-inter >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter; }
+          sudo tee /etc/fonts/conf.d/56-prefer-inter.conf >/dev/null <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+            <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f >/dev/null
+          echo "sans-serif: $(fc-match sans-serif)"; echo "system-ui: $(fc-match system-ui)"
+          fc-match sans-serif | grep -q Inter
       - name: Deno 2.5 (the Edge Function tests)
         run: |
           npm install -g deno@2.5
