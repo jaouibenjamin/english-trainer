@@ -50,13 +50,17 @@ export function map(){setBg('map','center');const tot=mTotal(),W=stage.clientWid
  </section>`}
 
 /* ---------- island ---------- */
+const subOf=(i,t)=>t==='sheet'&&i.mode==='exam'?'שמונה תרגילים מכל הנושאים':M_LEVEL[t].sub;
+/* an open island's levels as its list shows them, for the path of stones of the new look (js/islandpath.js, ?ds=1) */
+export function pathLevels(id){const i=isl(id);if(!i||!isOpen(i))return null;
+ return {id:i.id,levels:i.levels.map(t=>({t,s:mStars(i.id,t),name:M_LEVEL[t].name,sub:subOf(i,t)}))}}
 export function island(id,go){const i=isl(id);if(!i||!isOpen(i))return go('math');setBg('paper','center');preload([BG(i.bg)]);
  const got=islSt(i);
  view.innerHTML=`<section class="scr island">${top_(esc(i.he),'math')}
   <p class="isub">${esc(i.sub)}</p>
   <div class="ihero">${spr('isl_'+i.art,'pic')}<p class="chips"><span class="chip">${star()}${num(got+' / '+i.levels.length*3)}</span></p></div>
   <div class="lvlist">${i.levels.map((t,k)=>{const L=M_LEVEL[t],s=mStars(i.id,t);
-   return `<button class="lvrow p${k%4}" data-a="nav" data-to="mplay/${i.id}/${t}"><span class="lic">${ICON[L.icon]()}</span><span class="lt"><b>${L.name}</b>${stars(s)}<small>${t==='sheet'&&i.mode==='exam'?'שמונה תרגילים מכל הנושאים':L.sub}</small></span></button>`}).join('')}</div>
+   return `<button class="lvrow p${k%4}" data-a="nav" data-to="mplay/${i.id}/${t}"><span class="lic">${ICON[L.icon]()}</span><span class="lt"><b>${L.name}</b>${stars(s)}<small>${subOf(i,t)}</small></span></button>`}).join('')}</div>
   <div class="guide">${spr('crab_wave','bob')}<p class="label">${got?'אפשר לחזור לכל שלב ולאסוף עוד כוכבים':i.mode==='exam'?'כמו במבחן: כל הנושאים ביחד':'מתחילים בפיצרייה: שם רואים את השברים'}</p></div>
  </section>`}
 

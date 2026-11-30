@@ -898,7 +898,8 @@ async def island_path(b, errs):
         pr.on('pageerror', lambda e: perr.append(str(e)))
         await pr.add_init_script("Object.defineProperty(window,'API_URL',{get:()=>'',set(){},configurable:true})")   # local mode, as tests/play.py new_page
         await pr.add_init_script("if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('aam-unit1-v1',%s);localStorage.setItem('wi_world',%s)}" % (json.dumps(json.dumps(one)), json.dumps(rec)) + walk0)
-        await pr.goto(P.BASE + '?ds=1#island/1'); await pr.wait_for_selector('.w-walker', timeout=10000); await pr.wait_for_timeout(1500)
+        # attached, not visible: the clip may already be playing (it hides the sprite) by the time the wait starts
+        await pr.goto(P.BASE + '?ds=1#island/1'); await pr.wait_for_selector('.w-walker', state='attached', timeout=10000); await pr.wait_for_timeout(1500)
         v = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip');return v?{on:v.classList.contains('is-on'),t:v.currentTime,muted:v.muted,inline:v.playsInline,hidden:document.querySelector('.w-walker').style.visibility}:null})()")
         if mode == 'oldcss':
             g = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip'),s=v&&v.parentElement;if(!v)return null;const a=v.getBoundingClientRect(),b=s.getBoundingClientRect();return {css:[...document.styleSheets].some(x=>{try{return [...x.cssRules].some(r=>(r.selectorText||'').includes('.w-clip'))}catch(e){return false}}),pos:getComputedStyle(v).position,fit:getComputedStyle(v).objectFit,d:[a.left-b.left,a.top-b.top,a.width-b.width,a.height-b.height].map(Math.round)}})()")
@@ -1239,6 +1240,68 @@ async def finished(b, errs):
         await c.close()
 
 
+async def math_path(b, errs):
+    """Fraction Bay's islands as the same path (behind ?ds=1): its own diorama (fetched ahead from its map), its levels
+    in their order with the names and sub-lines of its list, its walking clips (math-<character>-12/23), its levels
+    opened at mplay/. With the flag off, its list as today and nothing of the path fetched (docs/PATH_WALK.md)"""
+    rec = json.dumps({'v': 1, 'p': {'local': {'av': 'fox', 'nm': [0, 0], 'en': 0, 'at': 1}}})
+    seed = "if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('wi_world',%s)}" % json.dumps(rec)
+    walk0 = ";if(!sessionStorage.w){sessionStorage.w=1;localStorage.setItem('wi_walk',JSON.stringify({'local:m1':0,'local:1':2}))}"
+    one = {'m': {'st': {'1-pizza': 3}, 'plays': 1}}
+    NAMES, SUBS = ['הפיצרייה של פיצי', 'קלע השברים', 'דף המבחן'], ['בונים שברים מפרוסות', 'פוגעים בתשובה הנכונה', 'כותבים תשובה, כמו במבחן']
+    GEO = """(()=>{const W=innerWidth,H=innerHeight,st=[...document.querySelectorAll('.w-path .w-st')].map(b=>{const n=b.querySelector('.w-st__name').getBoundingClientRect();
+      return {to:b.dataset.to,name:b.querySelector('.w-st__name b').textContent,sub:b.querySelector('.w-st__name small').textContent,in:n.left>=0&&n.right<=W&&n.top>=0&&n.bottom<=H,plate:[n.left,n.top,n.right,n.bottom]}});
+      const ov=(a,c)=>!(a[2]<=c[0]||a[0]>=c[2]||a[3]<=c[1]||a[1]>=c[3]);
+      return {st,clash:st.some((x,i)=>st.some((y,j)=>j>i&&ov(x.plate,y.plate))),bg:document.querySelector('.w-stage').style.backgroundImage,list:!!document.querySelector('.lvlist')}})()"""
+    WK = """(()=>{const w=document.querySelector('.w-walker'),r=w.getBoundingClientRect(),c=[...document.querySelectorAll('.w-path .w-st')].map(b=>{const q=b.getBoundingClientRect();return q.left+q.width/2});
+      const x=r.left+r.width/2;let k=0,d=1e9;c.forEach((cx,i)=>{if(Math.abs(cx-x)<d){d=Math.abs(cx-x);k=i}});return {k,walking:w.classList.contains('is-walking')}})()"""
+
+    async def to_mpath(pg, reqs, isl):
+        await pg.goto(P.BASE + '?ds=1#math'); await pg.wait_for_selector('.mmap .isl')
+        await pg.wait_for_function("performance.getEntriesByType('resource').some(e=>e.name.includes('/path/island-math.'))", timeout=15000)
+        await pg.evaluate(f"location.hash='misland/{isl}'"); await pg.wait_for_selector('.w-path .w-st', timeout=8000)
+
+    for w, h in ((390, 844), (360, 740), (320, 568)):
+        c, pg, reqs = await page(b, w, h, errs, one)
+        await pg.add_init_script(seed)
+        await to_mpath(pg, reqs, 1); await pg.wait_for_timeout(400)
+        g = await pg.evaluate(GEO)
+        check(f'[math path {w}x{h}] the stones are Fraction Bay\'s levels in order, with its list\'s names and sub-lines, opening at mplay/', [x['to'] for x in g['st']] == ['mplay/1/pizza', 'mplay/1/sling', 'mplay/1/sheet'] and [x['name'] for x in g['st']] == NAMES and [x['sub'] for x in g['st']] == SUBS and not g['list'], g)
+        check(f'[math path {w}x{h}] on its own diorama; every label on the screen, no two overlapping', '/path/island-math.' in g['bg'] and all(x['in'] for x in g['st']) and not g['clash'], [x['plate'] for x in g['st']])
+        await c.close()
+    # one stone on: the fox's Fraction Bay clip for that leg, only it; the device remembers Fraction Bay's island apart
+    e0 = len(errs)
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script(seed + walk0)
+    await to_mpath(pg, reqs, 1); await pg.wait_for_timeout(1200)
+    film = await pg.evaluate('window.__world.path.film')
+    mp4 = [u for u, _ in reqs if u.endswith('.mp4')]
+    a = await pg.evaluate(WK); kept = await pg.evaluate("JSON.parse(localStorage.getItem('wi_walk'))")
+    check('math path, one stone on: the fox\'s Fraction Bay clip of leg 1 to 2, and only it, is fetched', film and 'math-fox-12.' in film and len(mp4) == 1 and 'math-fox-12.' in mp4[0], [film, mp4])
+    check('math path: after the clip the fox is on stone 2; the device keeps it under m1, the English island\'s stone untouched', await pg.locator('.w-clip').count() == 0 and a['k'] == 1 and kept == {'local:m1': 1, 'local:1': 2}, [a, kept])
+    await pg.click('.w-st[data-to="mplay/1/sling"]')
+    await pg.wait_for_function("location.hash==='#mplay/1/sling'", timeout=3000)
+    check('math path: a tapped stone opens that Fraction Bay level', True)
+    await c.close()
+    errs[e0:] = [e for e in errs[e0:] if not ('/assets/al/path/' in e and 'math-fox-12.' in e and e.endswith('(media, net::ERR_ABORTED)'))]
+    # the exam island: two levels (sheet, then sling) on the first two stones, with the exam sheet's own sub-line
+    full = {'m': {'st': {f'{i}-{t}': 3 for i in (1, 2, 3) for t in ('pizza', 'sling', 'sheet')}, 'plays': 9}}
+    c, pg, reqs = await page(b, 390, 844, errs, full)
+    await pg.add_init_script(seed)
+    await to_mpath(pg, reqs, 4); await pg.wait_for_timeout(300)
+    g = await pg.evaluate(GEO)
+    check('math path, the exam island: its two levels, sheet then sling, with the exam sheet\'s sub-line', [x['to'] for x in g['st']] == ['mplay/4/sheet', 'mplay/4/sling'] and g['st'][0]['sub'] == 'שמונה תרגילים מכל הנושאים' and not g['clash'], g['st'])
+    await c.close()
+    # flag off: today's list, and nothing of the path is fetched (no code, no art)
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script(seed + walk0)
+    await pg.goto(P.BASE + '#math'); await pg.wait_for_selector('.mmap .isl'); await pg.wait_for_timeout(1500)
+    await pg.evaluate("location.hash='misland/1'"); await pg.wait_for_selector('.scr.island .lvlist'); await pg.wait_for_timeout(1200)
+    got = [u for u, _ in reqs if re.search(r'js/(islandpath|worldpath|avatar)\.js|/assets/al/', u)]
+    check('math path, flag off: the island\'s list as today, no path, nothing of it fetched', await pg.locator('.w-path').count() == 0 and not got, got[:4])
+    await c.close()
+
+
 async def main():
     thumbs()
     walkers()
@@ -1270,6 +1333,7 @@ async def main():
             await fin_logout(b, errs)
             await map_token(b, errs)
             await island_path(b, errs)
+            await math_path(b, errs)
             await b.close()
     finally:
         for p in procs: p.terminate()
