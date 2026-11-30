@@ -156,8 +156,8 @@ function hero(fig,info,ghosts){fig.replaceChildren();ghosts.replaceChildren();
 
 /* the hero's clip (4.5 s, muted, about 3 MB): only after the hub is drawn and the page is idle, and never with reduced
    motion, the game's calm mode, data saver or a connection the browser reports as slow; those keep the poster. It plays
-   ONCE when the hub is entered and rests on its last frame (an endless loop was tiring: the owner, 29.11); a tap on the
-   character plays it once more. It goes over the poster only once it plays, and pauses while the tab is hidden */
+   ONCE when the hub is entered (an endless loop was tiring: the owner, 29.11), then fades back to the poster (its last
+   frame is often mid-motion: the owner, 30.11); a tap on the character plays it once more. It goes over the poster only once it plays, and pauses while the tab is hidden */
 export function still(){
  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return'motion'}catch(e){}
  if(document.documentElement.classList.contains('calm'))return'calm';
@@ -180,10 +180,12 @@ function later(fig,sec){if(still())return;
  const start=()=>{if(dead||!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
   v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=false;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
-  const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')},{once:true});
+  /* shown while it plays (each time), faded back to the poster when it ends (css/hub.css: 300 ms) */
+  const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')});
+  me.addEventListener('ended',()=>me.classList.remove('on'));
   me.addEventListener('error',end,{once:true});   // a loop that cannot play: the poster stays
   v.src=fig.dataset.loop;fig.appendChild(v);
-  /* hidden: paused; back in front: on again only if it was playing (a clip that ended stays on its last frame) */
+  /* hidden: paused; back in front: on again only if it was playing (a clip that ended stays ended, the poster showing) */
   vis=()=>{if(!v)return;if(!sec.isConnected)return end();if(document.hidden){was=!v.paused&&!v.ended;v.pause()}else if(was){was=false;v.play().catch(()=>{})}};
   document.addEventListener('visibilitychange',vis);
   if(!document.hidden)v.play().catch(()=>{})};

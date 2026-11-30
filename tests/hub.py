@@ -280,18 +280,23 @@ async def main():
             p2 = await pg.evaluate("document.querySelector('.hub__loop').paused")
             check('the tab hidden: the loop pauses; back in front: it plays again', p1 is True and p2 is False, (p1, p2))
             await c.close()
-            # played once: it ends and rests on its last frame; a tap on the character plays it once more
+            # played once: it ends and fades back to the poster; a tap on the character plays it once more
             c, pg, hits, errs = await page(b)
             await pg.wait_for_selector('.hub__loop.on', timeout=15000)
             for _ in range(60):   # (a polled evaluate: the page's CSP refuses wait_for_function's string here)
                 if await pg.evaluate("!!(document.querySelector('.hub__loop')&&document.querySelector('.hub__loop').ended)"): break
                 await pg.wait_for_timeout(250)
             await pg.wait_for_timeout(1500)
-            m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {ended:v.ended,paused:v.paused,shown:getComputedStyle(v).opacity==='1',t:Math.round(v.currentTime*10)/10,d:Math.round(v.duration*10)/10}})()")
-            check('the clip played once and stays on its last frame (no loop)', m['ended'] and m['paused'] and m['shown'] and m['t'] == m['d'], m)
+            m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {ended:v.ended,paused:v.paused,on:v.classList.contains('on'),tr:getComputedStyle(v).transitionDuration,t:Math.round(v.currentTime*10)/10,d:Math.round(v.duration*10)/10}})()")
+            await pg.wait_for_timeout(450)
+            op = await pg.evaluate("[getComputedStyle(document.querySelector('.hub__loop')).opacity,!!document.querySelector('.hub__hero')]")
+            check('the clip played once (no loop), then fades back to the poster in 300 ms (the owner, 30.11: its last frame is often mid-motion)',
+                  m['ended'] and m['paused'] and not m['on'] and m['tr'] == '0.3s' and m['t'] == m['d'] and op == ['0', True], (m, op))
             await pg.locator('.hub__again').tap(); await pg.wait_for_timeout(600)
-            m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {paused:v.paused,t:v.currentTime,n:document.querySelectorAll('.hub__loop').length}})()")
-            check('a tap on the character: the clip once more, from the start (the same player)', not m['paused'] and 0 < m['t'] < 2 and m['n'] == 1, m)
+            m = await pg.evaluate("(()=>{const v=document.querySelector('.hub__loop');return {paused:v.paused,t:v.currentTime,n:document.querySelectorAll('.hub__loop').length,on:v.classList.contains('on')}})()")
+            check('a tap on the character: the clip once more, from the start (the same player), shown again over the poster', not m['paused'] and 0 < m['t'] < 2 and m['n'] == 1 and m['on'], m)
+            cs = await pg.evaluate("(()=>{document.documentElement.classList.add('calm');const t=getComputedStyle(document.querySelector('.hub__loop')).transitionDuration;document.documentElement.classList.remove('calm');return t})()")
+            check('in calm mode the swap is at once (no fade; the game\'s calm rule makes it 0.01 ms)', float(cs.rstrip('s')) < 0.001, cs)
             await c.close()
             # a clip that cannot play (review of #188): it is ended for good; taps on the character start nothing again
             async def bad_clip(r):

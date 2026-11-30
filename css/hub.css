@@ -4,7 +4,8 @@
 /* the backdrop: the hero over the whole screen; a still or Pitzi stands in a glow on the sea */
 .hub__fig{position:absolute;inset:0;pointer-events:none;background:#0B1E3F center/cover no-repeat}
 .hub__hero,.hub__loop{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:50% 34%}
-.hub__loop{opacity:0;transition:opacity .4s}.hub__loop.on{opacity:1}
+.hub__loop{opacity:0;transition:opacity .3s}.hub__loop.on{opacity:1}   /* in and out over the poster; at once with reduced motion or calm */
+@media (prefers-reduced-motion:reduce){.hub__loop{transition:none}}html.calm .hub__loop{transition:none}
 .hub__fig--still::before,.hub__fig--pitzi::before{content:"";position:absolute;inset:0;background:radial-gradient(42% 30% at 50% 42%,rgba(46,230,197,.35),transparent 70%),radial-gradient(30% 22% at 50% 50%,rgba(255,210,63,.22),transparent 70%)}
 /* the designer (29.11): 200 css px, a round soft edge, in the glow */
 .hub__still{position:absolute;top:calc(var(--hub-top) + 9%);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
