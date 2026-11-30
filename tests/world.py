@@ -832,6 +832,12 @@ async def island_path(b, errs):
     # and 'ended' at once; the real playback is checked below without it.)
     one = {'g': {'st': {'1-sling': 3}}}
     walk0 = ";if(!sessionStorage.w){sessionStorage.w=1;localStorage.setItem('wi_walk',JSON.stringify({'local:1':0}))}"
+    # tearing a clip down mid-download (its end, a skip, leaving) cancels the download: the browser reports that one
+    # media request as aborted. It is the teardown doing its job, as for the voice clips (tests/play.py). Only errors
+    # added since the block began, and only for the clip that block plays, are let through (review of ship 17).
+    def own_abort(since, clip='english-fox-12.'):
+        errs[since:] = [e for e in errs[since:] if not ('/assets/al/path/' in e and clip in e and e.endswith('(media, net::ERR_ABORTED)'))]
+    e0 = len(errs)
     c, pg, reqs = await page(b, 390, 844, errs, one)
     await pg.add_init_script(seed + walk0)
     await to_path(pg, 1); await pg.wait_for_timeout(1200)
@@ -841,11 +847,7 @@ async def island_path(b, errs):
     check('one stone on, the fox (it has clips): its leg 1 to 2 is the clip, and only that clip is fetched', film and 'english-fox-12.' in film and len(mp4) == 1 and 'english-fox-12.' in mp4[0], [film, mp4])
     check('after the clip: no video left, the character on stone 2, visible; the device remembers stone 2', await pg.locator('.w-clip').count() == 0 and a['k'] == 1 and await pg.evaluate("document.querySelector('.w-walker').style.visibility") == '' and kept == {'local:1': 1}, [a, kept])
     await c.close()
-    # tearing a clip down mid-download (its end, a skip, leaving) cancels the download: the browser reports that one
-    # media request as aborted. It is the teardown doing its job, as for the voice clips (tests/play.py); nothing else
-    # is let through.
-    OWN_ABORT = lambda e: '/assets/al/path/' in e and e.endswith('(media, net::ERR_ABORTED)')
-    errs[:] = [e for e in errs if not OWN_ABORT(e)]
+    own_abort(e0)
     # a character without clips: the hop, nothing fetched
     owl = json.dumps({'v': 1, 'p': {'local': {'av': 'owl', 'nm': [0, 0], 'en': 1500, 'at': 1}}})
     c, pg, reqs = await page(b, 390, 844, errs, one)
@@ -870,9 +872,9 @@ async def island_path(b, errs):
     await to_path(pg, 1); await pg.wait_for_timeout(2600)
     a = await pg.evaluate(WK)
     check('the clip cannot load: the fox hops to stone 2 instead, no video left', a['k'] == 1 and not a['walking'] and await pg.locator('.w-clip').count() == 0, a)
-    del errs[errs_before:]   # the aborted clip request is this test's own doing
     await c.close()
-    errs[:] = [e for e in errs if not OWN_ABORT(e)]
+    # the clip request this test aborts is its own doing: only that one is let through
+    errs[errs_before:] = [e for e in errs[errs_before:] if not ('/assets/al/path/' in e and 'english-fox-12.' in e and '.mp4' in e)]
     # reduced motion: no clip, no walk
     c, pg, reqs = await page(b, 390, 844, errs, one)
     await pg.emulate_media(reduced_motion='reduce'); await pg.add_init_script(seed + walk0)
@@ -881,17 +883,37 @@ async def island_path(b, errs):
     check('reduced motion: no clip fetched, the fox is simply on stone 2', a['k'] == 1 and not a['walking'] and not [u for u, _ in reqs if u.endswith('.mp4')], a)
     await c.close()
     # the real clip, in a page without the tests' media stand-in: it plays over the picture, the sprite hidden; a tap skips
-    # to the end (no level opens); leaving the screen during a clip leaves no video
-    for leave in (False, True):
+    # to the end (no level opens); leaving the screen during a clip leaves no video; with an old css/avatar.css (cached
+    # from before the clips, without the .w-clip rules) it still covers the picture; the keyboard still reaches the stones
+    # and focusing one ends the clip (review of ship 17)
+    async def old_css(r):
+        t = (await (await r.fetch()).text())
+        await r.fulfill(status=200, content_type='text/css', body=re.sub(r'[^{}]*\.w-clip[^{}]*\{[^}]*\}', '', t))
+    for mode in ('tap', 'leave', 'oldcss', 'key'):
         cr = await b.new_context(viewport={'width': 390, 'height': 844})
         await cr.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
+        if mode == 'oldcss':
+            await cr.route('**/css/avatar.css*', old_css)
         pr = await cr.new_page(); perr = []
         pr.on('pageerror', lambda e: perr.append(str(e)))
         await pr.add_init_script("Object.defineProperty(window,'API_URL',{get:()=>'',set(){},configurable:true})")   # local mode, as tests/play.py new_page
         await pr.add_init_script("if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('aam-unit1-v1',%s);localStorage.setItem('wi_world',%s)}" % (json.dumps(json.dumps(one)), json.dumps(rec)) + walk0)
         await pr.goto(P.BASE + '?ds=1#island/1'); await pr.wait_for_selector('.w-walker', timeout=10000); await pr.wait_for_timeout(1500)
         v = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip');return v?{on:v.classList.contains('is-on'),t:v.currentTime,muted:v.muted,inline:v.playsInline,hidden:document.querySelector('.w-walker').style.visibility}:null})()")
-        if not leave:
+        if mode == 'oldcss':
+            g = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip'),s=v&&v.parentElement;if(!v)return null;const a=v.getBoundingClientRect(),b=s.getBoundingClientRect();return {css:[...document.styleSheets].some(x=>{try{return [...x.cssRules].some(r=>(r.selectorText||'').includes('.w-clip'))}catch(e){return false}}),pos:getComputedStyle(v).position,fit:getComputedStyle(v).objectFit,d:[a.left-b.left,a.top-b.top,a.width-b.width,a.height-b.height].map(Math.round)}})()")
+            check('an old css/avatar.css without the clip rules: the clip still covers the picture exactly (its layout is inline)', g and not g['css'] and g['pos'] == 'absolute' and g['fit'] == 'cover' and g['d'] == [0, 0, 0, 0], g)
+        elif mode == 'key':
+            vis = await pr.evaluate("[...document.querySelectorAll('.w-path .w-st')].map(e=>getComputedStyle(e).visibility)")
+            hit = None
+            for _ in range(15):
+                await pr.keyboard.press('Tab')
+                hit = await pr.evaluate("(()=>{const a=document.activeElement;return a&&a.matches('.w-path .w-st')?a.dataset.to:null})()")
+                if hit: break
+            await pr.wait_for_timeout(200)
+            a = await pr.evaluate(WK)
+            check('during the clip the stones stay reachable by keyboard; focusing one ends the clip and keeps the focus there', vis and 'hidden' not in vis and hit and await pr.locator('.w-clip').count() == 0 and a['k'] == 1 and await pr.evaluate("document.activeElement.dataset.to") == hit and await pr.evaluate('location.hash') == '#island/1', [vis, hit, a])
+        elif mode == 'tap':
             check('the real clip plays over the picture (muted, inline) and the sprite is hidden meanwhile', v and v['on'] and v['t'] > 0.3 and v['muted'] and v['inline'] and v['hidden'] == 'hidden', v)
             await pr.locator('.w-clip').click(); await pr.wait_for_timeout(300)
             a = await pr.evaluate(WK)
