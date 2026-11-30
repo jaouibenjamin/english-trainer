@@ -68,7 +68,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/shots"
-          python3 tests/all.py --jobs 2 --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/all.txt"
+          google-chrome --version; fc-list | wc -l; fc-list :lang=he family | sort -u | head; fc-match sans-serif; ls /usr/share/fonts/truetype | head -20
+          python3 tests/all.py --jobs 2 --shots "$RUNNER_TEMP/shots" signin world run 2>&1 | tee "$RUNNER_TEMP/all.txt"   # TEMPORARY diagnosis
       # One line per suite in the run's summary page, so nobody has to open the log.
       - name: Summary
         if: always()
