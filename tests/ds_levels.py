@@ -11,7 +11,9 @@ In Chrome, on this checkout's own server, every other address refused, 390x844 (
   - the HUD: the back a 48 px round button at the right (the inline start), the hint a 48 px round button at the
     left, the words under them gone (each keeps its name for a screen reader);
   - the pieces: listen's bubbles are round glass orbs with an aqua rim; the bridge's tiles are slanted white tiles
-    (the words upright); read's story is on a dark panel with a gold edge; the new Pitzi on the result card;
+    (the words upright); read's story is on a dark panel with a gold edge;
+  - the result card: the pupil's character in the middle (assets/al/avhero/), the new Pitzi small at its corner, the
+    level's picture behind it blurred;
   - css/ds-levels.css is fetched only from the island on, never on the map (the map's own first load: tests/weight.py);
   - the prizes: a level's stars that reach the next ball bring "כדור חדש!" with that ball's new picture (a status for a
     screen reader; a tap ends it); the collection shows the six new prizes, a locked one as the same picture in dark
@@ -90,8 +92,12 @@ async def main():
                         os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'lv-{kind}-{tag}.png'))
                     ok = await P.PLAYERS[kind](pg)
                     await pg.wait_for_timeout(600)
-                    crab = await pg.evaluate("(document.querySelector('.result .rcrab')||{}).src||''")
-                    check(f'[{tag}] {kind}: played to its result; the new Pitzi on the card', ok and '/assets/al/pitzi/' in crab, crab)
+                    for _ in range(30):   # the character comes from js/avatar.js (a polled wait: the page's CSP refuses wait_for_function's string)
+                        if await pg.evaluate("!!document.querySelector('.result .rhero')"): break
+                        await pg.wait_for_timeout(100)
+                    rs = await pg.evaluate("(()=>{const c=document.querySelector('.result .rcrab'),h=document.querySelector('.result .rhero');return {crab:c?c.src:'',corner:!!c&&c.classList.contains('rcrab--corner'),hero:h?h.src:'',blur:getComputedStyle(document.querySelector('#bg .bgl.on')).filter}})()")
+                    check(f'[{tag}] {kind}: played to its result; the pupil\'s character on the card, the new Pitzi at its corner, the level behind it blurred',
+                          ok and '/assets/al/pitzi/' in rs['crab'] and rs['corner'] and '/assets/al/avhero/girl-braids' in rs['hero'] and 'blur(10px)' in rs['blur'], rs)
                 await pg.evaluate("location.hash='mplay/1/sling'"); await pg.wait_for_function("window.__lv&&window.__lv.math===1", timeout=15000); await pg.wait_for_timeout(900)
                 m = await pg.evaluate(LOOK, 'msling')
                 check(f'[{tag}] Fraction Bay\'s slingshot: a night picture and the same HUD', '/assets/al/bg/level-sling' in m['bg'] and m['quit']['w'] == 48 and m['words'] == 0, m)

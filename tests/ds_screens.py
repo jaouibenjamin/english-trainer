@@ -121,6 +121,27 @@ async def main():
             await pg.evaluate("location.hash='math'"); await pg.wait_for_selector('.scr.mmap', timeout=8000); await pg.wait_for_timeout(800)
             check('with the hub, Fraction Bay\'s map keeps its back to the hub (its header untouched by the English map\'s)', await pg.locator('.mmap .maphead [data-to=""]').first.is_visible())
             await c.close()
+            # Fraction Bay's map with the hub: the shared header too (docs/UI_AUDIT.md part 2 item 5); help on the night sea, on glass
+            FB = """(()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width}},q=s=>document.querySelector(s);
+              const bk=q('.mmap .maphead [data-to=""] .rb'),t=q('.mmap .mtitle'),c=q('.mmap .maphead .sign.total b');
+              return {bk:r(bk),round:getComputedStyle(bk).borderRadius,t:r(t),skew:getComputedStyle(t).transform,c:r(c),W:innerWidth,board:!!(q('.mmap .maphead .tr')&&q('.mmap .maphead .tr').offsetWidth)}})()"""
+            for w, h in ((360, 740), (430, 932)):
+                c, pg, errs = await page(b, query='?ds=1&hub=1', w=w, h=h)
+                await pg.evaluate("location.hash='math'"); await pg.wait_for_selector('.scr.mmap', timeout=8000); await pg.wait_for_timeout(800)
+                m = await pg.evaluate(FB)
+                apart = lambda x, y: x['r'] <= y['l'] or y['r'] <= x['l']
+                check(f'{w}x{h} Fraction Bay\'s map with the hub: a 48 px round back at the right, "מפרץ השברים" in the slanted plate, the stars chip at the left, none over another, no board button',
+                      round(m['bk']['w']) == 48 and m['round'] == '50%' and m['W'] - m['bk']['r'] <= 24 and m['skew'].startswith('matrix(1, 0, -0.21') and m['c']['l'] <= 24
+                      and apart(m['bk'], m['t']) and apart(m['t'], m['c']) and not m['board'], m)
+                if w == 360:
+                    await pg.evaluate("location.hash='help'"); await pg.wait_for_selector('.scr.help .hrow', timeout=8000); await pg.wait_for_timeout(600)
+                    m = await pg.evaluate("[getComputedStyle(document.querySelector('#bg .bgl.on')).backgroundImage,getComputedStyle(document.querySelector('.help .hrow')).backgroundColor]")
+                    check('help at night: the night sea behind it, each row on dark glass', '/assets/al/bg/sea.' in m[0] and m[1] == 'rgba(17, 41, 90, 0.9)', m)
+                    await pg.evaluate("import('./js/ui.js').then(u=>u.toast('בדיקה',4000))"); await pg.wait_for_timeout(300)
+                    m = await pg.evaluate("getComputedStyle(document.querySelector('#toast .toastin')).borderTopColor")
+                    check('the toast on any screen in the new look: the gold-edged dark plate', m == 'rgb(255, 210, 63)', m)
+                check(f'{w}x{h} Fraction Bay\'s map and help: no page error', not errs, errs[:2])
+                await c.close()
             c, pg, errs = await page(b, query='?ds=1&hub=0')
             await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl', timeout=8000); await pg.wait_for_timeout(1500)
             m = await pg.evaluate(MAP)
