@@ -1208,8 +1208,7 @@ def test_content(db):
        db.admin(f"select count(*) from private.content_sweep where prefix in ('incoming/{r5['request_id']}/', 'checked/{r5['request_id']}/') and request_id is null"), [['2']])
     eq('content_swept: an unknown prefix', J("select private.content_swept('checked/00000000-0000-0000-0000-000000000000/')::text").get('e'), 'unknown')
     # ---- the backup knows every table: each one is backed up or left out on purpose (review of #238, 7) ----
-    NOT_BACKED = {'private.legacy_import', 'private.auth_attempts', 'private.auth_buckets', 'private.auth_lock_events', 'private.ip_salts',
-                  'private.class_misses', 'private.teacher_resets', 'private.content_sweep'}
+    NOT_BACKED = set(db.one("select array_to_string(private.backup_excluded(), ',')").split(','))   # the database's own list (tests/ops.py checks the same)
     backed = set(db.one("select array_to_string(private.backup_tables(), ',')").split(','))
     every = {r[0] for r in db.admin("select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'private') and c.relkind = 'r'")}
     eq('every table is in private.backup_tables() or in the list of tables left out on purpose', sorted(every - backed - NOT_BACKED), [])
