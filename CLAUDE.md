@@ -27,6 +27,8 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
   - small (copy, CSS, word lists): one Sonnet agent, quick tests only.
   - medium (new screen or game): engineer, quick tests, screenshots of the changed screens only.
   - sensitive (`backend/`, `supabase/`, `js/api.js`, `js/state.js`, auth, anything that renders names): the full process, with the `security-reviewer`'s review written in the PR.
+- **Ship-readiness for small and medium changes:** a green `python3 tests/flagoff_ab.py` (the live version and this one side by side, no flags: screens, files requested, save bodies, storage keys) replaces the agent's ship-readiness review; run it in-session until `tests.yml` has been green twice, then read it in Actions. The sensitive level keeps the `security-reviewer`.
+- A difference the change makes on purpose goes in the `EXPECTED` table at the top of `tests/flagoff_ab.py`, with its PR; it is removed with the next ship.
 - **Heavy tests:** `.github/workflows/tests.yml` runs the full suite on every push to `game`. Until two runs of it are green, test in-session as today (the Tests section). After two green runs: in-session `--quick` only, the full suite in Actions, and agents read only its pass/fail line and the screenshots of the changed screens.
 
 ## Hard rules (owner's, do not relax)
