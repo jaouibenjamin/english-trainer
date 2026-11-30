@@ -30,7 +30,23 @@ const keepAt=(k,v)=>{try{const o=JSON.parse(localStorage.getItem(WALK_KEY));cons
 /* docs/PATH_WALK.md: the angled diorama of the English island (it replaces bg/english on the path) and, for six
    characters, a 5 s clip of each walking leg, recorded on that picture with a locked camera. A stone is where the
    character's feet are, in percent of the picture, with the character's scale there (the far stones are smaller). */
-const DIO={english:{pic:ART['path/island-english'],stones:[[44,66.9,1],[53.7,51.8,.86],[60.2,38.3,.76],[71.8,25.8,.66]]}};
+const DIO={english:{pic:ART['path/island-english'],stones:[[44,66.9,1],[53.7,51.8,.86],[60.2,38.3,.76],[71.8,25.8,.66]]},
+ math:{pic:ART['path/island-math'],stones:[[48.6,69.8,1],[50.2,43.1,.8],[61.3,22.7,.64]]}};   // Fraction Bay: one diorama for its four islands
+export const KINDS=['english','math'];   // the worlds draw() knows (js/avatar.js mathPath checks it: an older copy of this file knows only English)
+/* Fraction Bay's path pictures, fetched ahead from its map when the page is idle (js/main.js), so a Fraction Bay island
+   opens straight onto its path; artOk() says they are in and decoded. English does the same from js/avatar.js. */
+const warmed={};
+export function warm(kind){if(warmed[kind])return warmed[kind].done;const d=DIO[kind];if(!d||!d.pic)return Promise.resolve(false);
+ const w={ok:false,done:null,imgs:[]};warmed[kind]=w;
+ w.done=Promise.all([d.pic,ART['ui/stone-done'],ART['ui/stone-current']].map(src=>{const im=new Image();im.decoding='async';im.fetchPriority='low';im.src=src;w.imgs.push(im);return im.decode().then(()=>true,()=>false)}))
+  .then(a=>{w.ok=a.every(Boolean);if(!w.ok)delete warmed[kind];return w.ok});
+ return w.done}
+/* the child went elsewhere (a level, another world) before the pictures were in: what is still loading is dropped, so
+   it does not compete with the level's own pictures; the next visit to the map fetches it again */
+export function unwarm(kind){const w=warmed[kind];if(!w||w.ok)return;for(const im of w.imgs)if(!im.complete)im.removeAttribute('src');delete warmed[kind]}
+export const artOk=kind=>!!(warmed[kind]&&warmed[kind].ok);
+/* in, or arriving within ms (a link straight onto an island): else today's list stays for this visit */
+export function artReady(kind,ms){if(artOk(kind))return Promise.resolve(true);return Promise.race([warm(kind),new Promise(r=>setTimeout(()=>r(false),ms))])}
 const CLIPS={
  'english-boy-cap-12':'assets/al/path/english-boy-cap-12.hf_20261129_213318_a7d82f3d-04b6-407f-af8e-122517e09135.mp4',
  'english-boy-cap-23':'assets/al/path/english-boy-cap-23.hf_20261129_213322_04904d96-bdb9-45d6-b18f-31ea908ac678.mp4',
@@ -71,16 +87,20 @@ const START_MS=1500;   // a clip that has not started playing by then: the hop i
 const lean=()=>{try{const c=navigator.connection;return !!c&&(c.saveData===true||['slow-2g','2g','3g'].includes(c.effectiveType))}catch(e){return false}};
 
 export function draw(x){
- const {sec,list,i,go,live,id,me,el,pic}=x;
- const lv=i.levels.map(([t])=>({t,s:starsOf(i.id,t),L:LEVEL_INFO[t]}));
+ const {sec,list,i,go,live,id,me,el,pic}=x,kind=x.kind==='math'?'math':'english';
+ /* English: the island of js/data.js. Fraction Bay: its levels come ready from js/math.js pathLevels() (name, sub-line
+    and stars as in its list), and its levels open at mplay/ */
+ const lv=kind==='math'?x.levels.map(q=>({t:q.t,s:q.s,L:{name:q.name,sub:q.sub}})):i.levels.map(([t])=>({t,s:starsOf(i.id,t),L:LEVEL_INFO[t]}));
+ const R=kind==='math'?'mplay/':'play/';
  const next=lv.findIndex(q=>!q.s),here=next<0?lv.length-1:next;
- const dio=DIO.english.pic&&lv.length<=DIO.english.stones.length?DIO.english:null;
+ const D=DIO[kind],dio=D.pic&&lv.length<=D.stones.length?D:null;
+ if(!dio&&kind==='math')return false;   // Fraction Bay has no old backdrop path: its list stays
  const pts=dio?dio.stones.slice(0,lv.length):pathPoints('english',lv.length);
  const wrap=el('div','w-stagewrap wisl'+(dio?' wisl--dio':'')),stage=el('div','w-stage');stage.style.backgroundImage='url("'+(dio?dio.pic:ART['bg/english'])+'")';
  const ol=el('ol','w-path');ol.setAttribute('aria-label','השלבים של האי, לפי הסדר');
  let walker=null,timer=0,walk=null,run=0,where=here,clip=null;
  const at=k=>({x:pts[k][0],y:pts[k][1]});
- const mem=id.key&&me.av?id.key+':'+i.id:null,was=mem?shownAt(mem):null;
+ const mem=id.key&&me.av?id.key+':'+(kind==='math'?'m':'')+i.id:null,was=mem?shownAt(mem):null;   // Fraction Bay's islands apart from English ones (m1 ... m4)
  const size=k=>{if(dio)walker.style.setProperty('--wh',(tall(me.av)*pts[k][2]/FIG).toFixed(2))};
  const put=k=>{where=k;walker.style.left=at(k).x+'%';walker.style.top=at(k).y+'%';size(k)};
  if(me.av){const full=ART['walk/'+me.av];
@@ -113,20 +133,27 @@ export function draw(x){
  function leg(src,from,to){
   const v=document.createElement('video');v.className='w-clip';v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');
   v.preload='auto';v.disablePictureInPicture=true;v.setAttribute('aria-hidden','true');
+  /* its layout inline, so it never depends on css/avatar.css (an older one cached for ten minutes after a ship would
+     put the clip in the page's flow, review of #205) */
+  v.style.cssText='position:absolute;inset:0;z-index:5;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0;pointer-events:none';
+  const fade=k=>{for(const e of [ol,stage.querySelector('.w-line')])if(e)e.style.opacity=k?'0':''};
   let on=false,tm=0;
-  const gone=()=>{removeEventListener('hashchange',left);stage.classList.remove('is-clip');try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();clip=null};
+  const gone=()=>{removeEventListener('hashchange',left);ol.removeEventListener('focusin',left);fade(false);try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();clip=null};
   /* hop: the clip never showed, so the character still stands on the old stone and hops; otherwise it is on the new one */
   clip=hop=>{clearTimeout(tm);gone();walker.style.visibility='';put(to);if(hop&&!on&&live()&&wrap.isConnected){put(from);stroll(steps(from,to),STEP_MS)}};
   const left=()=>{if(clip)clip(false)};
   addEventListener('hashchange',left);
+  /* the stones are only faded while it plays (opacity), so the keyboard still reaches them: focusing one ends the clip
+     (the path is back), and Enter opens that level at once */
+  ol.addEventListener('focusin',left);
   tm=setTimeout(()=>{if(!on&&clip)clip(true)},START_MS);
-  v.addEventListener('playing',()=>{if(on||!clip)return;on=true;clearTimeout(tm);walker.style.visibility='hidden';put(to);v.classList.add('is-on');stage.classList.add('is-clip')},{once:true});
+  v.addEventListener('playing',()=>{if(on||!clip)return;on=true;clearTimeout(tm);walker.style.visibility='hidden';put(to);v.classList.add('is-on');v.style.opacity='1';v.style.pointerEvents='auto';fade(true)},{once:true});
   v.addEventListener('ended',()=>{if(clip)clip(false)});
   v.addEventListener('error',()=>{if(clip)clip(true)});
   v.addEventListener('pointerdown',e=>{if(!on)return;e.preventDefault();e.stopPropagation();if(clip)clip(false)});
   v.src=src;stage.appendChild(v);
   const p=v.play();if(p&&p.catch)p.catch(()=>{if(clip)clip(true)})}
- function open(k){const route='play/'+i.id+'/'+lv[k].t,busy=!!timer||!!clip||(walker&&walker.classList.contains('is-walking'));clearTimeout(timer);timer=0;
+ function open(k){const route=R+i.id+'/'+lv[k].t,busy=!!timer||!!clip||(walker&&walker.classList.contains('is-walking'));clearTimeout(timer);timer=0;
   /* no walk, or a second tap during one (or during the arrival or its clip): it ends there and the level opens at once */
   if(busy||!walker||!canMove()){stop();if(walker)put(k);return go(route)}
   /* along the stones to the tapped one, all of it in WALK_MS; the level opens when it arrives */
@@ -135,13 +162,13 @@ export function draw(x){
  lv.forEach((q,k)=>{
   const state=q.s?'done':k===next?'current':'open',li=el('li');li.style.left=pts[k][0]+'%';li.style.top=pts[k][1]+'%';
   const b=stone(state,'שלב '+(k+1)+': '+q.L.name+', '+STARS_HE[q.s]+(k===next?', כאן אתם עכשיו':''),state==='open'?'current':state);
-  b.dataset.to='play/'+i.id+'/'+q.t;
+  b.dataset.to=R+i.id+'/'+q.t;
   b.appendChild(el('span','w-st__mark',String(k+1)));
   if(q.s){const st=el('span','w-st__stars');st.insertAdjacentHTML('beforeend',starRow(q.s));b.appendChild(st)}   // the game's own star row (ui.js), no outside text
   /* the label: the level's name and sub-line exactly as in the list, toward the middle, never off the picture; it is
      inside the button, so stone and label are one target */
   /* on the diorama the stones climb close together, so the labels alternate sides (never two on top of each other) */
-  const lab=el('span','w-st__name '+((dio?k%2===0:pts[k][0]<50)?'w-st__name--r':'w-st__name--l'));
+  const lab=el('span','w-st__name '+((dio?(dio.sides?dio.sides[k]==='r':k%2===0):pts[k][0]<50)?'w-st__name--r':'w-st__name--l'));
   lab.append(el('b',null,q.L.name),el('small',null,q.L.sub));b.appendChild(lab);
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open(k)});
   li.appendChild(b);ol.appendChild(li)});
@@ -158,8 +185,8 @@ export function draw(x){
  /* arriving after a level: from the stone shown last time to the current one, once the path is on the screen (a
     moment, so the child sees where it starts). One stone on, with this character's clip for that leg: the clip;
     otherwise one hop per stone */
- const film=walker&&dio&&where===here-1&&walker.classList.contains('w-walker--dio')?CLIPS['english-'+me.av+'-'+(where+1)+(here+1)]:null;
+ const film=walker&&dio&&where===here-1&&walker.classList.contains('w-walker--dio')?CLIPS[kind+'-'+me.av+'-'+(where+1)+(here+1)]:null;
  if(walker&&where!==here)setTimeout(()=>{if(!live()||!walker.isConnected||where===here||timer)return;
   if(film&&canMove()&&!lean())leg(film,where,here);else stroll(steps(where,here),STEP_MS)},350);
- window.__world={...(window.__world||{}),path:{island:i.id,levels:lv.map(q=>q.t),here,next,walker:!!walker,from:where,key:id.key,dio:!!dio,film}};   // for the tests
+ window.__world={...(window.__world||{}),path:{kind,island:i.id,levels:lv.map(q=>q.t),here,next,walker:!!walker,from:where,key:id.key,dio:!!dio,film}};   // for the tests
  return true}

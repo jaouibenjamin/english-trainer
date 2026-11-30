@@ -607,7 +607,7 @@ def main():
     refused('an organization on a paid plan', {'plan': 'pro'})
     refused('a public schema with someone else\'s table', prep='create table public.orders (id int)')
     refused('an empty public but auth users', prep="insert into auth.users (id) values (gen_random_uuid())")
-    refused('an empty public but a storage bucket', prep='create schema storage; create table storage.buckets (id text); insert into storage.buckets values (\'b\')')
+    refused('an empty public but a storage bucket', prep='create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text); insert into storage.buckets (id, name) values (\'b\', \'b\')')   # the stand-in's storage (tests/db/stub.sql) may be there already
     refused('a wrong confirmation', confirm='setup', silent=True)
     refused('no project ref yet (supabase/project_ref not set, or not a ref)', ref='notaref', silent=True)
     refused('an unexpected answer (an unexpected stop, like a timeout)', {'garbage': True})

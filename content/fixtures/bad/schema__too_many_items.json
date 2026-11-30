@@ -1,0 +1,258 @@
+{
+ "v": 1,
+ "id": "lvl_fixture_good",
+ "ver": 1,
+ "kind": "words",
+ "grade": 5,
+ "subject": "en",
+ "week": "2026-11-29",
+ "title": "מילים לבדיקה",
+ "items": [
+  {
+   "id": "i0",
+   "en": "w0",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i1",
+   "en": "w1",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i2",
+   "en": "w2",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i3",
+   "en": "w3",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i4",
+   "en": "w4",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i5",
+   "en": "w5",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i6",
+   "en": "w6",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i7",
+   "en": "w7",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i8",
+   "en": "w8",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i9",
+   "en": "w9",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i10",
+   "en": "w10",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i11",
+   "en": "w11",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i12",
+   "en": "w12",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i13",
+   "en": "w13",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i14",
+   "en": "w14",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i15",
+   "en": "w15",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i16",
+   "en": "w16",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i17",
+   "en": "w17",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i18",
+   "en": "w18",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i19",
+   "en": "w19",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i20",
+   "en": "w20",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i21",
+   "en": "w21",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i22",
+   "en": "w22",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i23",
+   "en": "w23",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i24",
+   "en": "w24",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i25",
+   "en": "w25",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i26",
+   "en": "w26",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i27",
+   "en": "w27",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i28",
+   "en": "w28",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i29",
+   "en": "w29",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i30",
+   "en": "w30",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i31",
+   "en": "w31",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i32",
+   "en": "w32",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i33",
+   "en": "w33",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i34",
+   "en": "w34",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i35",
+   "en": "w35",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i36",
+   "en": "w36",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i37",
+   "en": "w37",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i38",
+   "en": "w38",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i39",
+   "en": "w39",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i40",
+   "en": "w40",
+   "he": "מילה",
+   "ours": false
+  }
+ ]
+}

@@ -4,7 +4,8 @@
 /* the backdrop: the hero over the whole screen; a still or Pitzi stands in a glow on the sea */
 .hub__fig{position:absolute;inset:0;pointer-events:none;background:#0B1E3F center/cover no-repeat}
 .hub__hero,.hub__loop{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:50% 34%}
-.hub__loop{opacity:0;transition:opacity .4s}.hub__loop.on{opacity:1}
+.hub__loop{opacity:0;transition:opacity .3s}.hub__loop.on{opacity:1}   /* in and out over the poster; at once with reduced motion or calm */
+@media (prefers-reduced-motion:reduce){.hub__loop{transition:none}}html.calm .hub__loop{transition:none}
 .hub__fig--still::before,.hub__fig--pitzi::before{content:"";position:absolute;inset:0;background:radial-gradient(42% 30% at 50% 42%,rgba(46,230,197,.35),transparent 70%),radial-gradient(30% 22% at 50% 50%,rgba(255,210,63,.22),transparent 70%)}
 /* the designer (29.11): 200 css px, a round soft edge, in the glow */
 .hub__still{position:absolute;top:calc(var(--hub-top) + 9%);inline-size:200px;block-size:200px;left:50%;transform:translateX(-50%);
@@ -48,7 +49,6 @@
 .hub__sds{margin-top:2px;font-size:11px;font-weight:700;color:var(--wi-text-dim,#B8C7E6);background:rgba(11,30,63,.9);padding:0 6px;border-radius:999px}   /* a neutral chip (the designer: no red badges) */
 
 /* the two banners and the round "ממשיכים" */
-.hub__big{position:absolute;z-index:3;inset-inline:6px;bottom:96px;block-size:120px;display:flex;gap:4px}
 .hub__ban{position:relative;flex:1;overflow:hidden;border:0;padding:0;border-radius:6px;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%);background:linear-gradient(150deg,#16407D,#0B1E3F);box-shadow:inset 0 0 0 3px #fff;color:inherit;font:inherit;cursor:pointer}
 .hub__ban--en{background:linear-gradient(150deg,#1A6B7A,#0B1E3F)}
 .hub__art{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:78% 30%}
@@ -61,12 +61,24 @@
 .hub__go{position:absolute;z-index:4;left:50%;bottom:176px;transform:translateX(-50%);inline-size:82px;block-size:82px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui,inherit);cursor:pointer;animation:hub-pulse 2s ease-in-out infinite;padding:0}
 .hub__go i{font-style:normal;font-size:26px;line-height:1}
 @keyframes hub-pulse{50%{transform:translateX(-50%) scale(1.06);box-shadow:0 4px 0 #0B1E3F,0 0 40px rgba(255,210,63,1)}}
-/* four subjects (the designer, docs/mock/hub4.html, "take 5"): row 1, English and Fraction Bay, as before but raised;
-   row 2 under it, Science (under English) and Language (under Math), compact and locked; the round "ממשיכים" on row
-   1's top edge */
-.hub__big--4{bottom:172px;block-size:116px}
-.hub__big2{position:absolute;z-index:3;inset-inline:10px;bottom:98px;block-size:70px;display:flex;gap:4px}
-.hub__big--4~.hub__go{bottom:246px}
+/* the four subjects in one row standing on the tab bar (the owner's pick, 30.11: docs/mock/hub8.html "מחוברת לסרגל"):
+   every card slanted from its foot (so every gap stays 3 px), English and Fraction Bay tall in the middle, Science and
+   Language smaller at the ends; the tab bar over their feet, its tall home tile between them; "ממשיכים" above */
+.hub__fan{position:absolute;z-index:2;inset-inline:10px 13px;bottom:calc(68px + env(safe-area-inset-bottom,0));display:flex;align-items:flex-end;gap:3px;transform:translateX(-12px)}   /* the slant leans the tops right: the row a little narrower at the left keeps both outer cards on the screen */
+.hub__fan .hub__ban{clip-path:none;border-radius:6px;transform:skewX(-12deg);transform-origin:50% 100%;box-shadow:inset 0 0 0 3px #fff,0 3px 0 #0B1E3F}
+.hub__fan .hub__art{transform:skewX(12deg) scale(1.22);transform-origin:50% 40%}
+.hub__fan .hub__ban>:is(.hub__ol,.hub__pr,.hub__soon){transform:skewX(12deg)}
+.hub__fan .hub__ban--en,.hub__fan .hub__ban--math{flex:1;block-size:122px;z-index:2}
+.hub__fan .hub__ban--soon{flex:0 0 20%;block-size:100px;z-index:1}
+.hub__fan .hub__ban .hub__ol{inset-block-end:34px;font-size:26px}
+.hub__fan .hub__ban--en .hub__pr,.hub__fan .hub__ban--math .hub__pr{inset-block-end:76px}
+.hub__fan .hub__ban--soon .hub__ol{inset-inline:0;text-align:center;inset-block-end:30px;font-size:15px}
+.hub__fan .hub__ban--sci .hub__art{object-position:88% 18%}.hub__fan .hub__ban--lang .hub__art{object-position:12% 18%}
+.hub__fan .hub__ban--sci .hub__soon{inset-inline-end:14%;inset-inline-start:auto}.hub__fan .hub__ban--lang .hub__soon{inset-inline-start:14%;inset-inline-end:auto}
+.hub__fan~.hub__go{bottom:160px}
+.hub__fan~.hub__tabs,.hub__tabs{z-index:4}
+.hub__fan .hub__ban--soon.hub--shake{animation:hub-shake-sk .4s ease-in-out}
+@keyframes hub-shake-sk{20%{transform:translateX(-4px) skewX(-12deg)}40%{transform:translateX(4px) skewX(-12deg)}60%{transform:translateX(-3px) skewX(-12deg)}80%{transform:translateX(2px) skewX(-12deg)}}
 .hub__ban--sci{background:linear-gradient(150deg,#1D3F7A,#0B1E3F)}.hub__ban--lang{background:linear-gradient(150deg,#3B2A78,#0B1E3F)}
 .hub__ban--sci .hub__art{object-position:100% 26%}.hub__ban--lang .hub__art{object-position:0% 26%}
 /* a subject still to come: a little dimmed, a light sheen passing, a gold "בקרוב" chip with a lock on the open side */
@@ -74,7 +86,6 @@
 .hub__ban--soon .hub__art{filter:saturate(.75) brightness(.86)}
 .hub__ban--soon::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 45%,transparent 60%);transform:translateX(-120%);animation:hub-sheen 4.5s ease-in-out infinite}
 @keyframes hub-sheen{60%,100%{transform:translateX(120%)}}
-.hub__big2 .hub__ol{font-size:22px;inset-block-end:6px}
 .hub__ban--sci .hub__ol{inset-inline-end:16%}.hub__ban--lang .hub__ol{inset-inline-end:auto;inset-inline-start:16%}
 .hub__soon{position:absolute;inset-block-start:6px;font:800 11px var(--wi-font-ui,inherit);color:#0B1E3F;background:linear-gradient(#FFE58A,#FFD23F);border:2px solid #0B1E3F;border-radius:999px;padding:0 8px 0 6px;display:flex;align-items:center;gap:3px;box-shadow:0 2px 0 #0B1E3F}
 .hub__soon::before{content:"";inline-size:9px;block-size:10px;background:#0B1E3F;border-radius:2px 2px 3px 3px;-webkit-mask:radial-gradient(circle at 50% 30%,transparent 2px,#000 2.5px);mask:radial-gradient(circle at 50% 30%,transparent 2px,#000 2.5px)}
@@ -84,6 +95,7 @@
 @keyframes hub-shake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 @media (prefers-reduced-motion:reduce){.hub__ban--soon.hub--shake,.hub__ban--soon::after{animation:none}}
 html.calm .hub__ban--soon.hub--shake,html.calm .hub__ban--soon::after{animation:none}
+@media (prefers-reduced-motion:reduce){.hub__fan .hub__ban--soon.hub--shake{animation:none}}html.calm .hub__fan .hub__ban--soon.hub--shake{animation:none}
 
 /* the bar of slanted tiles; home in gold, larger */
 .hub__tabs{position:absolute;z-index:3;inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom,0));block-size:82px;display:flex;align-items:flex-end;gap:3px}
@@ -101,3 +113,6 @@ html.calm .hub__ban--soon.hub--shake,html.calm .hub__ban--soon::after{animation:
 .hub__card:focus-visible,.hub__sd:focus-visible,.hub__ban:focus-visible,.hub__go:focus-visible,.hub__tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.hub__streak,.hub__go,.hub__tab--home .hub__ti{animation:none}}
 html.calm .hub__streak,html.calm .hub__go,html.calm .hub__tab--home .hub__ti{animation:none}
+/* the daily review's card (js/hub.js, ?learn=1 only): in the focus card's place; the count is in its text (no badge) */
+.hub__ri{inline-size:40px;block-size:40px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#2A5AA8,#0B1E3F);border:2px solid #0B1E3F;color:#FFD23F;font-size:22px;font-weight:900;flex:none}
+.hub__card--none{background:linear-gradient(90deg,#E6EEF9,#C9D8EE);cursor:default}.hub__card--none .hub__ri{color:#5BE08F}

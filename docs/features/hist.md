@@ -17,6 +17,11 @@ model, its settings (intervals `[0,1,3,7,14,30]` days, a wrong answer 2 boxes do
   start at their knowledge, never above box 2, and the unknown days they were answered on do not count: a word is
   mastered only after right answers on two real days. Beach Run misses start at box 0. The first reviews are spread
   over 5 days. The old fields are never changed.
+- **The choice ceiling (PR-D):** picking the right one among 4 is recognising, not remembering. An answer chosen
+  among options climbs to box 2 at most (`CHOICE_MAX`); only recall (`mode:'r'`: a typed answer in the mock exam, the
+  Fraction Bay exam sheet's keypad, a word spelled on letter tiles in the daily review) climbs past it, so a word is
+  mastered (box 3 on two days) only once it was written. A choice never lowers a box recall gave; a wrong answer
+  drops 2 boxes either way. Any other or missing mode is a choice.
 - **Two devices:** the histories are joined item by item, the same in any order. An old copy of the game (from the
   browser's cache) that saves a record without a history does not erase it: the next save from a device with the
   history puts it back.

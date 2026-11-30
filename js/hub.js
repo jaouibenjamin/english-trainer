@@ -1,7 +1,7 @@
 /* The home hub, take 4 (the owner's pick of 29.11: docs/mock/hub2.html, the designer's notes in PR #179): the pupil's
    character fills the screen, and what can be played is laid over it: the status strip, today's focus, four slanted
-   banners (English and Fraction Bay; under them, compact, Science and Language locked, "בקרוב"; docs/mock/hub4.html),
-   the round "ממשיכים" on their seam, and a bar of slanted tiles. The side column (the mock exam, Beach Run) is off for now (SIDE below). Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
+   subjects in one row standing on the bar (Science, English, Fraction Bay, Language; the outer two smaller and locked,
+   "בקרוב"; docs/mock/hub8.html), the round "ממשיכים" above them, and a bar of slanted tiles. The side column (the mock exam, Beach Run) is off for now (SIDE below). Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
    main.js loads this file only when both are on; with either off nothing of it is fetched.
 
    It draws only: every button leads to a screen the game already has, through main.js's go() (or run.html for Beach
@@ -85,14 +85,14 @@ export async function draw(view,c){
   const sr=btn('hub__sd hub__sd--run','run');sr.append(img(PIC.pitzi,'hub__sdi'),ol('ריצת החוף'));
   side.append(sm,sr);sec.appendChild(side)}
 
- /* the four banners, from the right: English, Fraction Bay; under them Science, Language (compact); the round
-    "ממשיכים" on the seam above. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
- const big=el('div','hub__big hub__big--4'),big2=el('div','hub__big2');
+ /* the four subjects in one row, from the right: Science, English, Fraction Bay, Language (the outer two smaller); the
+    round "ממשיכים" above them. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
+ const fan=el('div','hub__fan');   // one row standing on the tab bar (the owner's pick, 30.11: docs/mock/hub8.html, "מחוברת לסרגל")
  const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
  const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
  const soon=(k,he)=>{const b=el('button','hub__ban hub__ban--soon hub__ban--'+k);b.type='button';b.dataset.hubSoon=k;b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',he+' · בקרוב');
   if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(el('span','hub__soon','בקרוב'),ol(he));return b};
- big.append(bE,bM);big2.append(soon('sci','מדעים'),soon('lang','שפה'));sec.append(big,big2);
+ fan.append(soon('sci','מדעים'),bE,bM,soon('lang','שפה'));sec.appendChild(fan);   // from the right: Science, English, Fraction Bay, Language
  const goB=btn('hub__go',c.cont?c.cont.to:'map','ממשיכים · '+(c.cont?c.cont.he:'אנגלית'));goB.append(el('i',null,'▶'),el('span',null,'ממשיכים'));sec.appendChild(goB);
 
  /* the bar, from the right: לוח (only a signed-in pupil has a class board), דמויות, בית (here, gold), אוסף, הגדרות */
@@ -128,6 +128,16 @@ export async function draw(view,c){
   const t=el('span','hub__ct');t.append(el('b',null,'המיקוד להיום'));const s2=el('small');s2.append(ltr(F.count),document.createTextNode(' מילים לחזק'));t.appendChild(s2);
   k.append(el('span','hub__tag','היום'),img(PIC.en,'hub__ci'),t);card.appendChild(k)}
  fit();
+ /* with ?learn=1 (js/review.js, loaded only then and not waited for): the daily review's card takes the focus card's place
+    once it answers, when there are questions today or today's review is done; with too little to review the focus card
+    stays. The number of questions is in the card's text, never a badge */
+ let L=false;try{L=localStorage.getItem('wi_learn')==='1'}catch(e){}
+ if(L&&!card.querySelector('.hub__card--pick'))import('./review.js').then(m=>{const rv=typeof m.card==='function'?m.card():null;
+  if(!rv||!(rv.n>0||rv.done)||!c.live()||!sec.isConnected||card.querySelector('.hub__card--pick'))return;
+  const on=rv.n>0,k=on?btn('hub__card hub__card--rv','review',`החזרה של היום: ${rv.n} שאלות, 5 דקות`):el('div','hub__card hub__card--rv hub__card--none');
+  const t=el('span','hub__ct'),s2=el('small');t.append(el('b',null,on?'החזרה של היום':'אין חזרה היום'));
+  if(on)s2.append(ltr(rv.n),document.createTextNode(' שאלות · 5 דקות'));else s2.textContent='הכול זכור! אפשר לשחק חופשי';t.appendChild(s2);
+  k.append(el('span','hub__tag','היום'),el('span','hub__ri',on?'↻':'✓'),t);card.replaceChildren(k);fit()}).catch(()=>{});
  if(fig.dataset.loop)later(fig,sec);
 }
 
@@ -148,8 +158,8 @@ function hero(fig,info,ghosts){fig.replaceChildren();ghosts.replaceChildren();
 
 /* the hero's clip (4.5 s, muted, about 3 MB): only after the hub is drawn and the page is idle, and never with reduced
    motion, the game's calm mode, data saver or a connection the browser reports as slow; those keep the poster. It plays
-   ONCE when the hub is entered and rests on its last frame (an endless loop was tiring: the owner, 29.11); a tap on the
-   character plays it once more. It goes over the poster only once it plays, and pauses while the tab is hidden */
+   ONCE when the hub is entered (an endless loop was tiring: the owner, 29.11), then fades back to the poster (its last
+   frame is often mid-motion: the owner, 30.11); a tap on the character plays it once more. It goes over the poster only once it plays, and pauses while the tab is hidden */
 export function still(){
  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return'motion'}catch(e){}
  if(document.documentElement.classList.contains('calm'))return'calm';
@@ -172,10 +182,12 @@ function later(fig,sec){if(still())return;
  const start=()=>{if(dead||!sec.isConnected||still()||fig.querySelector('.hub__loop'))return;
   v=el('video','hub__loop');v.muted=true;v.defaultMuted=true;v.loop=false;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;
-  const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')},{once:true});
+  /* shown while it plays (each time), faded back to the poster when it ends (css/hub.css: 300 ms) */
+  const me=v;me.addEventListener('playing',()=>{if(!sec.isConnected)return end();me.classList.add('on')});
+  me.addEventListener('ended',()=>me.classList.remove('on'));
   me.addEventListener('error',end,{once:true});   // a loop that cannot play: the poster stays
   v.src=fig.dataset.loop;fig.appendChild(v);
-  /* hidden: paused; back in front: on again only if it was playing (a clip that ended stays on its last frame) */
+  /* hidden: paused; back in front: on again only if it was playing (a clip that ended stays ended, the poster showing) */
   vis=()=>{if(!v)return;if(!sec.isConnected)return end();if(document.hidden){was=!v.paused&&!v.ended;v.pause()}else if(was){was=false;v.play().catch(()=>{})}};
   document.addEventListener('visibilitychange',vis);
   if(!document.hidden)v.play().catch(()=>{})};

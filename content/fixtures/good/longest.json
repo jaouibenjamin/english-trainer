@@ -1,0 +1,252 @@
+{
+ "v": 1,
+ "id": "lvl_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+ "ver": 1,
+ "kind": "words",
+ "grade": 5,
+ "subject": "en",
+ "week": "2026-11-29",
+ "title": "מילים לבדיקה",
+ "items": [
+  {
+   "id": "i00xxxxxxxxxxxxxxxxx",
+   "en": "worda0",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i01xxxxxxxxxxxxxxxxx",
+   "en": "wordb1",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i02xxxxxxxxxxxxxxxxx",
+   "en": "wordc2",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i03xxxxxxxxxxxxxxxxx",
+   "en": "wordd3",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i04xxxxxxxxxxxxxxxxx",
+   "en": "worde4",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i05xxxxxxxxxxxxxxxxx",
+   "en": "wordf5",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i06xxxxxxxxxxxxxxxxx",
+   "en": "wordg6",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i07xxxxxxxxxxxxxxxxx",
+   "en": "wordh7",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i08xxxxxxxxxxxxxxxxx",
+   "en": "wordi8",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i09xxxxxxxxxxxxxxxxx",
+   "en": "wordj9",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i10xxxxxxxxxxxxxxxxx",
+   "en": "wordk10",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i11xxxxxxxxxxxxxxxxx",
+   "en": "wordl11",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i12xxxxxxxxxxxxxxxxx",
+   "en": "wordm12",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i13xxxxxxxxxxxxxxxxx",
+   "en": "wordn13",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i14xxxxxxxxxxxxxxxxx",
+   "en": "wordo14",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i15xxxxxxxxxxxxxxxxx",
+   "en": "wordp15",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i16xxxxxxxxxxxxxxxxx",
+   "en": "wordq16",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i17xxxxxxxxxxxxxxxxx",
+   "en": "wordr17",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i18xxxxxxxxxxxxxxxxx",
+   "en": "words18",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i19xxxxxxxxxxxxxxxxx",
+   "en": "wordt19",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i20xxxxxxxxxxxxxxxxx",
+   "en": "wordu20",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i21xxxxxxxxxxxxxxxxx",
+   "en": "wordv21",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i22xxxxxxxxxxxxxxxxx",
+   "en": "wordw22",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i23xxxxxxxxxxxxxxxxx",
+   "en": "wordx23",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i24xxxxxxxxxxxxxxxxx",
+   "en": "wordy24",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i25xxxxxxxxxxxxxxxxx",
+   "en": "wordz25",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i26xxxxxxxxxxxxxxxxx",
+   "en": "worda26",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i27xxxxxxxxxxxxxxxxx",
+   "en": "wordb27",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i28xxxxxxxxxxxxxxxxx",
+   "en": "wordc28",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i29xxxxxxxxxxxxxxxxx",
+   "en": "wordd29",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i30xxxxxxxxxxxxxxxxx",
+   "en": "worde30",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i31xxxxxxxxxxxxxxxxx",
+   "en": "wordf31",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i32xxxxxxxxxxxxxxxxx",
+   "en": "wordg32",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i33xxxxxxxxxxxxxxxxx",
+   "en": "wordh33",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i34xxxxxxxxxxxxxxxxx",
+   "en": "wordi34",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i35xxxxxxxxxxxxxxxxx",
+   "en": "wordj35",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i36xxxxxxxxxxxxxxxxx",
+   "en": "wordk36",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i37xxxxxxxxxxxxxxxxx",
+   "en": "wordl37",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i38xxxxxxxxxxxxxxxxx",
+   "en": "wordm38",
+   "he": "מילה",
+   "ours": false
+  },
+  {
+   "id": "i39xxxxxxxxxxxxxxxxx",
+   "en": "wordn39",
+   "he": "מילה",
+   "ours": false
+  }
+ ]
+}

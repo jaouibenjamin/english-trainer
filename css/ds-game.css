@@ -225,19 +225,14 @@ html.ds .settings .panel.label{border-width:14px;border-image-width:14px}
 @media (max-height:700px){html.ds .settings.more.signed .panel.label{border-width:9px;border-image-width:9px}html.ds .settings.more.signed .setrow{min-height:44px}html.ds .settings.more.signed,html.ds .settings.more.signed .fill{gap:8px}}
 
 /* ======== Rollout step 3: the level screens (#play/N/type: sling, listen, read, bridge) and the result card ========
-   The painted scenes stay (the slingshot, the bubbles' beach and the bridge cliffs are part of each picture and the
-   levels place things on them), under a night tint. The game pieces (balloons, bubbles, the scroll, bottle notes,
+   The painted scenes are the night versions of the same pictures (js/ui.js BG, docs/UI_AUDIT.md part 2): no tint. The game pieces (balloons, bubbles, the scroll, bottle notes,
    planks) keep their own painted backing and dark ink. Only the chrome around them changes: HUD, sign, tips,
    feedback lines, buttons and the result card. The result card is shared with Fraction Bay. */
 html.ds #stage:is([data-scr=play],[data-scr=result]){background:var(--wi-navy-900);box-shadow:0 0 0 1px var(--wi-navy-700)}
-html.ds #stage:is([data-scr=play],[data-scr=result]) #bg::after{content:"";position:absolute;inset:0;background:#2a4a8c;mix-blend-mode:multiply;opacity:.58;pointer-events:none}
-/* the sling level draws its aiming dots (#4F4A50) on the sky: no evening tint there, so they read as they do today
-   (measured median 2.7:1 untinted, 2.2:1 at .2) */
-html.ds #stage:is([data-scr=play],[data-scr=mplay]):has(.lv.sling) #bg::after{opacity:0}
 html.ds:has(#stage[data-scr=play]),html.ds:has(#stage[data-scr=result]),html.ds:has(#stage[data-scr=play]) body,html.ds:has(#stage[data-scr=result]) body{background:var(--wi-scrim)}
 html.ds:has(#stage[data-scr=play]) #backdrop,html.ds:has(#stage[data-scr=result]) #backdrop{display:none}
 html.ds #stage:is([data-scr=play],[data-scr=result]) :focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
-html.ds #stage:is([data-scr=play],[data-scr=result]) .toastin{background:var(--wi-navy-800);color:var(--wi-text);border:2px solid var(--wi-gold);border-radius:var(--wi-r-lg);box-shadow:0 0 0 2px var(--wi-scrim),var(--wi-e2);font-family:var(--wi-font-ui)}
+html.ds .toastin{background:var(--wi-navy-800);color:var(--wi-text);border:2px solid var(--wi-gold);border-radius:var(--wi-r-lg);box-shadow:0 0 0 2px var(--wi-scrim),var(--wi-e2);font-family:var(--wi-font-ui)}
 
 /* HUD: glass buttons with plates, the level's stars, progress dots */
 html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud .rb{background:var(--wi-navy-800);border:2px solid var(--wi-line);border-radius:50%;box-shadow:var(--wi-e1)}
@@ -346,7 +341,6 @@ html.ds #stage[data-scr=mplay]{background:var(--wi-navy-900);box-shadow:0 0 0 1p
 html.ds #stage[data-scr=math] #bg .bgl{background-image:url(../assets/al/bg/sea-details.hf_20261125_075052_17486f52-96ee-4372-9033-9dd45cfa5736.webp)!important;background-size:cover;background-position:center;background-color:var(--wi-navy-900)}
 html.ds #stage[data-scr=misland] #bg .bgl{background-image:url(../assets/al/bg/math.hf_20261124_204751_6e57a9de-39a3-4daf-9575-b6c82d806521.webp)!important;background-size:cover;background-position:center;background-color:var(--wi-navy-900);opacity:.3}
 html.ds #stage[data-scr=misland] #bg .bgl:not(.on){opacity:0}
-html.ds #stage[data-scr=mplay] #bg::after{content:"";position:absolute;inset:0;background:#2a4a8c;mix-blend-mode:multiply;opacity:.58;pointer-events:none}
 html.ds:has(#stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay])),html.ds:has(#stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay])) body{background:var(--wi-scrim)}
 html.ds:has(#stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay])) #backdrop{display:none}
 html.ds #stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay]) :focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
@@ -415,11 +409,9 @@ html.ds #view .loader .loader__more{min-block-size:1.3em;line-height:1.3;color:v
 html.ds.calm #view .loader img{animation:none}
 @media (prefers-reduced-motion:reduce){html.ds #view .loader img{animation:none}}
 
-/* ---- the slingshot at dusk (docs/UI_AUDIT.md step 3, row 5): the same beach at sunset, a CSS tint and no new art. The
+/* ---- the slingshot at night (docs/UI_AUDIT.md step 3, row 5; the night beach of js/ui.js BG since part 2). The
    aim dots turn cream with a dark ring under it (js/sling.js, js/msling.js), so they keep reading on the darker sky.
    The question sign as a glossy gold-edged plate, the tips as gold-edged plates. Behind ?ds=1 only. ---- */
-html.ds #stage:is([data-scr=play],[data-scr=mplay]):has(.lv.sling) #bg::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:1;mix-blend-mode:multiply;
- background:linear-gradient(180deg,rgba(40,28,96,.66) 0%,rgba(96,52,124,.5) 34%,rgba(214,104,96,.32) 66%,rgba(255,160,88,.2) 100%)}
 html.ds:has(#stage[data-scr=mplay]),html.ds:has(#stage[data-scr=mplay]) body{background:var(--wi-scrim)}
 html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv.sling .sign.prompt{border:2px solid var(--wi-gold);border-image:none;border-radius:var(--wi-r-lg);
  background:linear-gradient(180deg,rgba(32,64,122,.96),rgba(11,30,63,.96) 55%);box-shadow:0 4px 0 var(--wi-scrim),inset 0 1px 0 rgba(255,255,255,.22)}
@@ -443,12 +435,15 @@ html.ds .coll .ball{aspect-ratio:1;block-size:100%;inline-size:auto;max-block-si
  border:3px solid var(--wi-gold);box-shadow:0 4px 0 var(--wi-scrim),inset 0 2px 0 rgba(255,255,255,.18);color:var(--wi-text)}
 html.ds .coll .ball.locked{border-color:var(--wi-locked);box-shadow:0 4px 0 var(--wi-scrim)}
 html.ds .coll .ball.locked b{color:var(--wi-text-dim)}
-html.ds .coll .ball.locked .bi{filter:grayscale(.6) brightness(.7)}
+html.ds .coll .ball.locked .bi{filter:brightness(0);opacity:.4}   /* the prize itself, as a dark silhouette (docs/UI_AUDIT.md part 2) */
+html.ds .coll .ball.locked small{border:1px solid var(--wi-line);border-radius:var(--wi-r-pill);padding:0 var(--wi-s2);background:var(--wi-navy-900)}
 html.ds .coll .ball b{color:var(--wi-text);font-size:var(--wi-fs-sm);font-weight:800}
 html.ds .coll .ball small{color:var(--wi-text-dim);font-size:var(--wi-fs-xs)}
-html.ds .coll .ball.sel{border-color:var(--wi-aqua);box-shadow:0 4px 0 var(--wi-scrim),0 0 0 3px rgba(46,230,197,.35),0 0 18px rgba(46,230,197,.45)}
+html.ds .coll .ball.sel{border-color:#FFE58A;box-shadow:0 4px 0 var(--wi-scrim),0 0 0 3px rgba(255,210,63,.45),0 0 20px rgba(255,210,63,.55)}
 html.ds .coll .ball.sel::after{display:none}
-html.ds .coll .ball.sel small{color:var(--wi-aqua);font-weight:800}
+html.ds .coll .ball.sel small{color:var(--wi-navy-900);background:var(--wi-gold);border-radius:var(--wi-r-pill);padding:0 var(--wi-s2);font-weight:800}
+html.ds .coll .ball[data-i="5"]:not(.locked) .bi{animation:wi-shimmer 2.6s ease-in-out infinite}@keyframes wi-shimmer{50%{filter:brightness(1.25) drop-shadow(0 0 8px rgba(255,210,63,.8))}}
+html.ds.calm .coll .ball .bi{animation:none}@media (prefers-reduced-motion:reduce){html.ds .coll .ball .bi{animation:none}}
 html.ds .coll .ball:focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
 html.ds .coll .ball .lk{object-position:-9999px 0;background:url(../assets/al/ui/lock.hf_20261124_204751_addbed5a-f8d3-44ba-a8a6-199048276867.webp) center/contain no-repeat}
 
@@ -484,3 +479,22 @@ html.ds.wi-hub .map:not(.mmap) .maphead{justify-content:flex-end}   /* the chip 
 html.ds.wi-hub .map:not(.mmap) .wd{display:none}
 html.ds.wi-hub .map:not(.mmap) .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}   /* a compact chip beside the centred title */
 @media (max-width:380px){html.ds.wi-hub .map:not(.mmap) .mapttl{padding:6px 12px;font-size:20px}}   /* 360 wide: the title clear of the chip */
+/* ---- Fraction Bay's map with the hub: the shared header, as the English map (docs/UI_AUDIT.md part 1 row 4): the round
+   back to the hub at the right, "מפרץ השברים" in the slanted plate in the middle, the stars as a compact chip at the
+   left; the board button goes (the hub's bar has it). ---- */
+html.ds.wi-hub .mmap .maphead{min-block-size:64px;box-sizing:border-box;padding:var(--wi-s2) var(--wi-s3);align-items:center}
+html.ds.wi-hub .mmap .maphead .tr{display:none}
+html.ds.wi-hub .mmap .maphead .mb[data-to=""] small{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.ds.wi-hub .mmap .maphead .mb[data-to=""] .rb{inline-size:48px;block-size:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1C3F7A,#0B1E3F 75%);border:2px solid var(--wi-text);box-shadow:0 3px 0 var(--wi-scrim)}
+html.ds.wi-hub .mmap .maphead{display:flex;justify-content:space-between}html.ds.wi-hub .mmap .maphead .sign.total{position:static;transform:none;margin:0;inset:auto;inline-size:auto;flex:none}
+html.ds.wi-hub .mmap .maphead .sign.total b{border-width:10px;border-image-width:10px;padding:0 var(--wi-s1);min-block-size:40px;font-size:var(--wi-fs-sm)}
+html.ds.wi-hub .mmap .mtitle{position:absolute;z-index:6;left:50%;top:var(--wi-s3);margin:0;padding:4px 18px;background:var(--wi-navy-900);background-image:none;border:2px solid var(--wi-gold);border-image:none;border-radius:6px;box-shadow:0 3px 0 var(--wi-scrim);transform:translateX(-50%) skewX(-12deg);white-space:nowrap}
+html.ds.wi-hub .mmap .mtitle>*{display:block;transform:skewX(12deg);text-align:center}
+html.ds.wi-hub .mmap .mtitle b{font-size:18px;font-weight:900;color:var(--wi-text)}
+html.ds.wi-hub .mmap .mtitle small{font-size:var(--wi-fs-xs);color:var(--wi-text-dim)}
+@media (max-width:380px){html.ds.wi-hub .mmap .mtitle{padding:3px 10px;left:calc(50% + 16px)}html.ds.wi-hub .mmap .mtitle b{font-size:16px}}
+/* ---- help ("איך משחקים?") at night like settings and the collection: the night sea behind it, each row on dark glass ---- */
+html.ds #stage[data-scr=help] #bg .bgl{background-image:url(../assets/al/bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp)!important;background-size:cover;background-position:center}
+html.ds #stage[data-scr=help] #bg .bgl:not(.on){opacity:0}
+html.ds .help .hrow.label{background:rgba(17,41,90,.9);background-image:none;border:2px solid var(--wi-line);border-image:none;border-radius:var(--wi-r-lg);box-shadow:0 3px 0 var(--wi-scrim);color:var(--wi-text);font-family:var(--wi-font-ui)}
+html.ds .help .hrow b{color:var(--wi-text)}html.ds .help .hrow small{color:var(--wi-text-dim)}

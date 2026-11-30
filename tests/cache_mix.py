@@ -46,18 +46,29 @@ from playwright.async_api import async_playwright
 QUICK = '--quick' in sys.argv
 WANT = tuple(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else ()
 # THE PREVIOUS SHIP: main's commit as the class has it now. Bump it with every ship (CLAUDE.md, "Branches and deploy").
-PREV_SHIP = '85c83f8'
+PREV_SHIP = 'e1e9946'
 PREV = sys.argv[sys.argv.index('--prev') + 1] if '--prev' in sys.argv else PREV_SHIP
 ROOT = P.ROOT
 SCREENS = [('title', 'index.html#', '.scr.title .btn'), ('map', 'index.html#map', '.map .isl'), ('collection', 'index.html#collection', '.scr.coll'),
            ('sling', 'index.html#play/1/sling', '.lv'), ('listen', 'index.html#play/1/listen', '.lv'), ('read', 'index.html#play/1/read', '.lv'),
            ('bridge', 'index.html#play/1/bridge', '.lv'), ('Fraction Bay', 'index.html#math', '.scr.map .isl'), ('Fraction Bay level', 'index.html#mplay/1/pizza', '.lv'),
            ('mock exam', 'index.html#mock', '.scr.mockhub'), ('teacher page', 'teacher.html', '#msg:not(:empty)'), ('Beach Run', 'run.html', '#menu [data-go=run]'),
-           ('worksheet', 'worksheet.html?i=1', '#sheet .page')]
+           ('worksheet', 'worksheet.html?i=1', '#sheet .page'),
+           ('island path', 'index.html#island/1', '.w-path .w-st,.scr.island .lvrow'),
+           ('math path', 'index.html#misland/1', '.w-path .w-st,.scr.island .lvrow')]
 # the worksheet is behind a device switch (js/worksheet.js): on for this test, so the sheet itself is drawn
-INIT = {'worksheet': "localStorage.setItem('word-islands-settings-v1', JSON.stringify({sheet: true}))"}
+INIT = {'worksheet': "localStorage.setItem('word-islands-settings-v1', JSON.stringify({sheet: true}))",
+        # the island path (flag on): the fox, one stone on since the last visit, so its leg's clip runs (js/islandpath.js);
+        # flag off it is the list of levels
+        'island path': "localStorage.setItem('aam-unit1-v1',JSON.stringify({g:{st:{'1-sling':3}}}));"
+                       "localStorage.setItem('wi_world',JSON.stringify({v:1,p:{local:{av:'fox',nm:[0,0],en:0,at:1}}}));"
+                       "localStorage.setItem('wi_walk',JSON.stringify({'local:1':0}))",
+        # a Fraction Bay island as the same path (flag on): one stone on, so the fox's Fraction Bay clip runs; flag off its list
+        'math path': "localStorage.setItem('aam-unit1-v1',JSON.stringify({m:{st:{'1-pizza':3},plays:1}}));"
+                     "localStorage.setItem('wi_world',JSON.stringify({v:1,p:{local:{av:'fox',nm:[0,0],en:0,at:1}}}));"
+                     "localStorage.setItem('wi_walk',JSON.stringify({'local:m1':0}))"}
 if QUICK or WANT:
-    SCREENS = [s for s in SCREENS if s[0] in (WANT or ('title', 'map', 'collection'))]
+    SCREENS = [s for s in SCREENS if s[0] in (WANT or ('title', 'map', 'collection', 'island path', 'math path'))]
 # with the design flag on, a stand-in still on a picture the new look does not draw over is a blank picture
 BLANK = """()=>[...document.querySelectorAll('img[srcset^="data:image/svg"]')].filter(im=>{const cs=getComputedStyle(im);
  return !(cs.backgroundImage.includes('url(')&&(cs.objectPosition.startsWith('-9999')||cs.height==='0px'))}).map(im=>im.getAttribute('src'))"""
@@ -148,7 +159,9 @@ async def screen(b, path, sel, served, ds, init=None):
     except Exception as e:
         errs.append(f'not drawn: {sel} ({str(e).splitlines()[0][:80]})')
     await c.close()
-    return errs, blank
+    # a path clip torn down mid-download (the tests' media stand-in ends it at once): the browser reports that one aborted
+    # request; it is the teardown doing its job (tests/world.py does the same), nothing else is let through
+    return [e for e in errs if not ('/assets/al/path/' in e and e.endswith('(media, net::ERR_ABORTED)'))], blank
 
 
 def serve(body, typ):

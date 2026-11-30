@@ -20,7 +20,7 @@
 export const V=1;                       // the history's format
 export const IV=[0,1,3,7,14,30];        // days until due again, by box
 export const DROP=2;                    // a wrong answer: this many boxes down, never below 0
-export const MASTER_BOX=3,MASTER_DAYS=2;   // mastered: at box 3 or more, answered right on 2 different days or more
+export const MASTER_BOX=3,MASTER_DAYS=2,CHOICE_MAX=2;   // mastered: at box 3 or more, answered right on 2 different days or more
 export const CAP=999;                   // n, wrong, okDays and mx counts stop here
 export const KEEP_X=100;                // x: (and any other subject): the most recently answered ones kept
 export const KEEP_WM=160;               // w: and m: are all kept; this cap only stops an edited record from growing
@@ -61,7 +61,7 @@ const newer=h=>valid(h)&&+h.v>V;
 
 /* ---------- answers ---------- */
 /* one answer of one item on day `day`. o.ok: right; o.first: right at the first try (a right answer after a mistake
-   keeps the box); o.mode: 'c' choice or 'r' recall (the choice ceiling is PR-D); o.tag: a mistake tag (G4).
+   keeps the box); o.mode: 'r' recall (typed, letter tiles); anything else is a choice, which climbs to CHOICE_MAX at most (never lowers a box); o.tag: a mistake tag (G4).
    A right first answer climbs one box only on a new day (or from box 0): two right answers in one sitting are not two
    days. A wrong one goes DROP boxes down and is due today. A clock set back is taken as the last day seen.
    Changes h in place; returns the entry, or null when nothing was recorded (a bad key, a newer format). */
@@ -73,7 +73,7 @@ export function recordHist(h,key,o,day=dayNo()){
  const d=Math.max(int(day,NEVER,DMAX)??0,last);
  n=Math.min(CAP,n+1);
  if(!first)w=Math.min(CAP,w+1);
- if(first){if(d>lo||box<1)box=Math.min(IV.length-1,box+1);if(d>lo){okd=Math.min(CAP,okd+1);lo=d}}
+ if(first){const top=o.mode==='r'?IV.length-1:CHOICE_MAX;if((d>lo||box<1)&&box<top)box=box+1;if(d>lo){okd=Math.min(CAP,okd+1);lo=d}}
  else if(!ok)box=Math.max(0,box-DROP);
  due=ok?d+IV[box]:d;
  const e=[box,d,due-d,okd,lo===NEVER?NEVER:d-lo,n,w];
@@ -93,6 +93,23 @@ export function dueList(h,prefixes,n=REVIEW_MAX,day=dayNo()){
  for(const k in obj(h.i)){if(!p.some(x=>k.startsWith(x)))continue;const e=clean(h.i[k]);if(e&&e[L]+e[DI]<=day)out.push([k,e[B],e[L]+e[DI]])}
  out.sort((a,b)=>a[1]-b[1]||a[2]-b[2]||(a[0]<b[0]?-1:1));
  return out.slice(0,Math.max(0,n)).map(x=>x[0])}
+/* the daily review's questions (docs/features/review.md): the items of `allow` (a Set of keys) that are due, the most
+   fragile first; then the weak ones (box 0 or 1, not due yet); then `newN` of `fresh` (keys never answered, in the
+   caller's order). At most n; fewer than 3 in all: none (no session today). Mixed: never 3 of one kind (w:, x:, m:) in a
+   row when another kind is left. */
+export function pickReview(h,allow,fresh=[],day=dayNo(),n=REVIEW_MAX,newN=1){
+ const i=valid(h)?obj(h.i):{},due=[],weak=[];
+ for(const k in i){if(!allow.has(k))continue;const e=clean(i[k]);if(!e)continue;const d=e[L]+e[DI];
+  if(d<=day)due.push([k,e[B],d]);else if(e[B]<=1)weak.push([k,e[B],d])}
+ const by=(a,b)=>a[1]-b[1]||a[2]-b[2]||(a[0]<b[0]?-1:1);
+ const nw=fresh.filter(k=>okKey(k)&&!own(i,k)).slice(0,newN);
+ const pick=[...due.sort(by),...weak.sort(by)].map(x=>x[0]).slice(0,Math.max(0,n-nw.length)).concat(nw).slice(0,n);
+ if(pick.length<3)return[];
+ const q={};for(const k of pick)(q[k.slice(0,2)]=q[k.slice(0,2)]||[]).push(k);
+ const out=[];while(out.length<pick.length){const two=out.length>1&&out.at(-1).slice(0,2)===out.at(-2).slice(0,2)?out.at(-1).slice(0,2):'';
+  const ks=Object.keys(q).filter(t=>q[t].length).sort((a,b)=>q[b].length-q[a].length||(a<b?-1:1));
+  const t=ks.find(t=>t!==two)||ks[0];out.push(q[t].shift())}
+ return out}
 /* mastered items; mastered7: those of them answered right in the last 7 days; due: items due today */
 export function summary(h,day=dayNo()){
  const r={mastered:0,mastered7:0,due:0};if(!valid(h))return r;

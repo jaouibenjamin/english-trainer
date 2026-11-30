@@ -6,11 +6,11 @@
 
 In Chrome, on this checkout's own server, every other address refused:
   - the collection (אוסף) at night (row 6): the night sea behind it, the "next ball" note in a gold-edged plate, the balls
-    as dark-glass circles, a gold ring when earned, the locked grey when not, an aqua ring on the one in the slingshot;
+    as dark-glass circles, a gold ring when earned, the locked grey when not, a light-gold socket for the one in the slingshot;
     at 360x740, 360x800, 390x844, 412x915 and 430x932 every ball is on the screen, none over another, each 44 px or more;
     choosing an earned ball still works;
   - without the flag the collection is the old light paper, as before;
-  - the slingshot at dusk (row 5; Fraction Bay's and the English one): a dusk tint over the beach (CSS, no new art), the
+  - the slingshot at night (row 5; Fraction Bay's and the English one): the night beach (docs/UI_AUDIT.md part 2), the
     question sign a glossy gold-edged plate, the tip a gold-edged plate; while aiming, the dots are cream with a dark ring
     (they stay readable on the darker sky); without the flag the daytime beach and the dark dots, as before;
   - the English map (row 2): the islands' labels as slanted plates, the current one in gold; with the hub too (?hub=1)
@@ -63,8 +63,8 @@ async def main():
             earned = [x for x in m['balls'] if x['ok']]
             check('the collection at night: the night sea behind it', '/assets/al/bg/sea.' in m['bg'], m['bg'])
             check('the "next ball" note in a gold-edged plate', m['plate'] == 'rgb(255, 210, 63)', m['plate'])
-            check('the balls are round; an earned one has a gold ring, the chosen one an aqua ring, a locked one the locked grey; their names in white',
-                  all(x['round'] == '50%' for x in m['balls']) and len(earned) >= 2 and all(x['ring'] == ('rgb(46, 230, 197)' if x['sel'] else 'rgb(255, 210, 63)') for x in earned)
+            check('the balls are round; an earned one has a gold ring, the chosen one a light-gold socket (the prizes, docs/UI_AUDIT.md part 2), a locked one the locked grey; their names in white',
+                  all(x['round'] == '50%' for x in m['balls']) and len(earned) >= 2 and all(x['ring'] == ('rgb(255, 229, 138)' if x['sel'] else 'rgb(255, 210, 63)') for x in earned)
                   and all(x['ring'] == 'rgb(127, 147, 181)' for x in m['balls'] if not x['ok']) and earned[0]['text'] == 'rgb(255, 255, 255)', m['balls'][:3])
             await pg.locator('.coll .ball').first.tap(); await pg.wait_for_timeout(400)
             check('choosing an earned ball still works', await pg.evaluate("document.querySelector('.coll .ball').classList.contains('sel')"))
@@ -79,7 +79,7 @@ async def main():
                 clash = [(i, j) for i in range(len(m['b'])) for j in range(i + 1, len(m['b'])) if m['b'][i]['l'] < m['b'][j]['r'] - 1 and m['b'][j]['l'] < m['b'][i]['r'] - 1 and m['b'][i]['t'] < m['b'][j]['b'] - 1 and m['b'][j]['t'] < m['b'][i]['b'] - 1]
                 check(f'{w}x{h}: every ball on the screen, none over another, each 44 px or more', inside and big and not clash, (inside, big, clash))
                 await c.close()
-            # ---- the slingshot at dusk
+            # ---- the slingshot at night (it was a dusk tint until the night pictures of docs/UI_AUDIT.md part 2)
             ARCS = "window.__arcs=[];const A=CanvasRenderingContext2D.prototype.arc;CanvasRenderingContext2D.prototype.arc=function(x,y,r,...z){if(r<=4.5)__arcs.push(String(this.fillStyle).toLowerCase());return A.call(this,x,y,r,...z)}"
             for q, ds in (('?ds=1', True), ('?ds=0', False)):
                 for lv in ('mplay/1/sling', 'play/1/sling'):
@@ -89,13 +89,13 @@ async def main():
                     await c2.add_init_script(ARCS)
                     pg2 = await c2.new_page(); e2 = []; pg2.on('pageerror', lambda e: e2.append(str(e)))
                     await pg2.goto(PAGE + q + '#' + lv); await pg2.wait_for_selector('.lv.sling .sign.prompt', timeout=10000); await pg2.wait_for_timeout(1500)
-                    m = await pg2.evaluate("(()=>{const a=getComputedStyle(document.querySelector('#bg'),'::after'),s=getComputedStyle(document.querySelector('.lv.sling .sign.prompt'));return {tint:a.backgroundImage,op:a.opacity,sign:s.borderTopColor}})()")
+                    m = await pg2.evaluate("(()=>{const a=getComputedStyle(document.querySelector('#bg .bgl.on')),s=getComputedStyle(document.querySelector('.lv.sling .sign.prompt'));return {tint:a.backgroundImage,sign:s.borderTopColor}})()")
                     await pg2.mouse.move(195, 700); await pg2.mouse.down(); await pg2.mouse.move(220, 795, steps=8); await pg2.wait_for_timeout(250)
                     dots = await pg2.evaluate("[...new Set(__arcs)]"); await pg2.mouse.up()
                     if ds:
-                        check(f'{lv} at dusk: the tint over the beach, the sign a gold-edged plate, the aim dots cream', 'linear-gradient' in m['tint'] and m['op'] == '1' and m['sign'] == 'rgb(255, 210, 63)' and '#fff4de' in dots and not e2, (m, dots, e2[:2]))
+                        check(f'{lv} at night: the night beach (assets/al/bg/level-sling*, docs/UI_AUDIT.md part 2), the sign a gold-edged plate, the aim dots cream', '/assets/al/bg/level-sling' in m['tint'] and m['sign'] == 'rgb(255, 210, 63)' and '#fff4de' in dots and not e2, (m, dots, e2[:2]))
                     else:
-                        check(f'{lv} without the flag: the daytime beach and the dark aim dots, as before', 'linear-gradient' not in m['tint'] and '#fff4de' not in dots and dots and not e2, (m, dots, e2[:2]))
+                        check(f'{lv} without the flag: the daytime beach and the dark aim dots, as before', '/assets/bg/sling' in m['tint'] and '#fff4de' not in dots and dots and not e2, (m, dots, e2[:2]))
                     await c2.close()
             # ---- the English map
             MAP = """(()=>{const v=e=>e&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0,r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
@@ -120,6 +120,40 @@ async def main():
             c, pg, errs = await page(b, query='?ds=1&hub=1')
             await pg.evaluate("location.hash='math'"); await pg.wait_for_selector('.scr.mmap', timeout=8000); await pg.wait_for_timeout(800)
             check('with the hub, Fraction Bay\'s map keeps its back to the hub (its header untouched by the English map\'s)', await pg.locator('.mmap .maphead [data-to=""]').first.is_visible())
+            await c.close()
+            # Fraction Bay's map with the hub: the shared header too (docs/UI_AUDIT.md part 2 item 5); help on the night sea, on glass
+            FB = """(()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width}},q=s=>document.querySelector(s);
+              const bk=q('.mmap .maphead [data-to=""] .rb'),t=q('.mmap .mtitle'),c=q('.mmap .maphead .sign.total b');
+              return {bk:r(bk),round:getComputedStyle(bk).borderRadius,t:r(t),skew:getComputedStyle(t).transform,c:r(c),W:innerWidth,board:!!(q('.mmap .maphead .tr')&&q('.mmap .maphead .tr').offsetWidth)}})()"""
+            for w, h in ((360, 740), (430, 932)):
+                c, pg, errs = await page(b, query='?ds=1&hub=1', w=w, h=h)
+                await pg.evaluate("location.hash='math'"); await pg.wait_for_selector('.scr.mmap', timeout=8000); await pg.wait_for_timeout(800)
+                m = await pg.evaluate(FB)
+                apart = lambda x, y: x['r'] <= y['l'] or y['r'] <= x['l']
+                check(f'{w}x{h} Fraction Bay\'s map with the hub: a 48 px round back at the right, "מפרץ השברים" in the slanted plate, the stars chip at the left, none over another, no board button',
+                      round(m['bk']['w']) == 48 and m['round'] == '50%' and m['W'] - m['bk']['r'] <= 24 and m['skew'].startswith('matrix(1, 0, -0.21') and m['c']['l'] <= 24
+                      and apart(m['bk'], m['t']) and apart(m['t'], m['c']) and not m['board'], m)
+                if w == 360:
+                    await pg.evaluate("location.hash='help'"); await pg.wait_for_selector('.scr.help .hrow', timeout=8000); await pg.wait_for_timeout(600)
+                    m = await pg.evaluate("[getComputedStyle(document.querySelector('#bg .bgl.on')).backgroundImage,getComputedStyle(document.querySelector('.help .hrow')).backgroundColor]")
+                    check('help at night: the night sea behind it, each row on dark glass', '/assets/al/bg/sea.' in m[0] and m[1] == 'rgba(17, 41, 90, 0.9)', m)
+                    await pg.evaluate("import('./js/ui.js').then(u=>u.toast('בדיקה',4000))"); await pg.wait_for_timeout(300)
+                    m = await pg.evaluate("getComputedStyle(document.querySelector('#toast .toastin')).borderTopColor")
+                    check('the toast on any screen in the new look: the gold-edged dark plate', m == 'rgb(255, 210, 63)', m)
+                check(f'{w}x{h} Fraction Bay\'s map and help: no page error', not errs, errs[:2])
+                await c.close()
+            # without the flag: Fraction Bay's map, help and the toast as before
+            c, pg, errs = await page(b, query='?ds=0')
+            await pg.evaluate("location.hash='math'"); await pg.wait_for_selector('.scr.mmap', timeout=8000); await pg.wait_for_timeout(600)
+            m = await pg.evaluate("[getComputedStyle(document.querySelector('.mmap .mtitle')).transform,getComputedStyle(document.querySelector('.mmap .maphead [data-to=\"\"] small')).position,document.documentElement.classList.contains('wi-hub')]")
+            check('without the flag: Fraction Bay\'s map header as before (the title box not slanted, "מקצועות" written under its button)', '-0.21' not in m[0] and m[1] != 'absolute' and not m[2], m)
+            await pg.evaluate("location.hash='help'"); await pg.wait_for_selector('.scr.help .hrow', timeout=8000); await pg.wait_for_timeout(600)
+            m = await pg.evaluate("[getComputedStyle(document.querySelector('#bg .bgl.on')).backgroundImage,getComputedStyle(document.querySelector('.help .hrow')).backgroundColor]")
+            check('without the flag: help on the light paper as before (no night sea, no dark glass)', '/assets/al/' not in m[0] and m[1] != 'rgba(17, 41, 90, 0.9)', m)
+            await pg.evaluate("import('./js/ui.js').then(u=>u.toast('בדיקה',4000))"); await pg.wait_for_timeout(300)
+            m = await pg.evaluate("getComputedStyle(document.querySelector('#toast .toastin')).borderTopColor")
+            check('without the flag: the toast as before (no gold edge)', m != 'rgb(255, 210, 63)', m)
+            check('without the flag: no page error', not errs, errs[:2])
             await c.close()
             c, pg, errs = await page(b, query='?ds=1&hub=0')
             await pg.evaluate("location.hash='map'"); await pg.wait_for_selector('.scr.map .isl', timeout=8000); await pg.wait_for_timeout(1500)

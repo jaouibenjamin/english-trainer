@@ -175,6 +175,18 @@ function worldIsland(i,next){if(!dsOn())return;const list=view.querySelector('.s
  if(AV&&AV.pathReady()){list.style.visibility='hidden';setTimeout(()=>{if(list.isConnected)list.style.visibility=''},300)}
  import('./avatar.js').then(m=>(AV=m,my===navId)&&V.name==='island'?m.islandPath(view,i,go,()=>my===navId&&V.name==='island'):null).catch(()=>{}).then(()=>preload(next))}
 
+/* Fraction Bay the same way (flag on only): its islands as the path on its own diorama (js/avatar.js mathPath, js/math.js
+   pathLevels: both newer than the last ship, read through the namespace with a fallback, tests/cache_mix.py), and its
+   map fetches that diorama ahead when the page is idle */
+function worldMath(id){const pl=typeof M.pathLevels==='function'?M.pathLevels:null;if(!dsOn()||!pl)return;const mi=pl(id),list=view.querySelector('.scr.island .lvlist');if(!mi||!list)return;const my=navId,live=()=>my===navId&&V.name==='misland';
+ import('./islandpath.js').then(p=>{if(live()&&typeof p.artOk==='function'&&p.artOk('math')){list.style.visibility='hidden';setTimeout(()=>{if(list.isConnected)list.style.visibility=''},300)}}).catch(()=>{});   // ready: no flash of the list first
+ import('./avatar.js').then(m=>{AV=m;if(live()&&typeof m.mathPath==='function')return m.mathPath(view,mi,go,live)}).catch(()=>{})}
+function mathWarm(){if(!dsOn())return;const my=navId,go_=()=>{if(my===navId)import('./islandpath.js').then(p=>{const warm=typeof p.warm==='function'?p.warm:null;if(!warm)return;warm('math');
+  /* leaving Fraction Bay's map and islands (a level opens, or anywhere else) before the pictures are in: they are dropped */
+  const unwarm=typeof p.unwarm==='function'?p.unwarm:null,off=()=>{if(/^#(math$|misland\/)/.test(location.hash))return;removeEventListener('hashchange',off);if(unwarm)unwarm('math')};
+  if(unwarm)addEventListener('hashchange',off)}).catch(()=>{})};
+ const idle=()=>(window.requestIdleCallback||(f=>setTimeout(f,200)))(go_);document.readyState==='complete'?setTimeout(idle,400):addEventListener('load',()=>setTimeout(idle,400),{once:true})}
+
 /* ---------- play + result ---------- */
 async function play(id,type){const i=isl(id),lv=i&&i.levels.find(l=>l[0]===type);if(!lv||!isOpen(i))return go('map');
  const my=navId;loader();const bg=LEVEL_INFO[type].bg||i.bg;await preload([BG(bg),...CORE]);if(my!==navId)return;
@@ -212,7 +224,16 @@ function result(i,type,r){if(level){level.destroy();level=null}clearFx();hush();
   </div></section>`;
  if(r.stars>=2){confetti();SND.win()}
  [0,1,2].forEach(n=>{if(n<r.stars)setTimeout(()=>SND.star(n),350+n*330)});
- if(opened.length)setTimeout(()=>SND.unlock(),1500)}
+ if(opened.length)setTimeout(()=>SND.unlock(),1500);
+ {const my=navId;if(typeof UI.heroOnResult==='function')UI.heroOnResult(view,()=>my===navId)}
+ /* the new look: a ball (a prize) won with these stars grows in, then flies up and away (docs/UI_AUDIT.md part 2) */
+ if(dsOn()&&gained){const b=BALLS.findIndex(x=>x.need>tot-gained&&x.need<=tot);if(b>=0){const my=navId;setTimeout(()=>{if(my===navId)ballWin(b)},opened.length?2600:1500)}}}
+/* the moment: the same picture as in the collection, gold rays behind it, "כדור חדש!" and its name; a tap or 3 s ends it.
+   With reduced motion or calm mode it appears and goes without moving (css/ds-levels.css). Spoken by the toast line too */
+function ballWin(k){const o=document.createElement('div');o.className='bwin';o.setAttribute('role','status');
+ o.innerHTML=`<i class="bwin__rays" aria-hidden="true"></i>${spr('ball_'+k,'bwin__ball')}<p class="bwin__plate"><b>כדור חדש!</b><span>${esc(BALLS[k].name)}</span></p>`;
+ const end=()=>{if(!o.isConnected)return;o.classList.add('bwin--out');setTimeout(()=>o.remove(),500)};
+ o.addEventListener('click',end);stage.appendChild(o);setTimeout(end,3000);try{SND.unlock()}catch(e){}}
 
 /* ---------- collection ---------- */
 function collection(){setBg('paper','center');const tot=totalStars(),nxt=BALLS.find(b=>b.need>tot);
@@ -414,12 +435,13 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
+ if(/^m?(island|play)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
  if(API&&!S.u&&n!=='teacher')n='login';
  if(!API&&(n==='login'||n==='board'))n='map';
  if(API&&S.u&&n==='login')n='map';
  V={name:n||'title'};stage.dataset.scr=V.name;
  switch(V.name){case'map':map();break;case'island':island(a);break;case'play':play(a,b);break;case'collection':collection();break;case'settings':settings();break;
-  case'math':M.map();break;case'misland':M.island(a,go);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
+  case'math':M.map();mathWarm();break;case'misland':M.island(a,go);worldMath(a);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'mock':X.hub();break;case'mockrun':{const my=navId;X.run({go,live:()=>my===navId,setLevel:l=>{level=l}});break}case'mockprac':{const my=navId;X.prac(a,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'help':help();break;case'card':if(!cardOn())return go('settings');setBg('paper','center');cardScreen(top);break;
   /* extra practice games (js/extra.js): only on a device that was given the switch, only for an open island */
@@ -427,7 +449,9 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
    G.load().then(m=>my===navId?m.start(view,{island:i,parts:partsOf(i)},{}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('island/'+i.id)});break}case'login':login();break;case'board':board();break;case'teacher':teacher();break;
   /* the character picker of the new world (js/avatar.js), behind the design flag; without the flag it is an unknown address like any other */
   case'avatar':if(dsOn()){const my=navId;setBg('paper','center');loader();import('./avatar.js').then(m=>{if(my===navId)return m.picker(view,t=>{goBack=true;go(up(t))},()=>my===navId)}).catch(()=>{if(my===navId)go('map')});break}   // falls through
-  default:V.name='title';stage.dataset.scr='title';title()}syncBar()}
+  default:{let L=false;try{L=V.name==='review'&&localStorage.getItem('wi_learn')==='1'}catch(e){}   // the daily review (js/review.js): only with ?learn=1
+   if(L){const my=navId;loader();import('./review.js').then(m=>my===navId&&typeof m.start==='function'?m.start(view,{go,live:()=>my===navId}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('')});break}
+   V.name='title';stage.dataset.scr='title';title()}}syncBar()}
 initCard();   // the progress card (js/card.js) is behind a switch a device gets with ?card=1
 initHelp();   // word help and the slowly button: only on a device that was given them (?help=1), see js/help.js
 try{const v=new URLSearchParams(location.search).get('tmock');if(v==='1'||v==='0'){SET.tmock=v==='1';saveSet()}}catch(e){}

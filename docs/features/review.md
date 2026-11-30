@@ -1,4 +1,4 @@
-# The daily review, "החזרה של היום" (spec for PR-C; no code yet)
+# The daily review, "החזרה של היום" (PR-C: built behind `?learn=1`)
 
 A short daily session of the items the pupil is about to forget, the ones their history (`docs/features/hist.md`) says
 are due. It is built on the history only: nothing new is saved, nothing is sent. **For the designer and the owner to
@@ -31,7 +31,7 @@ point of the session). Within a kind, the order above.
 ## What a child sees, per kind
 - **A word (`w:`):** the English word, big, with its recorded clip (🔊, `say()`), and 4 Hebrew meanings to choose from
   (the other three from the same island); every other word the other way (the Hebrew meaning, 4 English words).
-  Choice only in PR-C; writing the word from letter tiles (recall) comes with PR-D.
+  A word already at box 2 (3 to 9 letters) is asked as recall instead, see "As built (PR-D)".
 - **An exam or Beach Run item (`x:`):** drawn as the mock exam's practice draws it (picture, sentence, options or the
   typed field), with its tip after the answer.
 - **A fraction skill (`m:`):** a new exercise of that skill (`add-mm-c` → `add('mm', true)`), with 3 answers to
@@ -66,7 +66,48 @@ the hub in the new look. One neutral plural form throughout, as in the spec.
 `#review`, nothing loaded), screenshots; the pick (due first, at most 10, never 3 of a kind in a row); one history
 update per item; a session with every answer wrong still ends on the end screen.
 
-## Open questions (the owner's or the designer's)
+## Defaults (the lead's, 2026-11-30; the owner can change any of them)
+All in `RV` at the top of `js/review.js`, except the session's length (`REVIEW_MAX` in `js/hist.js`).
+
+| Question | Default | Where |
+|---|---|---|
+| Points | the levels' own: 10 right the first time, 4 right on its return, nothing wrong; through `award()` (words through `mark()`, as the levels) | `js/review.js` |
+| Once a day? | yes; after it the hub's card says "אין חזרה היום" and `#review` goes back | `S.rv` (the device's record only, never saved to the backend) |
+| New items per session | one | `RV.fresh` |
+| Words both ways | yes, every other word Hebrew → English (no voice button then: it would say the answer) | `RV.bothWays` |
+| The mastery moment | the line on the end screen only, no animation | `js/review.js` |
+| Questions per session | at most 10 | `REVIEW_MAX` |
+
+## As built (PR-C)
+- `js/review.js` and `css/review.css` are fetched only on a device with `?learn=1`, by the hub's card and `#review`;
+  nothing of them is on any first load. `?learn=1` also switches the history on; both switches leave the address.
+- The hub's card takes the place of today's focus (not of the "choose a character" card); the count is in its text,
+  no badge (our rule: no red dots). Entry from the hub only.
+- Exam items in the review are the mock's choice questions (pictures, sentences, numbers); the other kinds (word
+  order, reading, typing) wait. A word's question has no example sentence yet (the content has none).
+- The end screen shows the star (the mock had the hero; the pupil's own character can come with the motion designer).
+- No start screen: the hub's card opens the first question at once (one tap fewer for a child; the spec had a title
+  and "מתחילים"). Review of #217, S5.
+- The hub draws its focus card first and swaps in the review's card when `js/review.js` answers; with too little to
+  review (fewer than 3 questions) the focus card stays; after today's review the card says "אין חזרה היום".
+- A question that cannot be made (content gone since it was answered) is left out and not counted.
+- A fraction wrong again on its return shows the worked steps ("כך פותרים:").
+- `?hist=0` does not switch the history off while `?learn=1` is on (the review needs it); `?learn=0` first.
+
+## As built (PR-D): recall with letter tiles
+- A word at box 2 or more whose English is one word of 3 to 9 letters is asked as recall: "איך כותבים באנגלית?" under
+  its Hebrew meaning, the 🔊 button (the first hint: the clip is not played by itself, as the Hebrew to English
+  choice hides the voice), its letters as mixed tiles (lower case, as `js/scramble.js`). A keyboard types them too.
+- A wrong letter is not placed: the tile shakes, "האות הבאה היא לא x". Two wrong in a row: the right tile glows. After
+  3 wrong letters: "תראו לי", which writes the word (the tiles and the hint line go; the help box, not the red one).
+  The numbers are in `RV` (`glow`, `showMe`, `spell`).
+- In the history (`mode:'r'`): spelled with no wrong letter, right the first time (climbs past box 2, 10 points,
+  "כתבתם בעצמכם! זה הכי חזק לזיכרון"); spelled with wrong letters on the way, right but not first (keeps its box, one
+  more wrong in the history only: the word's knowledge and counts in the record are left as they were; comes back once,
+  4 points if right on its return); "תראו לי", wrong (2 boxes down, comes back once).
+- Everything else in the review stays a choice (`mode:'c'`), capped at box 2 (`docs/features/hist.md`).
+
+## Open questions (answered by the defaults above; kept for the owner)
 1. **Points:** none in the review for now (docs/LEARNING.md: points change last, only with the owner's yes), or the
    levels' own 10 / 4?
 2. **Once a day, or again?** A second session the same day would only have weak and new items.

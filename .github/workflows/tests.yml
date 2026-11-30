@@ -1,0 +1,114 @@
+# The full test suite (`python3 tests/all.py`, every suite in its full form) on every push to `game`, with the
+# screenshots and each suite's whole output kept as artifacts. Free: ubuntu-latest on a public repository, no secrets,
+# no third-party actions. See CLAUDE.md, "Token rules": until two runs of this are green, testing in a session goes on as
+# before; after two green runs a session runs `--quick` only and reads this run's pass/fail line and the screenshots.
+#
+# What runs here as it is (the runner has Chrome at /usr/bin/google-chrome, PostgreSQL 16 in /usr/lib/postgresql,
+# node, ffmpeg, gpg): all suites in tests/all.py --list. What is installed here: Playwright for Python (it drives the
+# runner's own Chrome, no browser download), numpy and Pillow (some suites), Deno 2.5 from npm (the `functions` suite).
+# Nothing is skipped on purpose. `tests/live_check.py` (needs the real server key, runs on the owner's computer only)
+# has no `# suite:` marker, so all.py never runs it. A suite whose program is missing counts as FAILED, never skipped.
+name: tests
+on:
+  push:
+    branches: [game]
+  # so a change to this workflow can prove itself in a pull request before it reaches game
+  pull_request:
+    paths: ['.github/workflows/tests.yml', 'tests/all.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned by commit
+        with:
+          fetch-depth: 0            # cache_mix.py checks the previous ship (a commit on main); migrations_check.py compares with origin/game
+          persist-credentials: false
+      # migrations_check.py compares the migrations with `origin/game`. After a push to game that ref is the commit being
+      # tested, so the comparison would be with itself; point it at the tip before this push instead.
+      - name: origin/game = the tip before this push
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}"; then
+            git update-ref refs/remotes/origin/game "$BEFORE"
+          else
+            echo "no earlier tip (first push or a manual run): origin/game stays as fetched"
+          fi
+      # python3 on the runner is the system one; a venv keeps pip away from it. Only Playwright is pinned (its API and the
+      # Chrome it drives are what the tests are sensitive to). numpy and Pillow are used for plain array and image maths, and
+      # the dev-machine pins (numpy 2.5.3, pillow 13.0.0.post1) do not exist on PyPI for the runner's Python.
+      - name: Python packages (Playwright, numpy, Pillow)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check playwright==1.65.2 numpy pillow
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      # The suites need these programs. The runner image normally has them; install only what is missing (apt, free).
+      - name: Programs the suites need (PostgreSQL 16, psql, ffmpeg, gpg, Chrome)
+        run: |
+          need=""
+          ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1 || need="$need postgresql"
+          command -v psql >/dev/null || need="$need postgresql-client"
+          command -v ffmpeg >/dev/null || need="$need ffmpeg"
+          command -v gpg >/dev/null || need="$need gnupg"
+          if [ -n "$need" ]; then sudo apt-get update -qq && sudo apt-get install -y -qq $need; fi
+          test -x /usr/bin/google-chrome || { echo "no Chrome at /usr/bin/google-chrome (the suites look there; CHROME=... overrides it for some)"; exit 1; }
+          google-chrome --version; node --version; psql --version; ffmpeg -version | head -1; gpg --version | head -1
+      # The game's own fonts cover Hebrew only ('WI Hebrew', 'Playpen Sans Hebrew' in css/ds.css and css/game.css): digits,
+      # spaces and Latin names fall through to the machine's system font. The dev machines' is Inter (sans-serif and
+      # system-ui), the runner's DejaVu Sans, which is about 13 % wider: at 320 px "רמה 10" wraps in a 56 px tile and a long
+      # Latin first name pushes the sign-in button (world, signin). The same font as the dev machines, so a width check means
+      # the same here as there.
+      - name: Inter as the system font (as on the dev machines)
+        run: |
+          dpkg -s fonts-inter >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter; }
+          sudo tee /etc/fonts/conf.d/56-prefer-inter.conf >/dev/null <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+            <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f >/dev/null
+          echo "sans-serif: $(fc-match sans-serif)"; echo "system-ui: $(fc-match system-ui)"
+          fc-match sans-serif | grep -q Inter
+      - name: Deno 2.5 (the Edge Function tests)
+        run: |
+          npm install -g deno@2.5
+          deno --version
+      - name: Every suite, full form, screenshots kept
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/shots"
+          python3 tests/all.py --jobs 2 --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/all.txt"
+      # One line per suite in the run's summary page, so nobody has to open the log.
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat "$RUNNER_TEMP/all.txt" 2>/dev/null || echo "no output"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned by commit
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
+          retention-days: 14
+      # each suite's whole output (all.py prints the folder at the end: /tmp/wi-tests-*)
+      - name: Each suite's output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned by commit
+        with:
+          name: suite-logs
+          path: |
+            /tmp/wi-tests-*/*.log
+            ${{ runner.temp }}/all.txt
+          if-no-files-found: warn
+          retention-days: 14
