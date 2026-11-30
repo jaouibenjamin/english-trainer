@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # suite:   # picked up by tests/all.py
-"""The result screen sits over the island's own beach (BG(i.bg)); js/main.js play() fetches that picture while the
+"""The result screen sits over the island's own beach (BG(i.bg); with the new look its night picture); js/main.js play() fetches that picture while the
 level is played, once the level's own voice clips are in, so the result card never stands on an empty background.
 Checked in the page's own clock, by order, not by timing:
   - the island background was asked for while the level was still open (without the line in play() it is asked
@@ -18,7 +18,7 @@ from play import check, new_page, fails
 # the last moment the level was still open (window.__lv is removed when the level ends, before the result screen sets
 # its background), in performance.now() time
 MARK = "setInterval(()=>{if(window.__lv)window.__open=performance.now()},5)"
-ORDER = """(()=>{const E=performance.getEntriesByType('resource'),bg=E.find(e=>e.name.endsWith('/assets/bg/sling1.jpg'));
+ORDER = """(()=>{const E=performance.getEntriesByType('resource'),bg=E.find(e=>e.name.endsWith('/assets/bg/sling1.jpg')||/\\/assets\\/al\\/bg\\/level-sling1\\./.test(e.name));   // the new look: the night picture (js/ui.js BG)
   const clips=E.filter(e=>e.initiatorType==='fetch'&&/\\.mp3(\\?|$)/.test(e.name));
   const busy=bg?clips.filter(c=>c.startTime<bg.startTime&&c.responseEnd>bg.startTime).map(c=>c.name.split('/').pop()):null;
   return {bg:bg?Math.round(bg.startTime):null,open:window.__open?Math.round(window.__open):null,clips:clips.length,busy}})()"""
