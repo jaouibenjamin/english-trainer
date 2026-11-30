@@ -8,10 +8,8 @@ const INK='#5a4534',FONT="'Playpen Sans Hebrew','Varela Round','Rubik','Arial He
 const SKYLINE=1020;   // in the 752x1344 island art nothing is drawn above this row, so targets stay over clear sky
 
 export async function start(host,cfg,api){
- /* cfg.words: a released level's words (js/content.js) in place of a unit's part. They have no recorded voice, so
-    nothing is spoken for them (never the browser's voice for content), and their text is only ever set as text */
- const lw=cfg.words||null,pool=lw||wordsOf(cfg.part),ws=weakest(pool,Math.min(T.slingWords,pool.length));if(!lw)warm(ws.map(w=>w.en));
- const voiced=lw?Promise.resolve(false):ready(ws[0].en);   // the level opens when its first word can be spoken (or after 3 s)
+ const lw=cfg.words,pool=lw||wordsOf(cfg.part),ws=weakest(pool,Math.min(T.slingWords,pool.length));if(!lw)warm(ws.map(w=>w.en));   // lw: a released level's words (js/cplay.js): no voice, text only
+ const voiced=lw?0:ready(ws[0].en);   // the level opens when its first word can be spoken (or after 3 s)
  const [fork,crabI,crabH,crabO,ballI,...bal]=await Promise.all([SP('fork'),SP('crab_wave'),SP('crab_happy'),SP('crab_oops'),SP('ball_'+(S.g.ball||0)),SP('balloon_0'),SP('balloon_1'),SP('balloon_2'),SP('balloon_3')].map(img));
  try{await document.fonts.load("700 16px 'Playpen Sans Hebrew'","goal שער")}catch(e){}
  await voiced;
@@ -50,10 +48,7 @@ export async function start(host,cfg,api){
  function reset(){g.fly=0;g.gone=0;g.bx=AX;g.by=AY+REST;g.vx=g.vy=0;if(g.trail.length)g.last=g.trail;g.trail=[]}
  function pose(p,ms){g.pose=p;g.poseT=performance.now()+ms}
  function caption(html,bad,ms){clearTimeout(capT);cap.innerHTML=html;cap.classList.toggle('bad',!!bad);cap.hidden=false;capT=setTimeout(()=>{cap.hidden=true},ms)}
- /* "word = meaning": a unit's words as before; a level's words built as text nodes only */
- function capWord(pre,e,h,bad,ms){if(!lw)return caption(`${pre}${en(e)} <span class="eq">=</span> ${esc(h)}`,bad,ms);
-  const b=document.createElement('bdi');b.className='en';b.dir='ltr';b.textContent=e;const q=document.createElement('span');q.className='eq';q.textContent='=';
-  clearTimeout(capT);cap.replaceChildren(pre,b,' ',q,' '+h);cap.classList.toggle('bad',!!bad);cap.hidden=false;capT=setTimeout(()=>{cap.hidden=true},ms)}
+ function capWord(pre,e,h,bad,ms){caption(lw?'':`${pre}${en(e)} <span class="eq">=</span> ${esc(h)}`,bad,ms);if(lw){cap.textContent=pre;cap.insertAdjacentHTML('beforeend',en('')+' <span class="eq">=</span> ');cap.querySelector('bdi').textContent=e;cap.append(h)}}   // a level's words as text only
 
  /* ----- input: grab the ball, or drag anywhere in the lower part of the screen ----- */
  const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
