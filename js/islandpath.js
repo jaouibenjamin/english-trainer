@@ -113,14 +113,21 @@ export function draw(x){
  function leg(src,from,to){
   const v=document.createElement('video');v.className='w-clip';v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');
   v.preload='auto';v.disablePictureInPicture=true;v.setAttribute('aria-hidden','true');
+  /* its layout inline, so it never depends on css/avatar.css (an older one cached for ten minutes after a ship would
+     put the clip in the page's flow, review of #205) */
+  v.style.cssText='position:absolute;inset:0;z-index:5;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0;pointer-events:none';
+  const fade=k=>{for(const e of [ol,stage.querySelector('.w-line')])if(e)e.style.opacity=k?'0':''};
   let on=false,tm=0;
-  const gone=()=>{removeEventListener('hashchange',left);stage.classList.remove('is-clip');try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();clip=null};
+  const gone=()=>{removeEventListener('hashchange',left);ol.removeEventListener('focusin',left);fade(false);try{v.pause();v.removeAttribute('src');v.load()}catch(e){}v.remove();clip=null};
   /* hop: the clip never showed, so the character still stands on the old stone and hops; otherwise it is on the new one */
   clip=hop=>{clearTimeout(tm);gone();walker.style.visibility='';put(to);if(hop&&!on&&live()&&wrap.isConnected){put(from);stroll(steps(from,to),STEP_MS)}};
   const left=()=>{if(clip)clip(false)};
   addEventListener('hashchange',left);
+  /* the stones are only faded while it plays (opacity), so the keyboard still reaches them: focusing one ends the clip
+     (the path is back), and Enter opens that level at once */
+  ol.addEventListener('focusin',left);
   tm=setTimeout(()=>{if(!on&&clip)clip(true)},START_MS);
-  v.addEventListener('playing',()=>{if(on||!clip)return;on=true;clearTimeout(tm);walker.style.visibility='hidden';put(to);v.classList.add('is-on');stage.classList.add('is-clip')},{once:true});
+  v.addEventListener('playing',()=>{if(on||!clip)return;on=true;clearTimeout(tm);walker.style.visibility='hidden';put(to);v.classList.add('is-on');v.style.opacity='1';v.style.pointerEvents='auto';fade(true)},{once:true});
   v.addEventListener('ended',()=>{if(clip)clip(false)});
   v.addEventListener('error',()=>{if(clip)clip(true)});
   v.addEventListener('pointerdown',e=>{if(!on)return;e.preventDefault();e.stopPropagation();if(clip)clip(false)});
