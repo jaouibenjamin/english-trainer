@@ -898,8 +898,10 @@ async def island_path(b, errs):
         pr.on('pageerror', lambda e: perr.append(str(e)))
         await pr.add_init_script("Object.defineProperty(window,'API_URL',{get:()=>'',set(){},configurable:true})")   # local mode, as tests/play.py new_page
         await pr.add_init_script("if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('aam-unit1-v1',%s);localStorage.setItem('wi_world',%s)}" % (json.dumps(json.dumps(one)), json.dumps(rec)) + walk0)
-        # attached, not visible: the clip may already be playing (it hides the sprite) by the time the wait starts
-        await pr.goto(P.BASE + '?ds=1#island/1'); await pr.wait_for_selector('.w-walker', state='attached', timeout=10000); await pr.wait_for_timeout(1500)
+        # through the map, as to_path(): straight onto the island the path waits only 300 ms for its pictures, and under
+        # load the list stays (no walker). Attached, not visible: the clip may already hide the sprite.
+        await pr.goto(P.BASE + '?ds=1#map'); await pr.wait_for_selector('.map .wd'); assert await pr.evaluate('window.__world.pathArt') is True
+        await pr.evaluate("location.hash='island/1'"); await pr.wait_for_selector('.w-walker', state='attached', timeout=10000); await pr.wait_for_timeout(1500)
         v = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip');return v?{on:v.classList.contains('is-on'),t:v.currentTime,muted:v.muted,inline:v.playsInline,hidden:document.querySelector('.w-walker').style.visibility}:null})()")
         if mode == 'oldcss':
             g = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip'),s=v&&v.parentElement;if(!v)return null;const a=v.getBoundingClientRect(),b=s.getBoundingClientRect();return {css:[...document.styleSheets].some(x=>{try{return [...x.cssRules].some(r=>(r.selectorText||'').includes('.w-clip'))}catch(e){return false}}),pos:getComputedStyle(v).position,fit:getComputedStyle(v).objectFit,d:[a.left-b.left,a.top-b.top,a.width-b.width,a.height-b.height].map(Math.round)}})()")
@@ -1292,6 +1294,25 @@ async def math_path(b, errs):
     g = await pg.evaluate(GEO)
     check('math path, the exam island: its two levels, sheet then sling, with the exam sheet\'s sub-line', [x['to'] for x in g['st']] == ['mplay/4/sheet', 'mplay/4/sling'] and g['st'][0]['sub'] == 'שמונה תרגילים מכל הנושאים' and not g['clash'], g['st'])
     await c.close()
+    # the map's warm-up is dropped when a level opens before the diorama is in (review of #233): its download is cancelled
+    e0 = len(errs)
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script(seed)
+    started, failed = [], []
+    async def slow(r):
+        started.append(r.request.url); await asyncio.sleep(4)
+        try: await r.continue_()
+        except Exception: pass
+    await pg.route('**/al/path/island-math.*', slow)
+    pg.on('requestfailed', lambda r: failed.append(r.url) if '/path/island-math.' in r.url else None)
+    await pg.goto(P.BASE + '?ds=1#math'); await pg.wait_for_selector('.mmap .isl')
+    for _ in range(50):
+        if started: break
+        await pg.wait_for_timeout(100)
+    await pg.evaluate("location.hash='mplay/1/sling'"); await pg.wait_for_timeout(800)
+    check('math path: a level opened while the map is still fetching the diorama: that download is cancelled', started and failed, [started[:1], failed[:1]])
+    await c.close()
+    errs[e0:] = [e for e in errs[e0:] if not ('/path/island-math.' in e and 'ERR_ABORTED' in e)]
     # flag off: today's list, and nothing of the path is fetched (no code, no art)
     c, pg, reqs = await page(b, 390, 844, errs, one)
     await pg.add_init_script(seed + walk0)

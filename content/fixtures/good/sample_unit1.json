@@ -1,0 +1,89 @@
+{
+ "v": 1,
+ "id": "lvl_sample_unit1",
+ "ver": 1,
+ "kind": "words",
+ "grade": 5,
+ "subject": "en",
+ "week": "2026-11-29",
+ "title": "אי התחביבים: המילים",
+ "items": [
+  {
+   "id": "w1",
+   "en": "goal",
+   "he": "שער",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w2",
+   "en": "a lot of",
+   "he": "הרבה",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w3",
+   "en": "kick",
+   "he": "לבעוט",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w4",
+   "en": "song",
+   "he": "שיר",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w5",
+   "en": "also",
+   "he": "גם",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w6",
+   "en": "hobby",
+   "he": "תחביב",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w7",
+   "en": "piano",
+   "he": "פסנתר",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w8",
+   "en": "subject",
+   "he": "מקצוע לימוד",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w9",
+   "en": "far",
+   "he": "רחוק",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w10",
+   "en": "Israel",
+   "he": "ישראל",
+   "src": "unit 1",
+   "ours": false
+  },
+  {
+   "id": "w11",
+   "en": "play",
+   "he": "לנגן / לשחק",
+   "src": "unit 1",
+   "ours": false
+  }
+ ]
+}

@@ -108,3 +108,9 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **What happened:** `mergeHist` joined two devices' mistake tags with `mx[t] ? max(mx[t], e) : e` on a fresh `{}`. The tag names come from the saved record, which anyone can edit. A tag named `constructor` found `Object.prototype.constructor` (a function, so truthy) and the merge wrote `[NaN, NaN]`, which JSON saves as `[null, null]`.
 - **Rule:** a key that comes from data (a saved record, a server answer, an address) is looked up with `Object.prototype.hasOwnProperty.call(o, k)` (or on an `Object.create(null)` map), never by truthiness or `in`. Keys that could be `__proto__` are refused by their format before they are used at all.
 - **How to test it:** put `constructor` (and any name the key format allows that an object inherits) into the random inputs of the merge test, and check a merge of one side with such a key and of two sides without it (`tests/hist_check.mjs`).
+
+## 20. A cap counted on a status or a size the caller controls (review of #238, B1)
+
+- **What happened:** the content inbox counted a teacher's requests per day only when not `cancelled`, and she could cancel her own draft: open, cancel, open again, without end. The bucket's brake added the sizes the teacher *declared*, while the signed upload URL does not bind a size. Both caps were one call away from meaning nothing, and the free plan's 1 GB bucket could be filled.
+- **Rule:** a cap counts what the caller cannot undo (every request opened, whatever became of it) and what the server measured (Storage's own object sizes), never a status the caller can change or a number the caller sent. A size the caller declared is compared with the size measured, and a mismatch is refused.
+- **How to test it:** for every cap, the test first does what the caller can do to lower the count (cancel, delete, declare less) and then checks the cap still stops the next call.

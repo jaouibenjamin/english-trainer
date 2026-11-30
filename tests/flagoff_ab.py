@@ -61,6 +61,15 @@ REC = {'w': {'goal': 2, 'far': 1, 'name': 3}, 'read': {}, 'st': {'goal': [3, 0],
                         'total': [14, 20], 'miss': ['pic:guitar', 'sent:5'], 'wrong': [['pic:guitar', 'piano'], ['sent:5', 'her favorit subject is art']]}],
              'prac': {}, 'seen': ['pic:guitar', 'sent:5']}, 'u': PUPIL}
 BOARD = [{'n': 'בודק ב.', 'pts': 120, 'words': 3, 'streak': 2}, {'n': 'אחר א.', 'pts': 90, 'words': 2, 'streak': 1}]
+# The slingshots (js/sling.js, js/msling.js) step their physics by the time between frames (k = gap / 16.67 ms, up to
+# 2.4), so on a loaded machine a shot flies another path and can pass through a balloon: one side then scores a miss the
+# other does not (the lead saw it on both sides). While a slingshot level is on the screen (window.__lv.kind 'sling'),
+# frames get a fixed clock: performance.now() and the frame time advance 16.67 ms per frame, so every shot is the same
+# on both sides whatever the load. Anywhere else the clock is the real one. The game itself is not changed.
+FRAMES = """(()=>{const pn=performance.now.bind(performance),raf=window.requestAnimationFrame.bind(window);let vt=null,seen=-1;
+const on=()=>{try{return !!(window.__lv&&window.__lv.kind==='sling')}catch(e){return false}};
+performance.now=()=>on()&&vt!==null?vt:pn();
+window.requestAnimationFrame=cb=>raf(ts=>{if(!on()){vt=null;return cb(ts)}if(ts!==seen){seen=ts;vt=vt===null?pn():vt+1000/60}cb(vt)});})();"""
 INIT = """(()=>{let a=987654;Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 try{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('aam-unit1-v1',%s)}}catch(e){}})()"""
 CONFIG = "window.API_URL=location.origin+'/fakeapi';window.BACKEND={mode:'supabase',url:'',key:''};"   # Apps Script mode, new backend off
@@ -164,6 +173,7 @@ async def walk(b, side, port, MS, MK):
     await pg.add_init_script(P.SPEECH_OK)
     await pg.add_init_script(P.clip_stub('ok'))
     await pg.add_init_script(INIT.replace('%s', json.dumps(json.dumps(REC))))
+    await pg.add_init_script(FRAMES)
     pg.on('pageerror', lambda e: out['errs'].append('pageerror: ' + str(e)))
     pg.on('console', lambda m: out['errs'].append('console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     pg.on('requestfailed', lambda r: out['errs'].append('requestfailed: ' + r.url.split('?')[0]) if OUTSIDE_OK.match(r.url) and r.failure != 'net::ERR_ABORTED' else None)

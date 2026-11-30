@@ -181,7 +181,10 @@ function worldIsland(i,next){if(!dsOn())return;const list=view.querySelector('.s
 function worldMath(id){const pl=typeof M.pathLevels==='function'?M.pathLevels:null;if(!dsOn()||!pl)return;const mi=pl(id),list=view.querySelector('.scr.island .lvlist');if(!mi||!list)return;const my=navId,live=()=>my===navId&&V.name==='misland';
  import('./islandpath.js').then(p=>{if(live()&&typeof p.artOk==='function'&&p.artOk('math')){list.style.visibility='hidden';setTimeout(()=>{if(list.isConnected)list.style.visibility=''},300)}}).catch(()=>{});   // ready: no flash of the list first
  import('./avatar.js').then(m=>{AV=m;if(live()&&typeof m.mathPath==='function')return m.mathPath(view,mi,go,live)}).catch(()=>{})}
-function mathWarm(){if(!dsOn())return;const my=navId,go_=()=>{if(my===navId)import('./islandpath.js').then(p=>{if(typeof p.warm==='function')p.warm('math')}).catch(()=>{})};
+function mathWarm(){if(!dsOn())return;const my=navId,go_=()=>{if(my===navId)import('./islandpath.js').then(p=>{const warm=typeof p.warm==='function'?p.warm:null;if(!warm)return;warm('math');
+  /* leaving Fraction Bay's map and islands (a level opens, or anywhere else) before the pictures are in: they are dropped */
+  const unwarm=typeof p.unwarm==='function'?p.unwarm:null,off=()=>{if(/^#(math$|misland\/)/.test(location.hash))return;removeEventListener('hashchange',off);if(unwarm)unwarm('math')};
+  if(unwarm)addEventListener('hashchange',off)}).catch(()=>{})};
  const idle=()=>(window.requestIdleCallback||(f=>setTimeout(f,200)))(go_);document.readyState==='complete'?setTimeout(idle,400):addEventListener('load',()=>setTimeout(idle,400),{once:true})}
 
 /* ---------- play + result ---------- */
