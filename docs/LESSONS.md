@@ -119,3 +119,10 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 
 - **What happened:** #238 added a table and ran the database suites its author thought it touched (`db`, `functions`, `migrations_check`, `setup_check`), not `ops`, which checks every table is backed up or left out on purpose. The new sweep queue was in neither list, and `game` went red until #243.
 - **Rule:** a change under `supabase/` runs every suite that starts the local database: `grep -l "db/pg\|import pg" tests/*.py` (today `db`, `functions`, `migrations_check`, `ops`, `setup_check`).
+
+## 22. An error read as absence, then a delete (review of #244, S1)
+
+- **What happened:** the content inbox's Storage `read()` answered `null` for any failed call (a 503, a 429), and `request-submit` took `null` for "the file is not there" and deleted the copy. A Storage hiccup during a retried submit would have deleted her good, already recorded file, and nobody would have been told.
+- **Rule:** "not there" comes only from the answer that says so (404, or Storage's `not_found`); every other failure throws and the whole call is retried. A delete follows only a positive finding (the bytes were read and judged bad), never a failure to look.
+- **How to test it:** for every read whose "not found" leads to a delete or a purge, a stand-in answers 503 and 429: the call fails, and nothing is deleted.
+
