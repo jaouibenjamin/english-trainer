@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+# suite:   # picked up by tests/all.py
+"""A request for a new level on the teacher's page (js/teacher_upload.js, behind ?tsb=1 plus its own switch ?tup=1),
+against a stand-in Supabase on the project's address (the sign-in and the stand-in of tests/teacher.py, plus the
+request calls agreed with the backend engineer: my_scopes, request-upload, the PUT of each file to its signed URL,
+request-submit, my_requests, request_cancel).
+
+    python3 tests/teacher_upload.py              # phone and laptop
+    python3 tests/teacher_upload.py --shots DIR  # also save PNGs
+
+Checks: without ?tup=1 the page is as before (the module is never fetched); with it, the rule (blank pages only, no
+names, no photos of children, no handwriting) is on the screen; her scopes and their subjects; five weeks from this
+Sunday; a file is judged by its first bytes (a text file named .pdf is refused), over 10 MB refused, at most 5; nothing
+is sent until she ticks that the pages are blank; the request's body, each file's bytes sent as they are to its signed
+URL and only to the project, then submit; a file the server refuses is named; a cap reached says so; her list, with
+everything the server sends shown as text; cancel asks twice; signing out takes the section away and an answer that
+comes back afterwards changes nothing. The Content-Security-Policy is bypassed here only, as in tests/teacher.py
+(the stand-in answers on the project's address; tests/csp_check.py holds the page to its policy)."""
+import asyncio, importlib.util, json, os, sys, urllib.parse
+from playwright.async_api import async_playwright
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import play as P
+from play import check, fails
+
+_spec = importlib.util.spec_from_file_location('teacher_suite', os.path.join(HERE, 'teacher.py'))
+T = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(T)
+SB, KEY, PAGE, EVIL = T.SB, T.KEY, T.PAGE, T.EVIL
+CORS = dict(T.CORS, **{'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS'})
+SCOPES = [dict(kind='class', id='c-51', label='ה׳1', subjects=['english', 'math']), dict(kind='grade', id='g-5', label='ה׳', subjects=['science', 'hebrew', 'nope'])]
+PDF = b'%PDF-1.4\n%fake but with the right first bytes\n'
+PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 40
+NOT_PDF = b'hello, I am text\n'
+
+
+def standin(log, st):
+    base = T.standin(log, st)
+    reqs = st.setdefault('reqs', [dict(id='r-old', created_at='2026-11-29T08:00:00Z', scope_label=EVIL, subject='english', week='2026-11-29', pages=EVIL, files=2,
+                                       status='check', message='<b>הכול</b> מוכן', can_cancel=False)])
+
+    async def route(r):
+        req = r.request; u = urllib.parse.urlparse(req.url)
+        if req.method == 'OPTIONS':
+            return await r.fulfill(status=204, headers=CORS)
+        if u.path.startswith('/storage/v1/object/upload/sign/'):
+            st.setdefault('puts', []).append(dict(path=u.path, query=u.query, type=req.headers.get('content-type', ''), apikey=req.headers.get('apikey', ''),
+                                                    auth=req.headers.get('authorization', ''), body=req.post_data_buffer))
+            return await r.fulfill(status=200, headers=CORS, json={'Key': u.path})
+        mine = u.path in ('/rest/v1/rpc/my_scopes', '/rest/v1/rpc/my_requests', '/rest/v1/rpc/request_cancel', '/functions/v1/request-upload', '/functions/v1/request-submit')
+        if not mine:
+            return await base(r)
+        tok = req.headers.get('authorization', '')
+        log.append(dict(path=u.path, method=req.method, auth=tok, body=req.post_data))
+        if not tok.startswith('Bearer acc-'):
+            return await r.fulfill(status=401, headers=CORS, json={'message': 'JWT expired'})
+        if st.get('hold') and u.path == st['hold'][0]:
+            await asyncio.sleep(st['hold'][1])
+        body = json.loads(req.post_data or 'null')
+        if u.path == '/rest/v1/rpc/my_scopes':
+            return await r.fulfill(status=200, headers=CORS, json=st.get('scopes', SCOPES))
+        if u.path == '/rest/v1/rpc/my_requests':
+            return await r.fulfill(status=200, headers=CORS, json=reqs)
+        if u.path == '/rest/v1/rpc/request_cancel':
+            q = next((x for x in reqs if x['id'] == body.get('p_id') and x['can_cancel']), None)
+            if not q:
+                return await r.fulfill(status=200, headers=CORS, json=dict(ok=False, e='state'))
+            q.update(status='withdrawn', can_cancel=False)
+            return await r.fulfill(status=200, headers=CORS, json=dict(ok=True))
+        if u.path == '/functions/v1/request-upload':
+            st.setdefault('uploads', []).append(body)
+            if st.get('upload_reply'):
+                return await r.fulfill(status=200, headers=CORS, json=st['upload_reply'])
+            rid = f'r-{len(reqs)}'
+            st['open'] = dict(id=rid, created_at='2026-11-30T10:00:00Z', scope_label=next(s['label'] for s in SCOPES if s['id'] == body['scope']['id']), subject=body['subject'],
+                              week=body['week'], pages=body['pages'], files=len(body['files']), status='draft', message=None, can_cancel=True)
+            host = st.get('upload_host', SB)
+            return await r.fulfill(status=200, headers=CORS, json=dict(ok=True, request_id=rid, uploads=[dict(n=f['n'], url=f'{host}/storage/v1/object/upload/sign/requests/incoming/{rid}/{f["n"]}?token=tok{f["n"]}') for f in body['files']]))
+        if u.path == '/functions/v1/request-submit':
+            st.setdefault('submits', []).append(body)
+            q = st.pop('open', None)
+            if q:
+                q['status'] = 'new'; reqs.insert(0, q)
+            return await r.fulfill(status=200, headers=CORS, json=st.get('submit_reply', dict(ok=True, status='new', files=[])))
+    return route
+
+
+async def signed_in(b, w, h, query, log, st, errs):
+    c = await b.new_context(viewport={'width': w, 'height': h}, bypass_csp=True)
+    await c.route('**/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=f"window.API_URL='';window.BACKEND={{url:'{SB}',key:'{KEY}'}};"))
+    await c.route(SB + '/**', standin(log, st))
+    await c.route('https://evil.example/**', lambda r: (st.setdefault('evil', []).append(r.request.url), r.abort()))
+    pg = await c.new_page()
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    files_seen = []
+    pg.on('request', lambda r: files_seen.append(r.url))
+    await pg.goto(PAGE + query); await pg.wait_for_selector('#in:not([hidden])')
+    await pg.click('#in'); await pg.wait_for_selector('#out:not([hidden])')
+    await pg.wait_for_selector('#screen[data-busy=""]')
+    return c, pg, files_seen
+
+
+async def pick(pg, items):
+    await pg.set_input_files('#req-files', [dict(name=n, mimeType=m, buffer=b) for n, m, b in items])
+    await pg.wait_for_timeout(150)
+
+
+async def run(b, w, h, tag):
+    errs = []
+    # without the second switch: as before, the module is never fetched
+    log, st = [], {}
+    c, pg, seen = await signed_in(b, w, h, '?tsb=1&tup=0', log, st, errs)
+    await pg.wait_for_timeout(500)
+    check(f'[{tag}] without ?tup=1: no request section, js/teacher_upload.js never fetched, none of its calls',
+          await pg.locator('#req').count() == 0 and not [u for u in seen if 'teacher_upload' in u] and not [x for x in log if 'request' in x['path'] or 'my_scopes' in x['path']])
+    await c.close()
+
+    log, st = [], {}
+    c, pg, seen = await signed_in(b, w, h, '?tsb=1&tup=1', log, st, errs)
+    await pg.wait_for_selector('#req .rq')
+    rule = await pg.inner_text('#req .rule')
+    check(f'[{tag}] the rule is on the screen: blank pages only, no names, no photos of children, no handwriting',
+          all(x in rule for x in ('דפים ריקים', 'בלי שמות', 'בלי תמונות של ילדים', 'בלי כתב יד')), rule)
+    opts = await pg.evaluate("[...document.querySelectorAll('#req-scope option')].map(o=>o.textContent)")
+    subj = await pg.evaluate("[...document.querySelectorAll('#req-subj option')].map(o=>o.value)")
+    await pg.select_option('#req-scope', '1')
+    subj2 = await pg.evaluate("[...document.querySelectorAll('#req-subj option')].map(o=>o.value)")
+    wk = await pg.evaluate("[...document.querySelectorAll('#req-week option')].map(o=>o.value)")
+    check(f'[{tag}] her scopes, and each one\'s subjects (an unknown subject is not offered)', opts == ['ה׳1', 'ה׳'] and subj == ['english', 'math'] and subj2 == ['science', 'hebrew'], [opts, subj, subj2])
+    sundays = await pg.evaluate("(w=>w.every(s=>new Date(s+'T12:00:00').getDay()===0))(%s)" % json.dumps(wk))
+    check(f'[{tag}] five weeks to choose from, each a Sunday, this week first', len(wk) == 5 and sundays, wk)
+    await pg.select_option('#req-scope', '0')
+    # the list: what the server sends is text
+    lst = await pg.inner_text('#req .reqs')
+    check(f'[{tag}] her list: the status in words, and what the server sends shown as text (no markup runs)',
+          'מוכנה לבדיקה שלך' in lst and EVIL in lst and '<b>הכול</b> מוכן' in lst and not await pg.evaluate('!!window.__pwned'), lst[:120])
+    # files: by their first bytes, size, count
+    big = b'%PDF-' + b'0' * (10 * 1024 * 1024)
+    await pick(pg, [('page.pdf', 'application/pdf', PDF), ('notes.pdf', 'application/pdf', NOT_PDF), ('huge.pdf', 'application/pdf', big), ('p2.png', 'image/png', PNG)])
+    rows = await pg.evaluate("[...document.querySelectorAll('#req .files li')].map(l=>[l.querySelector('.fn').textContent,l.classList.contains('bad')])")
+    check(f'[{tag}] a file is judged by its first bytes (a text file named .pdf refused) and by its size (over 10 MB refused)',
+          rows == [['page.pdf', False], ['notes.pdf', True], ['huge.pdf', True], ['p2.png', False]], rows)
+    await pg.check('#req-ok')
+    check(f'[{tag}] a refused file in the list: nothing can be sent', await pg.is_disabled('#req form button[type=submit]'))
+    for name in ('notes.pdf', 'huge.pdf'):
+        await pg.click(f'#req .files button[aria-label="הסרת {name}"]')
+    await pick(pg, [(f'x{k}.png', 'image/png', PNG) for k in range(5)])
+    n_files = await pg.locator('#req .files li').count()
+    said = await pg.inner_text('#req .reqform .said')
+    check(f'[{tag}] at most 5 files', n_files == 5 and 'עד 5' in said, [n_files, said])
+    for k in range(3):
+        await pg.click(f'#req .files button[aria-label="הסרת x{k}.png"]')
+    await pg.uncheck('#req-ok')
+    await pg.fill('#req-pages', 'Fantastic 5, pages 12 to 14')
+    check(f'[{tag}] nothing is sent until she ticks that the pages are blank', await pg.is_disabled('#req form button[type=submit]'))
+    await pg.check('#req-ok')
+    await pg.fill('#req-note', 'a note')
+    await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('הבקשה נשלחה')", timeout=8000)
+    up = st['uploads'][0]
+    check(f'[{tag}] the request: her scope, subject, week, pages, note and each file\'s n, type (by its bytes) and size',
+          up['scope'] == {'kind': 'class', 'id': 'c-51'} and up['subject'] == 'english' and up['week'] == wk[0] and up['pages'] == 'Fantastic 5, pages 12 to 14' and up['note'] == 'a note'
+          and up['files'] == [dict(n=1, type='application/pdf', bytes=len(PDF)), dict(n=2, type='image/png', bytes=len(PNG))], up)
+    puts = st.get('puts', [])
+    check(f'[{tag}] each file\'s bytes go as they are to its own signed URL on the project (apikey, no session token), then submit',
+          len(puts) == 2 and puts[0]['body'] == PDF and puts[0]['type'] == 'application/pdf' and puts[1]['body'] == PNG and puts[1]['type'] == 'image/png' and all(p['apikey'] == KEY and not p['auth'] for p in puts)
+          and [p['query'] for p in puts] == ['token=tok1', 'token=tok2'] and st.get('submits') == [{'request_id': 'r-1'}], [(p['path'], p['type'], len(p['body'] or b'')) for p in puts])
+    await pg.wait_for_function("document.querySelectorAll('#req .rq').length===2", timeout=5000)
+    form_clear = await pg.evaluate("[document.querySelectorAll('#req .files li').length,document.querySelector('#req-pages').value,document.querySelector('#req-ok').checked]")
+    check(f'[{tag}] after sending: the form is cleared and the new request is first in her list', form_clear == [0, '', False] and 'נשלחה' in await pg.inner_text('#req .rq >> nth=0'), form_clear)
+    if P.SHOTS:
+        await pg.screenshot(path=os.path.join(P.SHOTS, f'teacher-upload-{tag}.png'), full_page=True)
+    # a file the server refuses is named
+    st['submit_reply'] = dict(ok=True, status='new', files=[dict(n=1, ok=False, e='type')])
+    await pick(pg, [('scan.pdf', 'application/pdf', PDF)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('לא התקבלו')", timeout=8000)
+    check(f'[{tag}] a file the server refuses is named in the message', 'scan.pdf' in await pg.inner_text('#req .reqform .said'))
+    st.pop('submit_reply')
+    # a cap reached
+    st['upload_reply'] = dict(ok=False, e='day_cap'); n_puts = len(st['puts'])
+    await pg.fill('#req-pages', 'p. 3'); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('5 בקשות')", timeout=8000)
+    check(f'[{tag}] the day\'s cap: she is told, and no file is sent', len(st['puts']) == n_puts)
+    st.pop('upload_reply')
+    # an upload URL that does not point at the project: the file is never sent there
+    st['upload_host'] = 'https://evil.example'
+    await pick(pg, [('a.pdf', 'application/pdf', PDF)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('אין חיבור')", timeout=8000)
+    check(f'[{tag}] an upload URL off the project is refused: no request to it', not st.get('evil'), st.get('evil'))
+    st.pop('upload_host')
+    # cancel: asked twice
+    await pg.click('#req .bar button')       # refresh the list
+    await pg.wait_for_timeout(400)
+    btn = pg.locator('#req .rq button', has_text='ביטול הבקשה').first
+    await btn.click(); first = [x for x in log if x['path'].endswith('request_cancel')]
+    await pg.locator('#req .rq button', has_text='לבטל?').first.click()
+    await pg.wait_for_function("document.querySelector('#req .said:last-of-type')&&[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('בוטלה'))", timeout=5000)
+    sent = [json.loads(x['body']) for x in log if x['path'].endswith('request_cancel')]
+    check(f'[{tag}] cancel asks first (one tap sends nothing), the second sends request_cancel', not first and len(sent) == 1 and sent[0].get('p_id', '').startswith('r-'), sent)
+    # signing out takes it away; an answer that comes back afterwards changes nothing
+    st['hold'] = ('/rest/v1/rpc/my_requests', 1.5)
+    await pg.click('#req .bar button'); await pg.wait_for_timeout(200)
+    await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])'); await pg.wait_for_timeout(1800)
+    check(f'[{tag}] signed out: the request section is gone, and the list that came back late is not drawn', await pg.locator('#req').count() == 0)
+    await c.close()
+    check(f'[{tag}] no page error, no console error', not errs, errs[:4])
+
+
+async def main():
+    procs = P.start_servers()
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP abcdefghijklmnop.supabase.co ~NOTFOUND, MAP evil.example ~NOTFOUND'])
+            await run(b, 390, 844, 'phone')
+            await run(b, 1366, 768, 'laptop')
+            await b.close()
+    finally:
+        for x in procs: x.terminate()
+    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED')
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    if '--shots' in sys.argv:
+        P.SHOTS = sys.argv[sys.argv.index('--shots') + 1]
+    asyncio.run(main())
