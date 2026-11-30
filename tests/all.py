@@ -6,6 +6,7 @@
     python3 tests/all.py --jobs 3     # three suites at a time (each has its own servers on free ports)
     python3 tests/all.py play card    # only the named suites
     python3 tests/all.py --list       # what would run, with each suite's first docstring line
+    python3 tests/all.py --shots DIR  # also pass `--shots DIR/<suite>` to every suite that takes --shots (screenshots)
 
 A suite is any file in tests/ that has a marker line near its top, so a new suite is picked up by itself:
 
@@ -61,11 +62,22 @@ def count(text):
     return p, f
 
 
-def run(s, quick, logs):
+def takes_shots(s):
+    """does the suite's own file read a --shots argument"""
+    with open(os.path.join(HERE, s['file']), encoding='utf-8') as f:
+        return '--shots' in f.read()
+
+
+def run(s, quick, logs, shots=None):
     missing = [n for n in s['needs'] if not shutil.which(n)]
     if missing:
         return dict(s, rc=None, secs=0, p=0, f=0, last=f"NOT RUN: needs {', '.join(missing)}")
     args = s['quick'] if quick and s['quick'] is not None else s['full']
+    if shots and takes_shots(s):
+        d = os.path.join(shots, s['name'])
+        with open(os.path.join(HERE, s['file']), encoding='utf-8') as f:
+            eq = "'--shots='" in f.read()           # trial_config.py wants --shots=DIR, the others --shots DIR
+        args = args + ([f'--shots={d}'] if eq else ['--shots', d])
     cmd = (['node'] if s['node'] else [sys.executable]) + [os.path.join('tests', s['file'])] + args
     t = time.time()
     log = os.path.join(logs, s['name'] + '.log')
@@ -88,6 +100,7 @@ def main():
     ap.add_argument('--quick', action='store_true', help='the short form of each suite')
     ap.add_argument('--jobs', type=int, default=1, help='suites at a time (default 1)')
     ap.add_argument('--list', action='store_true', help='list the suites and stop')
+    ap.add_argument('--shots', metavar='DIR', help='screenshots: each suite that takes --shots gets DIR/<suite name>')
     a = ap.parse_args()
     found = suites()
     if a.names:
@@ -104,7 +117,7 @@ def main():
     print(f"{len(found)} suites{' (quick)' if a.quick else ''}, {a.jobs} at a time", flush=True)
     bad = 0
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
-        for r in ex.map(lambda s: run(s, a.quick, logs), found):
+        for r in ex.map(lambda s: run(s, a.quick, logs, os.path.abspath(a.shots) if a.shots else None), found):
             ok = r['rc'] == 0 and r['f'] == 0   # a FAIL line fails the suite even if it forgot to set its exit code
             bad += not ok
             state = 'ok  ' if ok else 'FAIL'

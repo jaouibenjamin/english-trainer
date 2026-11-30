@@ -136,4 +136,4 @@ The security review of #82, #83 and #86 left these for the session with the teac
 
 - **Which Google account will the teacher use: her personal one or the school's?** A school Google Workspace can block sign-in to outside apps; that has to be tried before step 1.
 - **Google's consent screen stays in "Testing"** (free, up to 100 named users) with the teacher's address added. That is enough for one class and needs no verification by Google. In Testing, Google shows the teacher an "unverified app" screen and her consent may need repeating after 7 days; she should see this once with the owner (step 4).
-- **Parents** (`docs/PLAN.md` Phase 3, second bullet) are not in this proposal. I suggest a separate one after the switch, because consent records and deleting a child's data need their own design and the owner's decisions.
+- **Parents** (`docs/archive/PLAN-2026-11.md` Phase 3, second bullet) are not in this proposal. I suggest a separate one after the switch, because consent records and deleting a child's data need their own design and the owner's decisions.

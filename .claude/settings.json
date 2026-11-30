@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/vendor/**)",
+      "Read(**/*.glb)",
+      "Read(**/*.gltf)",
+      "Read(**/*.mp3)",
+      "Read(**/*.wav)",
+      "Read(**/*.ogg)",
+      "Read(**/*.m4a)",
+      "Read(**/*.mp4)",
+      "Read(**/*.webm)"
+    ]
+  }
+}
