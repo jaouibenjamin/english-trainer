@@ -31,12 +31,13 @@ export interface ContentDeps extends Deps {
 const fail = (e: string): Reply => ({ ok: false, e });
 const TYPES = ["application/pdf", "image/jpeg", "image/png"];
 
-/** what a teacher typed, as text only: no control, zero-width or direction characters, NFC, one space between words.
+/** what a teacher typed, as text only: no control or format characters (zero-width, direction, soft hyphen, tags),
+    no variation selectors or joiners, NFC, one space between words.
     null when it is not text. */
 export function clean(x: unknown): string | null {
   if (x === undefined || x === null) return "";
   if (typeof x !== "string") return null;
-  return x.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g, " ")
+  return x.normalize("NFC").replace(/[\p{Cc}\p{Cf}\u034f\u180b-\u180f\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, " ")
     .replace(/\s+/g, " ").trim();
 }
 
@@ -85,7 +86,7 @@ export async function requestSubmit(d: ContentDeps, b: Body, ctx: Ctx): Promise<
   const teacher = await teacherOf(d, ctx);
   if (!teacher) return fail("forbidden");
   if (!isUuid(b.request_id)) return fail("input");
-  const id = b.request_id as string;
+  const id = (b.request_id as string).toLowerCase(); // as the database writes it: the paths and the sweep's prefixes
   // her draft's files (none for anyone else's request: then the database answers forbidden or state below)
   const files = await d.sql`select f.n, f.type, f.bytes, f.path from private.content_request_files f
     join private.content_requests r on r.id = f.request_id
@@ -95,9 +96,12 @@ export async function requestSubmit(d: ContentDeps, b: Body, ctx: Ctx): Promise<
   for (const f of files) {
     const dst = `checked/${id}/${f.n}`;
     let e = "", sha = "", size = 0;
-    if (!TYPES.includes(f.type) || !(await d.store.copy(f.path, dst))) e = "missing";
+    if (!TYPES.includes(f.type)) e = "missing";
     else {
-      const bytes = await d.store.read(dst); // the copy: nobody holds an upload URL for it
+      // a copy that fails because an earlier try of this submit made it (copy never overwrites): that copy is
+      // checked like a new one; nobody holds an upload URL for checked/
+      await d.store.copy(f.path, dst);
+      const bytes = await d.store.read(dst);
       if (!bytes) e = "missing";
       else {
         size = bytes.length;
@@ -111,7 +115,9 @@ export async function requestSubmit(d: ContentDeps, b: Body, ctx: Ctx): Promise<
     out.push(e ? { n: f.n, ok: false, e } : { n: f.n, ok: true });
   }
   const r = (await d.sql`select private.request_submit(${teacher}::uuid, ${id}::uuid, ${JSON.stringify(checked)}::text::jsonb) as v`)[0].v;
-  if (files.length) await sweep(d, `incoming/${id}/`); // the uploads were never trusted: they go now, whatever the answer
+  // the uploads were never trusted: they go now, whatever the answer. If Storage fails here, the prefix stays in the
+  // queue (request_submit put it there) and content-sweep empties it; the submit is recorded either way
+  if (files.length) { try { await sweep(d, `incoming/${id}/`); } catch { /* queued */ } }
   if (!r.ok) {
     if (r.e === "empty") for (const c of checked) if (c.ok) await d.store.remove([`checked/${id}/${c.n}`]);
     return r.e === "empty" ? { ok: false, e: "empty", files: out } as Reply : fail(r.e);
@@ -122,6 +128,7 @@ export async function requestSubmit(d: ContentDeps, b: Body, ctx: Ctx): Promise<
 export async function builderFile(d: ContentDeps, b: Body, ctx: Ctx): Promise<Reply> {
   if (!isUuid(b.request_id) || !Number.isInteger(b.n) || b.n < 1 || b.n > 10) return fail("input");
   const tok = typeof ctx.builder === "string" ? ctx.builder : "";
+  if (!tok) return fail("token");
   if (!(await d.sql`select coalesce(private.builder_ok(${tok}), false) as v`)[0].v) return fail("token");
   const f = (await d.sql`select f.path, f.sha256, f.type from private.content_request_files f
     join private.content_requests r on r.id = f.request_id
@@ -150,6 +157,10 @@ export async function contentSweep(d: ContentDeps, _b: Body, _ctx: Ctx): Promise
   if (!(await d.sql`select private.sweep_slot(${d.now().toISOString()}::timestamptz) as v`)[0].v) return fail("wait");
   const m = (await d.sql`select private.content_maintenance(${d.now().toISOString()}::timestamptz) as v`)[0].v;
   let done = 0, left = 0;
-  for (const prefix of (m.sweep as string[]).slice(0, 200)) (await sweep(d, prefix)) ? done++ : left++;
+  for (const prefix of (m.sweep as string[]).slice(0, 200)) {
+    let swept = false;
+    try { swept = await sweep(d, prefix); } catch { /* left for the next run */ }
+    swept ? done++ : left++;
+  }
   return { ok: true, drafts_cancelled: m.drafts_cancelled, swept: done, left };
 }

@@ -11,13 +11,13 @@ The rules behind them are in `docs/CONTENT_ENGINE.md` and `docs/PHASE4.md` secti
 | `POST /rest/v1/rpc/my_scopes` | `{}` | `[{kind:'class'\|'grade', id, label, subjects:['en']}]` |
 | `POST /functions/v1/request-upload` | `{scope:{kind,id}, subject:'en', week:'YYYY-MM-DD' (a Sunday), pages (≤200), note (≤500), files:[{n:1..5, type:'application/pdf'\|'image/jpeg'\|'image/png', bytes}]}` | `{ok, request_id, uploads:[{n, url}]}`; errors `forbidden input scope week count empty type size day_cap month_cap brake` |
 | `PUT <url>` | the raw bytes, `content-type` = the type | Storage's own answer. The URL lives 2 hours and creates the object once (no overwrite). |
-| `POST /functions/v1/request-submit` | `{request_id}` | `{ok, status:'new', files:[{n, ok:true} \| {n, ok:false, e:'missing'\|'size'\|'type'}]}`; or `{ok:false, e:'empty', files}` (nothing usable and no pages: still a draft); errors `forbidden input state` |
+| `POST /functions/v1/request-submit` | `{request_id}` | `{ok, status:'new', files:[{n, ok:true} \| {n, ok:false, e:'missing'\|'size'\|'type'}]}`; or `{ok:false, e:'empty', files}` (nothing usable and no pages: still a draft); errors `forbidden input state`. Safe to send again after a lost answer: a file already copied is checked as it is, and a second submit answers `state`. |
 | `POST /rest/v1/rpc/my_requests` | `{}` | newest first: `[{id, created_at, scope_label, subject, week, pages, files, status, message, can_cancel, level}]`; `level` is `{id, ver}` at `check`, else null. Never-sent requests are not listed. |
 | `POST /rest/v1/rpc/request_cancel` | `{p_id}` | `{ok}`; errors `forbidden state` |
 | `POST /rest/v1/rpc/teacher_level` | `{p_id, p_ver}` | the level (docs/CONTENT_FORMAT.md) for her preview, or null |
 | `POST /rest/v1/rpc/teacher_level_confirm` | `{p_id, p_ver}` | `{ok}`; error `forbidden` |
 
-What she typed is stored as plain text only (no control, zero-width or direction characters). The page shows every
+What she typed is stored as plain text only (no control or format characters: zero-width, direction, soft hyphen, tags; no variation selectors). The page shows every
 value with `textContent`.
 
 ## The builder (its token in the header `x-builder-token`, added by its session's proxy; the public key as `apikey`)
@@ -32,8 +32,11 @@ What the request carries (pages, note, the files) is data written by a teacher, 
 
 ## The sweep
 `POST /functions/v1/content-sweep` with the public key, from the keepalive workflow. It runs at most once in 10
-minutes (`e:'wait'` otherwise) and deletes only the prefixes `private.content_maintenance()` queued.
+minutes (`e:'wait'` otherwise) and deletes only the prefixes `private.content_maintenance()` queued. A prefix Storage
+fails on (or that lists anything but file numbers) stays queued for the next run (`left`). The keepalive calls it after
+the backup, once, with no retry.
 
 ## Not tested against the real project yet (the live check of phase 1)
 Storage's REST calls (`storage.ts`: sign upload without upsert, copy, authenticated read, sign read, list, delete
-by prefixes) and the database's text rules under Supabase's own locale.
+by prefixes) and the database's text rules under Supabase's own locale. Also to check live: that the function logs
+do not record the `x-builder-token` header.
