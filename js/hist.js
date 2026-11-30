@@ -20,7 +20,7 @@
 export const V=1;                       // the history's format
 export const IV=[0,1,3,7,14,30];        // days until due again, by box
 export const DROP=2;                    // a wrong answer: this many boxes down, never below 0
-export const MASTER_BOX=3,MASTER_DAYS=2;   // mastered: at box 3 or more, answered right on 2 different days or more
+export const MASTER_BOX=3,MASTER_DAYS=2,CHOICE_MAX=2;   // mastered: at box 3 or more, answered right on 2 different days or more
 export const CAP=999;                   // n, wrong, okDays and mx counts stop here
 export const KEEP_X=100;                // x: (and any other subject): the most recently answered ones kept
 export const KEEP_WM=160;               // w: and m: are all kept; this cap only stops an edited record from growing
@@ -61,7 +61,7 @@ const newer=h=>valid(h)&&+h.v>V;
 
 /* ---------- answers ---------- */
 /* one answer of one item on day `day`. o.ok: right; o.first: right at the first try (a right answer after a mistake
-   keeps the box); o.mode: 'c' choice or 'r' recall (the choice ceiling is PR-D); o.tag: a mistake tag (G4).
+   keeps the box); o.mode: 'r' recall (typed, letter tiles); anything else is a choice, which climbs to CHOICE_MAX at most (never lowers a box); o.tag: a mistake tag (G4).
    A right first answer climbs one box only on a new day (or from box 0): two right answers in one sitting are not two
    days. A wrong one goes DROP boxes down and is due today. A clock set back is taken as the last day seen.
    Changes h in place; returns the entry, or null when nothing was recorded (a bad key, a newer format). */
@@ -73,7 +73,7 @@ export function recordHist(h,key,o,day=dayNo()){
  const d=Math.max(int(day,NEVER,DMAX)??0,last);
  n=Math.min(CAP,n+1);
  if(!first)w=Math.min(CAP,w+1);
- if(first){if(d>lo||box<1)box=Math.min(IV.length-1,box+1);if(d>lo){okd=Math.min(CAP,okd+1);lo=d}}
+ if(first){const top=o.mode==='r'?IV.length-1:CHOICE_MAX;if((d>lo||box<1)&&box<top)box=box+1;if(d>lo){okd=Math.min(CAP,okd+1);lo=d}}
  else if(!ok)box=Math.max(0,box-DROP);
  due=ok?d+IV[box]:d;
  const e=[box,d,due-d,okd,lo===NEVER?NEVER:d-lo,n,w];

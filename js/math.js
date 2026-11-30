@@ -110,7 +110,7 @@ function scorer(host,n){const g={i:0,first:0,bad:0,hint:0,wrongNow:0,lock:0,revi
  g.hud=()=>{host.querySelector('#hd').innerHTML=hud({i:g.i,n,st:starsFor(n-g.bad,n,g.hint),hint:g.hint})};
  g.miss=tag=>{if(!g.wrongNow)g.bad++;g.wrongNow++;if(!g.ib)g.ib=1,g.tag=tag;g.hud()};
  g.done=p=>{const ok1=!g.wrongNow;if(ok1)g.first++;else g.review.push(p);g.rec(p);award(ok1?T.ptsFirst:T.ptsLater);g.wrongNow=0};
- g.rec=p=>{if(p&&p.skill&&typeof ST.recordAnswer==='function')ST.recordAnswer('m:'+p.skill,{ok:!g.ib,tag:g.tag});g.ib=g.tag=0};
+ g.rec=p=>{if(p&&p.skill&&typeof ST.recordAnswer==='function')ST.recordAnswer('m:'+p.skill,{ok:!g.ib,tag:g.tag,mode:g.mode});g.ib=g.tag=0};
  g.result=()=>({stars:starsFor(g.first,n,g.hint),first:g.first,total:n,hint:g.hint,review:g.review});
  return g}
 const choiceBtns=(opts,cls='')=>`<div class="mch ${cls}">${opts.map((o,k)=>`<button class="mc" data-a="mpick" data-k="${k}">${o.html}</button>`).join('')}</div>`;
@@ -120,7 +120,7 @@ const choiceBtns=(opts,cls='')=>`<div class="mch ${cls}">${opts.map((o,k)=>`<but
    Wrong once: why (when the slip is a known one). Wrong twice: the worked solution, then on to the next.
    ====================================================================== */
 async function sheetLevel(host,cfg,api){
- const ws=cfg.items,n=ws.length,g=scorer(host,n);let alive=true,tries=0,cur='w',val={w:'',n:'',d:''},shown=false,nextT=0;
+ const ws=cfg.items,n=ws.length,g=scorer(host,n);g.mode='r';let alive=true,tries=0,cur='w',val={w:'',n:'',d:''},shown=false,nextT=0;
  window.__lv={kind:'sheet',g,answer:()=>ws[g.i]&&ws[g.i].ans,form:()=>ws[g.i]&&ws[g.i].form};
  frame(host,'sheet',`<div class="paper label"><p class="qn" id="qn"></p><p class="ask" id="ask"></p>
    <div class="eqrow" dir="ltr"><span id="ex"></span><em>=</em><span class="ansbox" id="ab"></span></div>
