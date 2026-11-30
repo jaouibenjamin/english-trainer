@@ -117,5 +117,5 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 
 ## 21. A migration's suites picked by guess (#238 broke tests/ops.py on game)
 
-- **What happened:** #238 added a table and ran the database suites its author thought it touched (`db`, `functions`, `migrations_check`, `setup_check`), not `ops`, which checks every table is backed up or left out on purpose. The new sweep queue was in neither list, and `game` went red until #242.
+- **What happened:** #238 added a table and ran the database suites its author thought it touched (`db`, `functions`, `migrations_check`, `setup_check`), not `ops`, which checks every table is backed up or left out on purpose. The new sweep queue was in neither list, and `game` went red until #243.
 - **Rule:** a change under `supabase/` runs every suite that starts the local database: `grep -l "db/pg\|import pg" tests/*.py` (today `db`, `functions`, `migrations_check`, `ops`, `setup_check`).
