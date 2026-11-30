@@ -109,6 +109,8 @@ def standin(log, st):
         if u.path == '/rest/v1/teacher_view':
             return await r.fulfill(status=200, headers=CORS, json=view)
         if u.path == '/rest/v1/rpc/teacher_insights':
+            if st.get('ins_slow'):
+                await asyncio.sleep(st['ins_slow'])
             if st.get('ins_fail'):
                 return await r.fulfill(status=500, headers=CORS, json={'message': 'boom'})
             return await r.fulfill(status=200, headers=CORS, json=INS_ROWS)
@@ -310,6 +312,15 @@ async def insights(b, w, h, tag):
     await pg.click('#tab-ins'); await pg.wait_for_selector('#ins details.topic')
     await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])')
     check(f'[{tag}] sign-out: nothing of the insights left in the page', await pg.locator('#ins-body *').count() == 0 and await pg.is_hidden('#screen'))
+    st2 = await pg.evaluate("[document.querySelector('#ins').hidden, document.querySelector('#screen').classList.contains('show-ins'), document.querySelector('#tab-class').getAttribute('aria-pressed'), document.querySelector('#ins').dataset.busy||'']")
+    check(f'[{tag}] sign-out: the class tab is in front again and nothing is left busy (review of #241, N1 N2)', st2 == [True, False, 'true', ''], st2)
+    st['ins_slow'] = 1.5                                            # a load still on its way when she signs out
+    await pg.click('#in'); await pg.wait_for_selector('#class tbody tr'); await drawn(pg)
+    await pg.click('#tab-ins'); await pg.wait_for_function("document.querySelector('#ins').dataset.busy === '1'")
+    await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])'); await pg.wait_for_timeout(2000)
+    st['ins_slow'] = 0
+    st3 = await pg.evaluate("[document.querySelector('#ins').dataset.busy||'', document.querySelectorAll('#ins-body *').length, document.querySelector('#ins').hidden]")
+    check(f'[{tag}] a load that comes back after sign-out: dropped, nothing drawn, not left busy', st3 == ['', 0, True], st3)
     n = len(log)
     await pg.goto(PAGE + '?tsb=1&ins=0'); await pg.wait_for_selector('#in:not([hidden])'); await pg.click('#in')
     await pg.wait_for_selector('#class tbody tr'); await drawn(pg); await pg.wait_for_timeout(200)
