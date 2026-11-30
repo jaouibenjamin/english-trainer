@@ -12,6 +12,9 @@ name: tests
 on:
   push:
     branches: [game]
+  # so a change to this workflow can prove itself in a pull request before it reaches game
+  pull_request:
+    paths: ['.github/workflows/tests.yml', 'tests/all.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,11 +41,13 @@ jobs:
           else
             echo "no earlier tip (first push or a manual run): origin/game stays as fetched"
           fi
-      # python3 on the runner is the system one; a venv keeps pip away from it. Versions are the ones the tests are run with.
+      # python3 on the runner is the system one; a venv keeps pip away from it. Only Playwright is pinned (its API and the
+      # Chrome it drives are what the tests are sensitive to). numpy and Pillow are used for plain array and image maths, and
+      # the dev-machine pins (numpy 2.5.3, pillow 13.0.0.post1) do not exist on PyPI for the runner's Python.
       - name: Python packages (Playwright, numpy, Pillow)
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check playwright==1.65.2 numpy==2.5.3 pillow==13.0.0.post1
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check playwright==1.65.2 numpy pillow
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       # The suites need these programs. The runner image normally has them; install only what is missing (apt, free).
       - name: Programs the suites need (PostgreSQL 16, psql, ffmpeg, gpg, Chrome)
