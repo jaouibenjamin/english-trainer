@@ -1,0 +1,70 @@
+# The daily review, "החזרה של היום" (spec for PR-C; no code yet)
+
+A short daily session of the items the pupil is about to forget, the ones their history (`docs/features/hist.md`) says
+are due. It is built on the history only: nothing new is saved, nothing is sent. **For the designer and the owner to
+look at before anything is built.** Open questions are at the end.
+
+## Who sees it
+A device switch, `?learn=1` (`?learn=0` removes it), on the owner's devices and the Trial class only, as `?hist=1`.
+`?learn=1` also switches the history on (a review without a history has nothing to show). The live class sees nothing.
+
+## What is picked (at most 10 items, `REVIEW_MAX` in `js/hist.js`)
+1. **Due:** items whose due day has come (`dueList`), the most fragile first (lowest box, then the longest overdue).
+2. **Weak:** if fewer than 10 are due, items at box 0 or 1 that are not due yet, the lowest first.
+3. **New:** one or two items never answered: a word of an open island, a skill of an open Fraction Bay island.
+- Only what the pupil has open: words of open islands, Fraction Bay skills of open islands, mock and Beach Run items
+  already in the history (they were seen).
+- A pupil away for three weeks still gets 10, the most fragile first; the rest stay due for the next days.
+- **Fewer than 3 items** in all: no session today (the card says so, below).
+
+**Order: mixed.** Words, exam items and fractions take turns; never 3 of the same kind in a row (interleaving is the
+point of the session). Within a kind, the order above.
+
+## A session (about 5 minutes; no timer, no hearts, it cannot end in failure)
+- One item per screen; the shared header with back (docs/UI_AUDIT.md) and the progress as **"3 / 10"**, never a score.
+- **Right the first time:** a short "זוכרים!" and on to the next. Only the first answer to an item goes into the history
+  (`recordAnswer`, once per item), as in the levels.
+- **Wrong:** the right answer is shown with its explanation (the item's own tip or `why`), "לא נורא, נחזור על זה עוד
+  מעט", and the item comes back 3 items later, once (as Beach Run does). Wrong again: the answer is shown, and on.
+- Leaving in the middle loses nothing: what was answered is already in the history.
+
+## What a child sees, per kind
+- **A word (`w:`):** the English word, big, with its recorded clip (🔊, `say()`), and 4 Hebrew meanings to choose from
+  (the other three from the same island); every other word the other way (the Hebrew meaning, 4 English words).
+  Choice only in PR-C; writing the word from letter tiles (recall) comes with PR-D.
+- **An exam or Beach Run item (`x:`):** drawn as the mock exam's practice draws it (picture, sentence, options or the
+  typed field), with its tip after the answer.
+- **A fraction skill (`m:`):** a new exercise of that skill (`add-mm-c` → `add('mm', true)`), with 3 answers to
+  choose from: the right one and two of its known slips. A wrong pick shows the slip's own `why`; a second wrong shows
+  the worked steps.
+
+## The words (Hebrew copy, one neutral form; for the designer to polish)
+| Where | Text |
+|---|---|
+| Hub card, items due | **החזרה של היום** · 8 פריטים |
+| Hub card, nothing due | אין חזרות היום. אפשר לשחק חופשי! |
+| Title / subtitle | החזרה של היום / 5 דקות, כדי שהמילים יישארו בראש |
+| Right | זוכרים! |
+| Right, and the item is now mastered (box 3, two days) | המילה **goal** נלמדה, וזכרתם אותה גם אחרי כמה ימים 🌟 |
+| Wrong | לא נורא, נחזור על זה עוד מעט |
+| End | סיימתם את החזרה של היום! · 7 מתוך 10 זכרתם בפעם הראשונה · מחר יחכו לכם עוד 4 |
+| Buttons | מתחילים · הבא · חזרה למפה |
+
+## Where it is entered
+- **The hub** (new look): the card "המיקוד להיום" becomes the review's card, with the number of items. Tapping it opens
+  `#review`.
+- **The map** (old look): the same card in the map's dock.
+- Nothing else changes on either screen; with the switch off, both are exactly as today.
+
+## Tests (with the code)
+`tests/review.py`: the session at 360×740, 390×844, 412×915 and a laptop, the switch on and off (off: no card, no
+`#review`, nothing loaded), screenshots; the pick (due first, at most 10, never 3 of a kind in a row); one history
+update per item; a session with every answer wrong still ends on the end screen.
+
+## Open questions (the owner's or the designer's)
+1. **Points:** none in the review for now (docs/LEARNING.md: points change last, only with the owner's yes), or the
+   levels' own 10 / 4?
+2. **Once a day, or again?** A second session the same day would only have weak and new items.
+3. **New items per session:** one, two, or none (review only)?
+4. **Words both ways** (English → Hebrew and back), or English → Hebrew only at first?
+5. **The mastery moment:** a line only, or a small animation (the motion designer)?
