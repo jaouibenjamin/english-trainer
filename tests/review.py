@@ -11,7 +11,11 @@ In the browser, without a backend, a record with a history (items due) and a cho
     (10 right the first time, 4 right on its return); a wrong question comes back once; the end screen says "N / 10";
   - once a day: after it, the card says there is nothing today and #review goes back;
   - a session with every answer wrong still ends on the end screen;
-  - the address keeps nothing of ?learn, and ?learn=1 switches the history on."""
+  - the address keeps nothing of ?learn, and ?learn=1 switches the history on;
+  - recall (PR-D): a word already at box 2 is asked with letter tiles (at 360x740 and 390x844, screenshots): spelled
+    with no wrong letter it climbs to box 3 (past the choice ceiling) with 10 points and the line "כתבתם בעצמכם!"; two
+    wrong letters in a row make the right tile glow; a third shows "תראו לי", which writes the word and drops it 2 boxes;
+    spelled with a wrong letter on the way it keeps its box, counts one wrong, and comes back; a keyboard spells too."""
 import asyncio, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import play as P
@@ -23,8 +27,8 @@ SIZES = [(360, 740), (390, 844)] if QUICK else [(360, 740), (360, 800), (390, 84
 WORDS = ['goal', 'a lot of', 'also', 'far', 'kick', 'piano', 'song', 'play']
 REC = {'w': {w: 2 for w in WORDS}, 'st': {w: [3, 1] for w in WORDS}, 'pts': 50, 'm': {'st': {'1-pizza': 3}, 'plays': 1}}
 # the record's history, made in the page so its days are today's (and played today already: no first-of-the-day bonus): every word, two skills and two exam items due
-SEED = """try{if(!sessionStorage.getItem('s')){sessionStorage.setItem('s','1');const r=JSON.parse(%s),t=new Date(),d=Math.round((Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())-Date.UTC(2026,0,1))/864e5);
- r.day=t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate();if(r.h===null)delete r.h;else{r.h={v:1,i:{},mx:{}};for(const w of Object.keys(r.w))r.h.i['w:'+w]=[1,d-1,0,1,1,2,1];r.h.i['m:m2i']=[0,d-1,0,0,-1,1,1];r.h.i['m:i2m']=[1,d-1,0,1,1,2,0];
+SEED = """try{if(!sessionStorage.getItem('s')){sessionStorage.setItem('s','1');const r=JSON.parse(%s),bx=r.hb||1,t=new Date(),d=Math.round((Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())-Date.UTC(2026,0,1))/864e5);
+ delete r.hb;r.day=t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate();if(r.h===null)delete r.h;else{r.h={v:1,i:{},mx:{}};for(const w of Object.keys(r.w))r.h.i['w:'+w]=[bx,d-1,0,1,1,2,1];r.h.i['m:m2i']=[0,d-1,0,0,-1,1,1];r.h.i['m:i2m']=[1,d-1,0,1,1,2,0];
  r.h.i['x:pic:guitar']=[0,d-2,0,0,-1,1,1];r.h.i['x:be:0']=[1,d-1,0,1,1,1,0];}localStorage.setItem('aam-unit1-v1',JSON.stringify(r))}}catch(e){}"""
 NS = "(()=>{const h=__game.S().h,o={};for(const [k,e] of Object.entries(h&&h.i||{}))o[k]=e[5];return o})()"
 CARD = "[...document.querySelectorAll('.hub__card')].map(e=>({t:e.textContent,rv:e.classList.contains('hub__card--rv'),none:e.classList.contains('hub__card--none'),kids:e.children.length}))"
@@ -66,6 +70,89 @@ async def play(pg, tag, wrong):
             await pg.click('.rv [data-rv=next]')
         await pg.wait_for_timeout(1000)
     return log
+
+
+BOX = "(k=>{const e=__game.S().h.i[k];return e&&[e[0],e[6]]})"
+
+
+async def spell(pg, cur, wrong=0, keys=False):
+    """spell the word on the tiles; `wrong` wrong letters first (each an unused tile that is not the next letter)"""
+    word = cur['word']
+    for j in range(wrong):
+        t = await pg.evaluate('__rv.cur().tiles')
+        i = next(i for i, x in enumerate(t) if not x['used'] and x['ch'] != word[0].lower())
+        await pg.click(f'.rv .rv-tile[data-i="{i}"]'); await pg.wait_for_timeout(150)
+    for pos, ch in enumerate(word):
+        if keys:
+            await pg.keyboard.press(ch.lower())
+        else:
+            t = await pg.evaluate('__rv.cur().tiles')
+            i = next(i for i, x in enumerate(t) if not x['used'] and x['ch'] == ch.lower())
+            await pg.click(f'.rv .rv-tile[data-i="{i}"]')
+        await pg.wait_for_timeout(60)
+
+
+async def recall(b, errs, w, h, tag):
+    """a session where every word is at box 2: the words are asked as recall"""
+    c, pg, got = await device(b, w, h, errs, rec=dict(REC, hb=2))
+    await pg.click('.hub__card--rv'); await pg.wait_for_selector('.rv .q', timeout=10000)
+    seen, done = [], {}
+    for j in range(40):
+        cur = await pg.evaluate('window.__rv&&__rv.cur()')
+        if not cur:
+            break
+        if not cur['recall']:
+            idx = next(i for i, o in enumerate(cur['opts']) if o['ok'])
+            await pg.click(f'.rv .opt[data-i="{idx}"]'); await pg.wait_for_timeout(1300)
+            if await pg.locator('.rv [data-rv=next]').count(): await pg.click('.rv [data-rv=next]')
+            continue
+        k, n = cur['k'], len([x for x in seen if not x['back']])
+        seen.append(cur); pts = await pg.evaluate('__game.S().pts'); b0 = await pg.evaluate(f'{BOX}({json.dumps(k)})')
+        if cur['back']:
+            await spell(pg, cur)
+        elif n == 0:   # clean
+            if tag: await shot(pg, f'{tag}_recall')
+            fit = await pg.evaluate("[...document.querySelectorAll('.rv .rv-tile,.rv .rv-slots,.rv .say')].every(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})")
+            check(f'[{tag}] recall: the slots, the tiles and the voice button fit the screen', fit)
+            await spell(pg, cur)
+            line = await pg.evaluate("(document.querySelector('.rv .rv-ok')||{}).textContent")
+            done['clean'] = [b0, await pg.evaluate(f'{BOX}({json.dumps(k)})'), await pg.evaluate('__game.S().pts') - pts, line]
+        elif n == 1:   # two wrong in a row: the glow; a third: "show me"
+            word = cur['word']; t = cur['tiles']
+            bad = [i for i, x in enumerate(t) if x['ch'] != word[0].lower()]
+            for i in bad[:2]: await pg.click(f'.rv .rv-tile[data-i="{i}"]'); await pg.wait_for_timeout(150)
+            glow = await pg.evaluate("[...document.querySelectorAll('.rv .rv-tile.glow')].map(e=>e.textContent)")
+            sm1 = await pg.locator('.rv [data-rv=showme]').count()
+            await pg.click(f'.rv .rv-tile[data-i="{bad[2] if len(bad) > 2 else bad[0]}"]'); await pg.wait_for_timeout(150)
+            if tag: await shot(pg, f'{tag}_recall_glow')
+            sm = await pg.locator('.rv [data-rv=showme]').count()
+            await pg.click('.rv [data-rv=showme]'); await pg.wait_for_timeout(200)
+            slots = await pg.evaluate("[...document.querySelectorAll('.rv .rv-slots i')].map(e=>e.textContent).join('')")
+            done['show'] = [glow, word[0].lower(), sm1, sm, slots == word, b0, await pg.evaluate(f'{BOX}({json.dumps(k)})')]
+        elif n == 2:   # one wrong letter, then spelled
+            await spell(pg, cur, 1)
+            done['slip'] = [b0, await pg.evaluate(f'{BOX}({json.dumps(k)})'), await pg.evaluate('__game.S().pts') - pts]
+        else:
+            await spell(pg, cur, keys=True); done.setdefault('keys', await pg.evaluate("!!document.querySelector('.rv .rv-ok')"))
+        await pg.wait_for_timeout(1500)
+        if await pg.locator('.rv [data-rv=next]').count(): await pg.click('.rv [data-rv=next]'); await pg.wait_for_timeout(300)
+    end = await pg.locator('.rv .end').count()
+    mast = await pg.evaluate("(document.querySelector('.rv .mast')||{}).textContent||''")
+    if tag: await shot(pg, f'{tag}_recall_end')
+    first = [x for x in seen if not x['back']]
+    check(f'[{tag}] recall: every word at box 2 that has 3 to 9 letters is asked with tiles ({len(first)})', len(first) >= 4 and all(x['k'][2:] != 'a lot of' for x in seen), [x['k'] for x in first])
+    cl = done.get('clean')
+    check(f'[{tag}] recall, no wrong letter: box 2 -> 3 (past the choice ceiling), 10 points, "כתבתם בעצמכם!"', cl and cl[0][0] == 2 and cl[1][0] == 3 and cl[2] == 10 and 'כתבתם בעצמכם' in (cl[3] or ''), cl)
+    sh = done.get('show')
+    check(f'[{tag}] recall: two wrong letters in a row, the right tile glows; a third, "תראו לי"; it writes the word and drops 2 boxes',
+          sh and sh[0] == [sh[1]] and sh[2] == 0 and sh[3] == 1 and sh[4] and sh[5][0] == 2 and sh[6][0] == 0, sh)
+    sl = done.get('slip')
+    check(f'[{tag}] recall with a wrong letter on the way: keeps box 2, one more wrong, no points then', sl and sl[1][0] == 2 and sl[1][1] == sl[0][1] + 1 and sl[2] == 0, sl)
+    back = [x['k'] for x in seen if x['back']]
+    check(f'[{tag}] recall: the shown word and the slipped one come back once each', len(back) == 2 and len(set(back)) == 2, back)
+    check(f'[{tag}] recall: a keyboard spells the word', done.get('keys') is True, done.get('keys'))
+    check(f'[{tag}] recall: the session ends; a word mastered by recall gets the mastery line', end == 1 and 'כבר שלכם' in mast, [end, mast])
+    await c.close()
 
 
 async def main():
@@ -141,6 +228,8 @@ async def main():
             check('every answer wrong: each question comes back once, the session still ends on the end screen ("0 / 10"), no points',
                   ok and big == '0 / 10' and len(log) == 20 and all(x['pts'] == 0 for x in log), [ok, big, len(log)])
             await c.close()
+            for w, h in [(360, 740), (390, 844)]:
+                await recall(b, errs, w, h, f'rc{w}x{h}')
             await b.close()
     finally:
         for p in procs: p.terminate()

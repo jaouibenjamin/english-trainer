@@ -60,5 +60,19 @@
 .rv .tom{color:var(--rv-dim);font-size:16px;font-weight:700}
 .rv .end .gold{margin-top:auto}
 .rv button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-@media (max-height:700px){.rv .word{font-size:36px}.rv .q{padding:10px;min-block-size:28%}.rv .opt{min-block-size:54px;font-size:19px}.rv .end .pic{inline-size:80px;block-size:80px}.rv .end .big{font-size:44px}}
-@media (prefers-reduced-motion:reduce){.rv .opt{transition:none}}
+/* recall (PR-D): the word's slots and its letter tiles */
+.rv .spell{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:auto}
+.rv .rv-slots{display:flex;gap:6px;justify-content:center;margin:0;direction:ltr}
+.rv .rv-slots i{inline-size:30px;block-size:40px;border-bottom:3px solid var(--rv-line);font:800 28px/40px var(--rv-en);font-style:normal;text-align:center;color:#fff}
+.rv .rv-slots i.on{border-color:var(--rv-gold)}
+.rv .rv-tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;direction:ltr}
+.rv .rv-tile{inline-size:48px;block-size:52px;border-radius:12px;border:0;background:linear-gradient(#FFFFFF,#D9E6F7);color:#0B1E3F;font:800 26px var(--rv-en);box-shadow:0 3px 0 #0B1E3F,inset 0 0 0 2px #0B1E3F;cursor:pointer}
+.rv .rv-tile.used{visibility:hidden}
+.rv .rv-tile.glow{background:linear-gradient(#FFF3C4,#FFD23F);box-shadow:0 3px 0 #0B1E3F,inset 0 0 0 2px #0B1E3F,0 0 16px rgba(255,210,63,.8)}
+.rv .rv-tile.shake{animation:rv-shake .3s}
+@keyframes rv-shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.rv .rv-msg{min-block-size:22px;margin:0;font-size:16px;font-weight:700;color:var(--rv-dim)}
+.rv .rv-show{align-self:center;min-block-size:48px;padding:0 22px;border-radius:999px;border:2px solid var(--rv-line);background:var(--rv-panel);color:#fff;font:800 18px var(--rv-ui);cursor:pointer}
+.rv .fb.soft{border-color:var(--rv-gold);background:rgba(17,41,90,.9)}.rv .fb.soft .t{color:var(--rv-gold)}.rv .fb.soft .t i{background:var(--rv-gold)}
+@media (max-height:700px){.rv .word{font-size:36px}.rv .q{padding:10px;min-block-size:28%}.rv .opt{min-block-size:54px;font-size:19px}.rv .end .pic{inline-size:80px;block-size:80px}.rv .end .big{font-size:44px}.rv .rv-tile{inline-size:42px;block-size:46px;font-size:22px}.rv .rv-slots i{inline-size:26px;block-size:34px;line-height:34px;font-size:24px}}
+@media (prefers-reduced-motion:reduce){.rv .opt{transition:none}.rv .rv-tile.shake{animation:none}}

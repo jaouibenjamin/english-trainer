@@ -31,7 +31,7 @@ point of the session). Within a kind, the order above.
 ## What a child sees, per kind
 - **A word (`w:`):** the English word, big, with its recorded clip (🔊, `say()`), and 4 Hebrew meanings to choose from
   (the other three from the same island); every other word the other way (the Hebrew meaning, 4 English words).
-  Choice only in PR-C; writing the word from letter tiles (recall) comes with PR-D.
+  A word already at box 2 (3 to 9 letters) is asked as recall instead, see "As built (PR-D)".
 - **An exam or Beach Run item (`x:`):** drawn as the mock exam's practice draws it (picture, sentence, options or the
   typed field), with its tip after the answer.
 - **A fraction skill (`m:`):** a new exercise of that skill (`add-mm-c` → `add('mm', true)`), with 3 answers to
@@ -93,6 +93,17 @@ All in `RV` at the top of `js/review.js`, except the session's length (`REVIEW_M
 - A question that cannot be made (content gone since it was answered) is left out and not counted.
 - A fraction wrong again on its return shows the worked steps ("כך פותרים:").
 - `?hist=0` does not switch the history off while `?learn=1` is on (the review needs it); `?learn=0` first.
+
+## As built (PR-D): recall with letter tiles
+- A word at box 2 or more whose English is one word of 3 to 9 letters is asked as recall: "איך כותבים באנגלית?" under
+  its Hebrew meaning, the word heard (🔊, and once when the question opens), its letters as mixed tiles (lower case,
+  as `js/scramble.js`). A keyboard types them too.
+- A wrong letter is not placed: the tile shakes, "האות הבאה היא לא x". Two wrong in a row: the right tile glows. After
+  3 wrong letters: "תראו לי", which writes the word.
+- In the history (`mode:'r'`): spelled with no wrong letter, right the first time (climbs past box 2, 10 points,
+  "כתבתם בעצמכם! זה הכי חזק לזיכרון"); spelled with wrong letters on the way, right but not first (keeps its box, one
+  more wrong, comes back once, 4 points if right on its return); "תראו לי", wrong (2 boxes down, comes back once).
+- Everything else in the review stays a choice (`mode:'c'`), capped at box 2 (`docs/features/hist.md`).
 
 ## Open questions (answered by the defaults above; kept for the owner)
 1. **Points:** none in the review for now (docs/LEARNING.md: points change last, only with the owner's yes), or the
