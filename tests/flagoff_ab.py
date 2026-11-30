@@ -46,8 +46,17 @@ EXPECTED = [
     ('helper', 'sheet: the exercise answered wrong twice (its solution shown) is in the list to go over again', 'PR #215: its check; the live version does not have the fix yet'),
 ]
 
-SAVED = 3200  # ms after a level's result: past the 2.5 s wait before a save (js/state.js touch()), so each level's save is
-              # made before the next level starts, on both sides; with 700 ms a slower side could fold two levels into one save
+SAVED = 700   # ms after a level's result (saves no longer depend on it: see HOLD)
+# A save waits 2.5 s after the last change (js/state.js touch(): setTimeout(push, 2500)), so how many saves a walk makes,
+# and when, depends on how fast that side runs: a slower side (a busy machine, the two sides sharing it unevenly) gets a
+# 2.5 s quiet moment inside a level and saves there too. The lead's run on game dbe7b63 had 6/8 and 7/6 saves; with the
+# live side's CPU slowed 5x this suite made 12 saves there against 5, and every save after the first extra one compared
+# a different moment (pts 372 against 432...). The walk now holds that one timer (the function named push, 2500 ms) and
+# lets it go at each step instead: the same saves, at the same points, on both sides, however fast each runs. The game
+# is not changed; any other save (a forced one, a retry) goes as before.
+HOLD = """(()=>{const st=window.setTimeout.bind(window);window.__held=null;
+window.setTimeout=function(f,ms,...a){if(typeof f==='function'&&f.name==='push'&&ms===2500){window.__held=f;return st(()=>{},2147483647)}return st(f,ms,...a)};})();"""
+
 STEPS = 13   # views taken by walk(): title, map, island/1, four levels, the mock question, board, settings, collection, map, after the save
 NEWLOOK = [r'^css/ds[\w.-]*\.css$', r'^js/(hub|avatar|islandpath|review|hist)\.js$', r'^assets/al/']
 ROOT = P.ROOT
@@ -174,6 +183,7 @@ async def walk(b, side, port, MS, MK):
     await pg.add_init_script(P.clip_stub('ok'))
     await pg.add_init_script(INIT.replace('%s', json.dumps(json.dumps(REC))))
     await pg.add_init_script(FRAMES)
+    await pg.add_init_script(HOLD)
     pg.on('pageerror', lambda e: out['errs'].append('pageerror: ' + str(e)))
     pg.on('console', lambda m: out['errs'].append('console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     pg.on('requestfailed', lambda r: out['errs'].append('requestfailed: ' + r.url.split('?')[0]) if OUTSIDE_OK.match(r.url) and r.failure != 'net::ERR_ABORTED' else None)
@@ -186,6 +196,13 @@ async def walk(b, side, port, MS, MK):
 
     async def step(name, settle=1500):
         await pg.wait_for_timeout(settle)
+        # the held save, if the step changed anything: sent now, and its answer awaited (HOLD)
+        n = len(out['saves'])
+        if await pg.evaluate("(()=>{const f=window.__held;window.__held=null;if(f){f();return true}return false})()"):
+            for _ in range(50):
+                if len(out['saves']) > n: break
+                await pg.wait_for_timeout(100)
+            await pg.wait_for_timeout(200)
         out['views'][name] = await pg.evaluate("document.getElementById('view')?document.getElementById('view').innerHTML:document.body.innerHTML")
         out['ls'][name] = await pg.evaluate("Object.keys(localStorage).sort()")
         if SHOTS:
