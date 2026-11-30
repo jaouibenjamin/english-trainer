@@ -8,7 +8,7 @@
    list), request_cancel. Every RPC is a POST with a JSON body ({} when it takes nothing), as js/teacher.js's own. Every value from the server is put in with textContent. Nothing she picks is kept on the
    device, and her files are read only to check their first bytes and to send them. */
 const SUBJ={en:'אנגלית',math:'חשבון',he:'לשון',sci:'מדעים'};   // the level format's codes; phase 1 offers what my_scopes gives (en)
-const STATE={draft:'לא נשלחה עד הסוף',new:'נשלחה',seen:'נקראה',building:'בבנייה',check:'מוכנה לבדיקה שלך',released:'שוחררה',declined:'נדחתה',withdrawn:'בוטלה'};
+const STATE={draft:'לא נשלחה עד הסוף',new:'נשלחה',seen:'נקראה',building:'בבנייה',check:'מוכנה לבדיקה שלך',released:'שוחררה',declined:'נדחתה',withdrawn:'הוסרה מהמשחק',cancelled:'בוטלה'};   // the backend's statuses (#238)
 const MAX_FILES=5,MAX_BYTES=10*1024*1024,PAGES=200,NOTE=500;
 const KINDS=[['application/pdf',[0x25,0x50,0x44,0x46,0x2d]],['image/png',[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]],['image/jpeg',[0xff,0xd8,0xff]]];
 const ERR={input:'משהו בבקשה לא תקין. בדקו את השדות ונסו שוב.',forbidden:'אין לך הרשאה לבקש לכיתה או למקצוע האלה.',scope:'אין לך הרשאה לבקש לכיתה או למקצוע האלה.',

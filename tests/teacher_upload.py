@@ -67,7 +67,7 @@ def standin(log, st):
             q = next((x for x in reqs if x['id'] == body.get('p_id') and x['can_cancel']), None)
             if not q:
                 return await r.fulfill(status=200, headers=CORS, json=dict(ok=False, e='state'))
-            q.update(status='withdrawn', can_cancel=False)
+            q.update(status='cancelled', can_cancel=False)
             return await r.fulfill(status=200, headers=CORS, json=dict(ok=True))
         if u.path == '/functions/v1/request-upload':
             st.setdefault('uploads', []).append(body)
