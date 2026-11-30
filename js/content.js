@@ -7,7 +7,7 @@
    The shape and its rules are agreed with the backend engineer (content/schema/level.v1.json, tools/level_check.py);
    this file checks the same rules again and drops a level that fails them, so a broken level is never shown.
    Text from a level is only ever set with textContent (and drawn on the slingshot's canvas). */
-const ID=/^lvl_[a-z0-9_]{3,30}$/,IID=/^[a-z0-9_]{1,20}$/,WEEK=/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
+const ID=/^lvl_[a-z0-9_]{3,30}$/,IID=/^[a-z0-9_]{1,20}$/,WEEK=/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
 /* the patterns of content/schema/level.v1.json as they are (Hebrew with its vowel marks, maqaf, geresh and gershayim) */
 const EN=/^[A-Za-z0-9 '\-.,?!]+$/,SENT=/^[A-Za-z0-9 '\-.,?!":;]+$/,SRC=/^[A-Za-z0-9\u05D0-\u05EA .\-/]+$/;
 const HE=/^[0-9\u05B0-\u05BD\u05BF-\u05C2\u05C4\u05C5\u05C7\u05D0-\u05EA\u05F3\u05F4\u05BE '\-.,?!/()]+$/;
@@ -18,9 +18,11 @@ const KEY='wi_lv:';   // localStorage: one released version per level, by id@ver
 /* a string as the rules want it: trimmed, single inner spaces, NFC, within its length and character set */
 const txt=(s,max,re)=>typeof s==='string'&&s.length>0&&[...s].length<=max&&s===s.trim()&&!/ {2}/.test(s)&&s===s.normalize('NFC')&&!s.includes('://')&&!s.toLowerCase().includes('www.')&&re.test(s);   // tools/level_check.py: nfc, spaces, url
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+/* the week: the Sunday the school week starts on, a real date ("2026-11-29") */
+const week=w=>{if(typeof w!=='string'||!WEEK.test(w))return false;const d=new Date(w+'T12:00:00Z');return d.toISOString().slice(0,10)===w&&d.getUTCDay()===0};
 
 /* one entry of the index: enough to show the card and fetch the level */
-export function metaOk(m){return!!m&&typeof m==='object'&&ID.test(m.id)&&int(m.ver,1,1e6)&&int(m.grade,1,12)&&m.subject==='en'&&WEEK.test(m.week)&&txt(m.title,40,TITLE)}
+export function metaOk(m){return!!m&&typeof m==='object'&&ID.test(m.id)&&int(m.ver,1,1e6)&&int(m.grade,1,12)&&m.subject==='en'&&week(m.week)&&txt(m.title,40,TITLE)}
 
 /* a whole level (v:1, kind "words"): every rule, or false. No key the format does not know (the checker rejects them too) */
 export function levelOk(L){

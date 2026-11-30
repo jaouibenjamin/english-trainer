@@ -37,7 +37,7 @@ def broken():
     it = lambda k, key, val: (lambda L: L['items'][k].__setitem__(key, val))
     return [('an id without lvl_', v(lambda L: L.__setitem__('id', 'unit1'))), ('version 0', v(lambda L: L.__setitem__('ver', 0))),
             ('kind "sentences" (not in v:1 phase 0)', v(lambda L: L.__setitem__('kind', 'sentences'))), ('grade 13', v(lambda L: L.__setitem__('grade', 13))),
-            ('a week not ISO', v(lambda L: L.__setitem__('week', '49'))), ('3 items', v(lambda L: L.__setitem__('items', L['items'][:3]))),
+            ('a week in the old ISO form', v(lambda L: L.__setitem__('week', '2026-W49'))), ('a week that is not a Sunday', v(lambda L: L.__setitem__('week', '2026-11-30'))), ('a week that is no date', v(lambda L: L.__setitem__('week', '2026-02-30'))), ('3 items', v(lambda L: L.__setitem__('items', L['items'][:3]))),
             ('41 items', v(lambda L: L.__setitem__('items', [dict(L['items'][0], id=f'i{k}', en=f'word{k}', he='מילה') for k in range(41)]))),
             ('a repeated item id', v(it(1, 'id', 'i1'))), ('an English word repeated in another case', v(it(1, 'en', SAMPLE['items'][0]['en'].upper()))),
             ('"<" in a word', v(it(0, 'en', 'a<b'))), ('"&" in a meaning', v(it(0, 'he', 'א&ב'))), ('a URL', v(it(0, 'en', 'http://x.y'))),
