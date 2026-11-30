@@ -10,6 +10,7 @@
    namespace: a phone that still holds an older avatar.js (without hubInfo) shows Pitzi and the stars only
    (tests/cache_mix.py). */
 import {toast} from './ui.js';
+import {SET} from './state.js';
 const A='assets/al/';
 /* the owner (29.11, evening): the side column with the mock exam and Beach Run is off for now; true brings it back. Their
    screens and addresses stay (#mock, run.html) */
@@ -138,6 +139,7 @@ export async function draw(view,c){
   const t=el('span','hub__ct'),s2=el('small');t.append(el('b',null,on?'החזרה של היום':'אין חזרה היום'));
   if(on)s2.append(ltr(rv.n),document.createTextNode(' שאלות · 5 דקות'));else s2.textContent='הכול זכור! אפשר לשחק חופשי';t.appendChild(s2);
   k.append(el('span','hub__tag','היום'),el('span','hub__ri',on?'↻':'✓'),t);card.replaceChildren(k);fit()}).catch(()=>{});
+ if(SET.content===true||/[?&]content=1/.test(location.search))import('./content.js').then(C=>C.card({top,el,btn,fit,pic:()=>img(PIC.en,'hub__ci'),live:()=>c.live()&&sec.isConnected})).catch(()=>{});   // this week's words (js/content.js), behind ?content=1
  if(fig.dataset.loop)later(fig,sec);
 }
 
