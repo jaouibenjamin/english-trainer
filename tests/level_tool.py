@@ -117,7 +117,14 @@ try:
           and 'class ה׳9 (grade ה׳, 2026)' in r.stdout and 'from 2026-11-30' in r.stdout and 'dry run' in r.stdout, r.stdout + r.stderr)
     eq('and writes nothing', one('select count(*) from private.content_releases'), '0')
     r = tool(['release', 'lvl_sample_unit1', '1', '--grade', g6, '--opens', '2026-11-30', '--apply'], E)
-    check('to grade 6: refused', r.returncode != 0 and 'grade differs' not in r.stderr and '--grade-differs' in r.stderr, r.stderr)
+    check('to grade 6: refused', r.returncode != 0 and 'the scope is grade ו׳' in r.stderr and '--grade-differs' in r.stderr, r.stderr)
+    g5x = one("insert into private.grades (school_id, label, school_year) values ('%s', 'כיתה ה', 2026) returning id" % school)
+    r = tool(['release', 'lvl_sample_unit1', '1', '--grade', g5x, '--opens', '2026-11-30'], E)
+    check('a grade label the tool cannot read as a number: refused, never let through (review of #247, S1)',
+          r.returncode != 0 and 'cannot be read as a grade number' in r.stderr, r.stderr)
+    g5old = one("insert into private.grades (school_id, label, school_year) values ('%s', 'ה׳', 2025) returning id" % school)
+    r = tool(['release', 'lvl_sample_unit1', '1', '--grade', g5old, '--opens', '2026-11-30'], E)
+    check("last year's grade 5: refused (the level's week is in the 2026 school year)", r.returncode != 0 and '2026 school year' in r.stderr, r.stderr)
     r = tool(['release', 'lvl_sample_unit1', '1', '--class', c5, '--opens', '2026-02-30', '--apply'], E)
     check('a day that does not exist: refused', r.returncode != 0 and 'not a day' in r.stderr, r.stderr)
     r = tool(rel + ['--apply'], E)
@@ -132,13 +139,13 @@ try:
 
     # ------------------------------------------------------------------ list
     esc = request(c5, status='new', note='see \x1b[2J\x1b]0;x\x07 the list')
-    db.admin(f"update private.content_requests set pages = 'p.1 ‮3 ​' where id = '{esc}'")
+    db.admin(f"update private.content_requests set pages = 'p.1 \u202e3 \u200b' where id = '{esc}'")
     r = tool(['list'], E)
     out = r.stdout
     check('list: the waiting request, the version, both releases with the grade next to the scope', r.returncode == 0 and esc in out
           and 'lvl_sample_unit1 v1  grade 5' in out and f'#{release_id}  lvl_sample_unit1 v1 (grade 5)  ->  class ה׳9 (grade ה׳, 2026)' in out
-          and 'grade ו׳ (2026)  from 2026-12-06  <- grade differs' in out, out + r.stderr)
-    check('no control or format character from the database reaches the terminal', not any(c in out for c in '\x1b\x07‮​'), repr(out[-400:]))
+          and 'grade ו׳ (2026)  from 2026-12-06  <- check: the level is for grade 5, the scope is grade ו׳' in out, out + r.stderr)
+    check('no control or format character from the database reaches the terminal', not any(c in out for c in '\x1b\x07\u202e\u200b'), repr(out[-400:]))
 
     # ------------------------------------------------------------------ withdraw
     r = tool(['withdraw', release_id], E)
@@ -153,12 +160,12 @@ try:
     # ------------------------------------------------------------------ decline and renew
     dec = request(c5, status='seen')
     db.admin(f"insert into private.content_request_files (request_id, n, type, bytes, path, checked) values ('{dec}', 2, 'image/png', 100, 'incoming/{dec}/2', false)")
-    for reason, what in [('', 'empty'), ('x' * 301, 'too long'), ('see https://example.invalid', 'a web address'), ('a‮b', 'a direction mark')]:
+    for reason, what in [('', 'empty'), ('x' * 301, 'too long'), ('see https://example.invalid', 'a web address'), ('a\u202eb', 'a direction mark')]:
         r = tool(['decline', dec, '--reason', reason, '--apply'], E)
         check(f'decline with a reason that is {what}: refused', r.returncode != 0 and 'the reason' in r.stderr, r.stderr)
     eq('the database refuses such a reason too (0020)',
-       [one(f"select private.request_set('{dec}', 'declined', {v}, null)->>'e'") for v in ["'a' || chr(27) || 'b'", "repeat('x', 301)", "' padded '"]],
-       ['input', 'input', 'input'])
+       [one(f"select private.request_set('{dec}', 'declined', {v}, null)->>'e'") for v in ["'a' || chr(27) || 'b'", "'a' || chr(8238) || 'b'", "repeat('x', 301)", "' padded '"]],
+       ['input', 'input', 'input', 'input'])
     r = tool(['decline', dec, '--reason', 'העמוד מכיל שם של ילד'], E)
     check('decline, dry run: writes nothing', r.returncode == 0 and 'dry run' in r.stdout
           and one(f"select status from private.content_requests where id = '{dec}'") == 'seen', r.stdout + r.stderr)
@@ -183,10 +190,85 @@ try:
     r = tool(['renew', ren, '--apply'], E)
     eq('renew --apply: back to new, the builder takes it again', (r.returncode, one(f"select status from private.content_requests where id = '{ren}'")), (0, 'new'))
 
+    # ------------------------------------------------------------------ a declined request stays closed (review of #247, S2)
+    dl = request(c5, status='seen')
+    tool(['add', level_file('lvl_declined_t.v1.json', id='lvl_declined_t'), '--request', dl, '--apply'], E)
+    tool(['decline', dl, '--reason', 'העמוד מכיל שם של ילד', '--apply'], E)
+    eq('its teacher neither previews nor confirms it',
+       (db.as_('authenticated', teacher, "select coalesce(public.teacher_level('lvl_declined_t', 1)::text, 'none')")[0][-1][0],
+        db.rpc(('authenticated', teacher), 'teacher_level_confirm', dict(p_id='lvl_declined_t', p_ver=1))[0]), ('none', {'ok': False, 'e': 'state'}))
+    db.admin("update private.content_level_versions set confirmed_at = now() where level_id = 'lvl_declined_t'")
+    r = tool(['release', 'lvl_declined_t', '1', '--class', c5, '--opens', '2026-11-30', '--apply'], E)
+    check('the tool refuses to release its level', r.returncode != 0 and 'its request was declined' in r.stderr, r.stderr)
+    eq('so does the database, and the request stays declined',
+       (json.loads(one(f"select private.level_release('lvl_declined_t', 1, 'class', '{c5}', '2026-11-30', null)::text")),
+        one(f"select status from private.content_requests where id = '{dl}'")), ({'ok': False, 'e': 'state'}, 'declined'))
+    eq('the database refuses the other invisible characters in a reason too: line separator, tag, variation selector, soft hyphen',
+       [one(f"select private.request_set('{fxx}', 'declined', {v}, null)->>'e'") for fxx in [request(c5)]
+        for v in ["'a' || chr(8232) || 'b'", "'a' || chr(917569) || 'b'", "'a' || chr(65039) || 'b'", "'a' || chr(173) || 'b'"]],
+       ['input'] * 4)
+
+    # ------------------------------------------------------------------ a level file that tries to drive the terminal (review of #247, S3)
+    evil = os.path.join(tmp, 'evil.json')
+    with open(SAMPLE, encoding='utf-8') as f:
+        lv = json.load(f)
+    lv['\x1b]0;PWN\x07\x1b[2J'] = 1
+    with open(evil, 'w', encoding='utf-8') as f:
+        json.dump(lv, f, ensure_ascii=False)
+    r = tool(['add', evil], E)
+    check("the checker's messages quote the file without its escape characters", r.returncode != 0 and 'is not a known key' in r.stderr
+          and '\x1b' not in r.stderr and '\x07' not in r.stderr, repr(r.stderr[:300]))
+
+    # ------------------------------------------------------------------ the teacher's side: confirmed, and a fix (0020)
+    T = ('authenticated', teacher)
+    stranger = one("insert into auth.users (email) values ('levels-s@test.invalid') returning id")
+    db.admin(f"insert into public.teachers values ('{stranger}', '{c6}')")
+    S = ('authenticated', stranger)
+    fx = request(c5, status='seen')
+    r = tool(['add', level_file('lvl_fix_test.v1.json', id='lvl_fix_test'), '--request', fx, '--apply'], E)
+    check('a level for the fix test', r.returncode == 0, r.stdout + r.stderr)
+    mine = lambda: next((x for x in db.rpc(T, 'my_requests')[0] if x['id'] == fx), None)
+    eq('my_requests at check: the newest version, not confirmed', mine()['level'], {'id': 'lvl_fix_test', 'ver': 1, 'confirmed': False})
+    fix = lambda who, ver, note: db.rpc(who, 'teacher_level_fix', dict(p_id='lvl_fix_test', p_ver=ver, p_note=note))
+    eq("another class's teacher cannot ask a fix", fix(S, 1, 'x')[0], {'ok': False, 'e': 'forbidden'})
+    check('the public key cannot call it', fix(('anon', None), 1, 'x')[1] is not None)
+    eq('a note that is empty, too long, with an escape, a direction mark or a web address: refused',
+       [fix(T, 1, n)[0].get('e') for n in ('', 'x' * 501, 'a\x1bb', 'a\u202eb', 'see https://example.invalid')], ['input'] * 5)
+    note = 'מילה 3: "goal" היא "שער", לא "מטרה"'
+    eq('her fix: ok', fix(T, 1, note)[0], {'ok': True})
+    eq('the request is back at new, her note kept as a fix event',
+       one(f"select r.status || '|' || (select message from private.content_request_events where request_id = r.id and status = 'fix') from private.content_requests r where r.id = '{fx}'"),
+       f'new|{note}')
+    eq('a second fix while it is not at check: refused', fix(T, 1, 'again')[0], {'ok': False, 'e': 'state'})
+    tok = 'builder-token-made-up-' + 'x' * 20
+    db.admin(f"update private.settings set builder_token_hash = encode(extensions.digest('{tok}', 'sha256'), 'hex')")
+    db.admin(f"update private.content_requests set status = 'cancelled' where status = 'new' and id <> '{fx}'")
+    nx = db.rpc(('anon', None), 'builder_next', dict(p_token=tok))[0]
+    eq('builder_next hands the builder her fix: the level, the version to fix, her note',
+       (nx['request']['id'], nx['request'].get('fix')), (fx, {'level': 'lvl_fix_test', 'ver': 1, 'note': note}))
+    r = tool(['add', level_file('lvl_fix_test.v2.json', id='lvl_fix_test', ver=2), '--request', fx, '--apply'], E)
+    eq('v2 added: back at check, the newest version shown', (r.returncode, mine()['status'], mine()['level']),
+       (0, 'check', {'id': 'lvl_fix_test', 'ver': 2, 'confirmed': False}))
+    db.admin(f"update private.content_requests set status = 'new' where id = '{fx}'")
+    eq('once a version came after her note, the builder no longer gets it as a fix',
+       db.rpc(('anon', None), 'builder_next', dict(p_token=tok))[0]['request'].get('fix'), None)
+    db.admin(f"update private.content_requests set status = 'check' where id = '{fx}'")
+    eq('a fix on an older version: refused', fix(T, 1, 'x')[0], {'ok': False, 'e': 'state'})
+    db.admin(f"insert into private.content_request_events (request_id, status, message) values ('{fx}', 'fix', 'see' || chr(27) || '[2J here')")
+    r = tool(['list'], E)
+    check('list: her fix note, as text only', r.returncode == 0 and 'her fix note: see?[2J here' in r.stdout and '\x1b' not in r.stdout, r.stdout[-600:])
+    eq('she confirms v2', db.rpc(T, 'teacher_level_confirm', dict(p_id='lvl_fix_test', p_ver=2))[0], {'ok': True})
+    eq('my_requests: confirmed, waiting for the release', mine()['level'], {'id': 'lvl_fix_test', 'ver': 2, 'confirmed': True})
+    eq('a fix after she confirmed: refused', fix(T, 2, 'x')[0], {'ok': False, 'e': 'state'})
+
     # ------------------------------------------------------------------ the password is never printed
     pw = 'made-up-password-' + 'q7'
     r = tool(['list'], {'WI_DATABASE_URL': f'postgresql://nosuchrole:{pw}@/{pg.DB}?host={db.sock}&port={db.port}'})
     check('a refused connection: says so, without the password', r.returncode != 0 and 'refused' in r.stderr and pw not in r.stdout + r.stderr, r.stderr)
+    for bad_url in [f'postgresql://postgres:Sec/{pw}@localhost/x', f'postgresql://postgres:Sec#{pw}@localhost/x']:
+        r = tool(['list'], {'WI_DATABASE_URL': bad_url})
+        check('an address the parser cannot read: says how to write it, and no piece of the password (review of #247, S4)',
+              r.returncode != 0 and 'cannot be read' in r.stderr and 'Sec' not in r.stdout + r.stderr and pw not in r.stdout + r.stderr, r.stderr)
 finally:
     db.stop()
 

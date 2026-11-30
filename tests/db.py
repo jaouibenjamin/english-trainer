@@ -137,7 +137,7 @@ def test_catalogue(db):
     eq('authenticated: may run exactly the listed functions', [r[0] for r in db.admin(fn % 'authenticated')],
        ['app.class_id', 'app.name_chars_ok', 'app.name_key', 'app.name_ok', 'app.obj', 'app.pupil_id', 'app.reads_class', 'app.reads_pupil', 'app.safe_int', 'app.shadow', 'app.teaches', 'app.teaches_pupil', 'app.week_start',
         'public.grade_board', 'public.level_items', 'public.my_levels', 'public.my_requests', 'public.my_scopes', 'public.ping', 'public.record_events',
-        'public.request_cancel', 'public.save_progress', 'public.teacher_delete_pupil', 'public.teacher_insights', 'public.teacher_level', 'public.teacher_level_confirm',
+        'public.request_cancel', 'public.save_progress', 'public.teacher_delete_pupil', 'public.teacher_insights', 'public.teacher_level', 'public.teacher_level_confirm', 'public.teacher_level_fix',
         'public.teacher_remove_pupil', 'public.teacher_removed', 'public.teacher_restore_pupil'])
     eq('row level security is on for every table in public and private',
        db.admin("""select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1228,7 +1228,7 @@ def test_content(db):
     req = (nx or {}).get('request') or {}
     check('builder_next: the oldest new request, marked seen; files by number, type, size and sha256 (no path); her grade, not her class or name',
           req.get('id') == rid and req.get('grade') == 'ק׳' and req.get('files') == [dict(n=1, type='application/pdf', bytes=200000, sha256=sha)]
-          and set(req) == {'id', 'subject', 'week', 'scope_kind', 'pages', 'note', 'grade', 'files'}
+          and set(req) == {'id', 'subject', 'week', 'scope_kind', 'pages', 'note', 'grade', 'files', 'fix'} and req['fix'] is None
           and db.one(f"select status from private.content_requests where id = '{rid}'") == 'seen', nx)
     eq('builder_next: a pupil cannot call it', db.rpc(KD3, 'builder_next', dict(p_token=tok))[1] is not None, True)
     rows, _ = db.psql(f"begin; delete from private.settings; set local role anon; select to_jsonb(public.builder_next('{'z' * 40}')); rollback;")
