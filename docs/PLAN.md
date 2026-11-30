@@ -31,6 +31,12 @@ names a phase or an item of it.
   a secret picture; teacher reset as the fallback. No email for pupils, ever. Kids do not sign in with Google.
 - **Teacher:** Google sign-in, sees only her class. Parents' accounts are a later, separate proposal.
 - **Not copying:** browser speech for content; stars only (we keep answers); email as a condition for children.
+- **Content engine** (2026-11-30): a teacher's weekly material becomes a level for her grade (`docs/CONTENT_ENGINE.md`);
+  built by our own team sessions (free, through the owner's plan), never the paid API. Scope: grades ד׳ to ו׳.
+- **Fractions learning history** (2026-11-30): yes, per skill (`m:<skill>`), behind its switch, starting on the QA
+  class; the live Sheet class untouched until he says "switch".
+- **Subject teachers** (2026-11-30): yes, they see insights for their own subject only (`docs/TEACHER_INSIGHTS.md`).
+- **Pupils signing in with Gmail** (2026-11-30): parked until the end; class code, name and pictures stay.
 
 ## Open decisions for the owner
 
