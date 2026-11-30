@@ -175,6 +175,15 @@ function worldIsland(i,next){if(!dsOn())return;const list=view.querySelector('.s
  if(AV&&AV.pathReady()){list.style.visibility='hidden';setTimeout(()=>{if(list.isConnected)list.style.visibility=''},300)}
  import('./avatar.js').then(m=>(AV=m,my===navId)&&V.name==='island'?m.islandPath(view,i,go,()=>my===navId&&V.name==='island'):null).catch(()=>{}).then(()=>preload(next))}
 
+/* Fraction Bay the same way (flag on only): its islands as the path on its own diorama (js/avatar.js mathPath, js/math.js
+   pathLevels: both newer than the last ship, read through the namespace with a fallback, tests/cache_mix.py), and its
+   map fetches that diorama ahead when the page is idle */
+function worldMath(id){const pl=typeof M.pathLevels==='function'?M.pathLevels:null;if(!dsOn()||!pl)return;const mi=pl(id),list=view.querySelector('.scr.island .lvlist');if(!mi||!list)return;const my=navId,live=()=>my===navId&&V.name==='misland';
+ import('./islandpath.js').then(p=>{if(live()&&typeof p.artOk==='function'&&p.artOk('math')){list.style.visibility='hidden';setTimeout(()=>{if(list.isConnected)list.style.visibility=''},300)}}).catch(()=>{});   // ready: no flash of the list first
+ import('./avatar.js').then(m=>{AV=m;if(live()&&typeof m.mathPath==='function')return m.mathPath(view,mi,go,live)}).catch(()=>{})}
+function mathWarm(){if(!dsOn())return;const my=navId,go_=()=>{if(my===navId)import('./islandpath.js').then(p=>{if(typeof p.warm==='function')p.warm('math')}).catch(()=>{})};
+ const idle=()=>(window.requestIdleCallback||(f=>setTimeout(f,200)))(go_);document.readyState==='complete'?setTimeout(idle,400):addEventListener('load',()=>setTimeout(idle,400),{once:true})}
+
 /* ---------- play + result ---------- */
 async function play(id,type){const i=isl(id),lv=i&&i.levels.find(l=>l[0]===type);if(!lv||!isOpen(i))return go('map');
  const my=navId;loader();const bg=LEVEL_INFO[type].bg||i.bg;await preload([BG(bg),...CORE]);if(my!==navId)return;
@@ -429,7 +438,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  if(API&&S.u&&n==='login')n='map';
  V={name:n||'title'};stage.dataset.scr=V.name;
  switch(V.name){case'map':map();break;case'island':island(a);break;case'play':play(a,b);break;case'collection':collection();break;case'settings':settings();break;
-  case'math':M.map();break;case'misland':M.island(a,go);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
+  case'math':M.map();mathWarm();break;case'misland':M.island(a,go);worldMath(a);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'mock':X.hub();break;case'mockrun':{const my=navId;X.run({go,live:()=>my===navId,setLevel:l=>{level=l}});break}case'mockprac':{const my=navId;X.prac(a,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'help':help();break;case'card':if(!cardOn())return go('settings');setBg('paper','center');cardScreen(top);break;
   /* extra practice games (js/extra.js): only on a device that was given the switch, only for an open island */

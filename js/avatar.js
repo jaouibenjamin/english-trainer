@@ -292,6 +292,15 @@ export async function islandPath(view,i,go,live=()=>true){
  if(!live()||!list.isConnected||!same(id)||typeof m.draw!=='function')return false;
  return m.draw({sec,list,i,go,live,id,me:id.key?mine(id):{av:null},el,pic})}
 
+/* a Fraction Bay island as the same path (its diorama and clips, docs/PATH_WALK.md); mi is js/math.js pathLevels() */
+export async function mathPath(view,mi,go,live=()=>true){
+ const id=await ident(),sec=view.querySelector('.scr.island'),list=sec&&sec.querySelector('.lvlist'),ok=()=>live()&&list.isConnected&&same(id);
+ if(!live()||!list||!same(id)||!mi)return;
+ const css=style();   // the Fraction Bay map has not loaded them (the English map has): the labels are measured once they are in
+ let m;try{m=await import('./islandpath.js')}catch(e){return false}
+ const kinds=m.KINDS??[],ar=typeof m.artReady==='function'?m.artReady:null;   // an older js/islandpath.js knows only English
+ if(!ok()||!kinds.includes('math')||!ar||!(await Promise.all([ar('math',ART_WAIT),css]))[0]||!ok())return false;
+ return m.draw({kind:'math',levels:mi.levels,sec,list,i:{id:mi.id},go,live,id,me:id.key?mine(id):{av:null},el,pic})}
 /* ---------- the character picker: choose, and it is kept ---------- */
 export async function picker(view,go,live=()=>true){
  const id=await ident();
