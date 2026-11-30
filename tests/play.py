@@ -169,8 +169,10 @@ async def play_sling(pg, wrong_first=False, use_hint=False, tag=None):
         if wrong_first and not miss_done and st['bad']:
             tx, ty = st['bad']; miss_done = True
         vy = -15.0
-        a, b, c = .5 * G, vy, geo['AY'] - ty
-        t = (-b - math.sqrt(b * b - 4 * a * c)) / (2 * a)       # first time the ball is at the balloon's height
+        # a longer pull when the balloon is higher (the new look's shorter sign lifts the balloons: docs/UI_AUDIT.md
+        # part 2), never more than the slingshot's longest pull (T.maxPull, 112 px)
+        while vy * vy - 2 * G * (geo['AY'] - vy / K - ty) < 0 and vy > -K * 112:
+            vy -= .25
         dy = -vy / K                                            # the ball is released from the pulled-back position
         a, b, c = .5 * G, vy, geo['AY'] + dy - ty
         t = (-b - math.sqrt(b * b - 4 * a * c)) / (2 * a)

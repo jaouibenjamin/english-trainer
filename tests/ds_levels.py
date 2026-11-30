@@ -39,7 +39,7 @@ LOOK = """(kind)=>{const r=e=>e&&e.getBoundingClientRect(),cs=(e,p)=>getComputed
   words:[...document.querySelectorAll('.hud small')].filter(s=>cs(s).display!=='none').length,
   names:[...document.querySelectorAll('.hud [data-a]')].map(b=>b.getAttribute('aria-label'))};
  if(kind==='listen'){const b=document.querySelector('.bub');o.piece={round:cs(b).borderRadius,rim:cs(b).borderTopColor,img:cs(b).backgroundImage.includes('bubble_')}}
- if(kind==='bridge'){const p=document.querySelector('.bank .pl');o.piece={tile:cs(p,'::after').transform,content:cs(p,'::after').content,bg:cs(p).backgroundImage,up:cs(p).transform}}
+ if(kind==='bridge'){const p=document.querySelector('.bank .pl'),ci=document.querySelector('.capi'),bg=document.querySelector('#bg .bgl.on');o.piece={capi:ci?cs(ci).stroke:'(no I in this sentence)',seam:cs(bg).backgroundColor,tile:cs(p,'::after').transform,content:cs(p,'::after').content,bg:cs(p).backgroundImage,up:cs(p).transform}}
  if(kind==='read'){const s=document.querySelector('.scrollp');o.piece={bg:cs(s).backgroundImage,edge:cs(s).borderTopColor}}
  return o}"""
 
@@ -86,6 +86,7 @@ async def main():
                         check(f'[{tag}] listen: the bubbles are round glass orbs with an aqua rim (no bubble picture)', p['round'] == '50%' and p['rim'] == 'rgb(46, 230, 197)' and not p['img'], p)
                     if kind == 'bridge':
                         check(f'[{tag}] bridge: the tiles are slanted white tiles, the words upright (no plank picture)', p['tile'].startswith('matrix(1, 0, -0.21') and p['bg'] == 'none' and p['up'] == 'none', p)
+                        check(f'[{tag}] bridge: the drawn "I" in the tiles\' navy (not brown), and the picture\'s own top colour behind it (no seam)', p['capi'] in ('rgb(11, 30, 63)', '(no I in this sentence)') and p['seam'] == 'rgb(0, 13, 36)', p)
                     if kind == 'read':
                         check(f'[{tag}] read: the story on a dark panel with a gold edge (no parchment)', p['bg'] == 'none' and p['edge'] == 'rgb(255, 210, 63)', p)
                     if SHOTS:
@@ -105,6 +106,21 @@ async def main():
                 check(f'[{tag}] not one old level picture asked for (daytime beaches, old crab, balloons, fork, planks, scroll)', not old, old[:6])
                 check(f'[{tag}] css/ds-levels.css fetched once, from the island on', len([x for x in hits if 'ds-levels.css' in x]) == 1)
                 check(f'[{tag}] no page error', not errs, errs[:3])
+                await c.close()
+
+            # the slingshot on the larger phones (review of #220): the balloons sit higher with the new look's shorter sign;
+            # the top balloon is reached with a pull well short of the longest (the ball counts as a hit within R + its
+            # radius + the hit pad), and the level is played to its result
+            for w, h in ((412, 915), (430, 932)):
+                hits, errs = [], []
+                c, pg = await page(b, w, h, '?ds=1', hits, errs)
+                await pg.evaluate("location.hash='play/1/sling'"); await P.lv(pg, 'sling'); await pg.wait_for_timeout(800)
+                m = await pg.evaluate("(()=>{const L=window.__lv,g=L.geom();return {AY:g.AY,R:g.R,top:Math.min(...L.g.bub.map(b=>b.y)),K:L.K,G:L.G}})()")
+                reach = m['top'] + m['R'] + 16 + 12
+                need = next((p for p in range(16, 113) if (p * m['K']) ** 2 / (2 * m['G']) >= m['AY'] + p - reach), None)
+                check(f'[{w}x{h}] the slingshot: the top balloon is reached with a pull of {need} px, at most 80% of the longest (112 px)', need is not None and need <= 90, m)
+                check(f'[{w}x{h}] the slingshot played to its result', await P.play_sling(pg))
+                check(f'[{w}x{h}] the slingshot: no page error', not errs, errs[:3])
                 await c.close()
 
             # the prizes: a ball won by a level's stars, and the collection (docs/UI_AUDIT.md part 2)

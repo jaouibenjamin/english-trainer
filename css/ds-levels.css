@@ -5,6 +5,7 @@
 
 /* the stage: the night picture, navy above a shorter one (the bridge: its cliffs at the bottom edge) */
 html.ds #stage:is([data-scr=play],[data-scr=mplay],[data-scr=result]) :is(#bg,#bg .bgl){background-color:#0B1E3F}
+html.ds #stage:is([data-scr=play],[data-scr=result]) #bg .bgl[data-pos=bridge]{background-color:#000D24}   /* the bridge picture's own top colour: no seam where it ends (review of #220) */
 
 /* ---- the HUD, in the shared header's family: the round back at the inline start (the right), the round hint at the
    inline end, the stars as the hub's chip, the progress as take 4's dots. The small words under the buttons go (each
@@ -34,6 +35,7 @@ html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f){background:none!important;col
 html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f)::after{content:"";position:absolute;inset:3px 2px;z-index:-1;transform:skewX(-12deg);border-radius:5px;
  background:linear-gradient(#FFFFFF,#D9E6F7);box-shadow:inset 0 0 0 2px var(--wi-navy-900),0 3px 0 var(--wi-navy-900)}
 html.ds #stage[data-scr=play] .lv .slot.f::after{background:linear-gradient(#FFE58A,#FFC21F)}
+html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f) .capi{stroke:var(--wi-navy-900)}html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f) .punct small{color:var(--wi-navy-900)}   /* the drawn "I" and the full stop's label in the tiles' navy, like every word */
 html.ds #stage[data-scr=play] .lv .slot:not(.f){border-color:rgba(255,255,255,.55);background:rgba(11,30,63,.45)}
 
 /* ---- read: the story on the shared dark glass panel with a gold edge, in place of the parchment ---- */
