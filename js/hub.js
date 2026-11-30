@@ -1,7 +1,7 @@
 /* The home hub, take 4 (the owner's pick of 29.11: docs/mock/hub2.html, the designer's notes in PR #179): the pupil's
-   character fills the screen, and what can be played is laid over it: the status strip, today's focus, a side column
-   (the mock exam, Beach Run), two slanted banners (English, Fraction Bay) with the round "ממשיכים" between them, and a
-   bar of slanted tiles. Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
+   character fills the screen, and what can be played is laid over it: the status strip, today's focus, four slanted
+   banners (English and Fraction Bay; under them, compact, Science and Language locked, "בקרוב"; docs/mock/hub4.html),
+   the round "ממשיכים" on their seam, and a bar of slanted tiles. The side column (the mock exam, Beach Run) is off for now (SIDE below). Behind two flags: the new look (?ds=1, js/dsflag.js) and the hub (?hub=1, js/main.js hubOn).
    main.js loads this file only when both are on; with either off nothing of it is fetched.
 
    It draws only: every button leads to a screen the game already has, through main.js's go() (or run.html for Beach
@@ -9,7 +9,13 @@
    pictures. The character, the level, the energy and today's focus come from js/avatar.js, read through its
    namespace: a phone that still holds an older avatar.js (without hubInfo) shows Pitzi and the stars only
    (tests/cache_mix.py). */
+import {toast} from './ui.js';
 const A='assets/al/';
+/* the owner (29.11, evening): the side column with the mock exam and Beach Run is off for now; true brings it back. Their
+   screens and addresses stay (#mock, run.html) */
+const SIDE=false;
+/* the subjects still to come: a locked banner each, a tap says so and goes nowhere */
+const SOON_LINE='בקרוב! עוד מעט נפתח כאן אי חדש';
 const SEA=A+'bg/sea.hf_20261124_210013_f6e9010a-f742-47cc-a849-a034fbb86389.webp';
 const PIC={en:A+'map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp',
  math:A+'map/island-math.hf_20261124_204628_e048bc28-1511-4e08-9368-35d100bbc03d.webp',
@@ -44,6 +50,7 @@ function css(){if(document.querySelector('link[href="css/hub.css"]'))return;cons
 /* the hub's own art (the designer's, #182; assets/al/sources.tsv): the two banners and the bar's tiles */
 const HA=A+'hub/',TJ='.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp';
 const ART4={en:HA+'ban-en.hf_20261129_145613_57e6aa44-3917-4277-ba44-88ece6208bbb.webp',math:HA+'ban-math.hf_20261129_145612_b3a91a72-7e71-47fa-88a8-f7487669be24.webp',
+ sci:HA+'ban-science.hf_20261129_215633_0870adce-6f57-4f37-9003-ed24d2a2fdaa.webp',lang:HA+'ban-language.hf_20261129_215632_e997badf-a3c9-4cf3-b847-14349ae3c1e4.webp',
  board:HA+'tab-board'+TJ,chars:HA+'tab-characters'+TJ,coll:HA+'tab-collection'+TJ,home:HA+'tab-home'+TJ,set:HA+'tab-settings'+TJ};
 /* the two faded figures beside the hero: other characters, never the pupil's own */
 const GHOSTS=['fox','boy-blond','girl-curls','cat'];
@@ -72,17 +79,20 @@ export async function draw(view,c){
  const btn=(cls,to,label)=>{const b=el('button',cls);b.type='button';b.dataset.hubTo=to;if(label)b.setAttribute('aria-label',label);return b};
  const ol=t=>el('span','hub__ol',t);   // the outlined lettering of the mock
 
- /* the side column: the mock exam, Beach Run */
- const side=el('div','hub__side');
- const sm=btn('hub__sd hub__sd--mock','mock');sm.append(img(PIC.mock,'hub__sdi'),ol('מבחן דמו'));if(c.mock)sm.appendChild(el('small','hub__sds',c.mock));
- const sr=btn('hub__sd hub__sd--run','run');sr.append(img(PIC.pitzi,'hub__sdi'),ol('ריצת החוף'));
- side.append(sm,sr);sec.appendChild(side);
+ /* the side column: the mock exam, Beach Run (off for now, SIDE) */
+ if(SIDE){const side=el('div','hub__side');
+  const sm=btn('hub__sd hub__sd--mock','mock');sm.append(img(PIC.mock,'hub__sdi'),ol('מבחן דמו'));if(c.mock)sm.appendChild(el('small','hub__sds',c.mock));
+  const sr=btn('hub__sd hub__sd--run','run');sr.append(img(PIC.pitzi,'hub__sdi'),ol('ריצת החוף'));
+  side.append(sm,sr);sec.appendChild(side)}
 
- /* the two banners and the round "ממשיכים" between them */
- const big=el('div','hub__big');
+ /* the four banners, from the right: English, Fraction Bay; under them Science, Language (compact); the round
+    "ממשיכים" on the seam above. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
+ const big=el('div','hub__big hub__big--4'),big2=el('div','hub__big2');
  const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
  const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
- big.append(bE,bM);sec.appendChild(big);
+ const soon=(k,he)=>{const b=el('button','hub__ban hub__ban--soon hub__ban--'+k);b.type='button';b.dataset.hubSoon=k;b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',he+' · בקרוב');
+  if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(el('span','hub__soon','בקרוב'),ol(he));return b};
+ big.append(bE,bM);big2.append(soon('sci','מדעים'),soon('lang','שפה'));sec.append(big,big2);
  const goB=btn('hub__go',c.cont?c.cont.to:'map','ממשיכים · '+(c.cont?c.cont.he:'אנגלית'));goB.append(el('i',null,'▶'),el('span',null,'ממשיכים'));sec.appendChild(goB);
 
  /* the bar, from the right: לוח (only a signed-in pupil has a class board), דמויות, בית (here, gold), אוסף, הגדרות */
@@ -95,7 +105,8 @@ export async function draw(view,c){
  /* the tapped piece "opens" (a little larger and brighter for 120 ms) before the move, so the tap is felt
     (docs/UI_AUDIT.md); at once with reduced motion or calm mode. One tap only: a second one in those 120 ms is ignored */
  let opening=false;
- sec.addEventListener('click',e=>{const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b)||opening)return;const to=b.dataset.hubTo;
+ sec.addEventListener('click',e=>{const s=e.target.closest('[data-hub-soon]');if(s&&sec.contains(s)){toast(SOON_LINE,2600);s.classList.remove('hub--shake');void s.offsetWidth;s.classList.add('hub--shake');return}
+  const b=e.target.closest('[data-hub-to]');if(!b||!sec.contains(b)||opening)return;const to=b.dataset.hubTo;
   const go=()=>{if(to==='run'){location.href='run.html';return}c.go(to)};
   if(still()==='motion'||still()==='calm')return go();
   opening=true;b.classList.add('hub--tap');setTimeout(()=>{opening=false;if(sec.isConnected)go()},120)});
