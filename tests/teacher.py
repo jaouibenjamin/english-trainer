@@ -30,6 +30,18 @@ ROWS = {'teacher_view': [dict(pupil_id=P1, class_id=C1, display_name='פלוני
         'classes': [dict(id=C1, name='ה׳1')],
         'teacher_items': [dict(item_key='hobby', tries=9, wrong=6, error_pct=67), dict(item_key='kick', tries=5, wrong=1, error_pct=20)],
         'backend_health': [dict(warn=True, resets_day=2, resets_cap=15)]}
+# teacher_insights (migration 0016), as the database returns it: one row per pupil and topic. part-1: two pupils who could
+# use more practice (one of them getting stronger, one with an HTML name), one fine; part-2: worth a lesson; a status the
+# page does not know is shown as "not enough practice yet"
+INS_ROWS = [dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='part-1', status='more', n=10, right_first=5, stronger=True, items=['hobby', 'kick'], lesson=False),
+            dict(class_id=C1, pupil_id=P2, display_name=EVIL, skill='part-1', status='more', n=12, right_first=6, stronger=False, items=[EVIL], lesson=False),
+            dict(class_id=C1, pupil_id=P3, display_name='אלמוני', skill='part-1', status='fine', n=10, right_first=6, stronger=True, items=[], lesson=False),
+            dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='part-2', status='more', n=9, right_first=3, stronger=False, items=['goal'], lesson=True),
+            dict(class_id=C1, pupil_id=P2, display_name=EVIL, skill='part-2', status='more', n=8, right_first=2, stronger=False, items=['song'], lesson=True),
+            dict(class_id=C1, pupil_id=P3, display_name='אלמוני', skill='part-2', status='more', n=8, right_first=4, stronger=False, items=['kick'], lesson=True),
+            dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='part-3', status='weird', n=2, right_first=1, stronger=False, items=[], lesson=False),
+            dict(class_id=C1, pupil_id=P2, display_name=EVIL, skill='part-3', status='unknown', n=0, right_first=0, stronger=False, items=[], lesson=False),
+            dict(class_id=C1, pupil_id=P3, display_name='אלמוני', skill='part-3', status='fine', n=9, right_first=9, stronger=False, items=[], lesson=False)]
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type, prefer', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS'}
 
 
@@ -96,6 +108,10 @@ def standin(log, st):
         view = st.setdefault('view', [dict(x) for x in ROWS['teacher_view']]); gone = st.setdefault('gone', [])
         if u.path == '/rest/v1/teacher_view':
             return await r.fulfill(status=200, headers=CORS, json=view)
+        if u.path == '/rest/v1/rpc/teacher_insights':
+            if st.get('ins_fail'):
+                return await r.fulfill(status=500, headers=CORS, json={'message': 'boom'})
+            return await r.fulfill(status=200, headers=CORS, json=INS_ROWS)
         if u.path == '/rest/v1/rpc/teacher_removed':
             return await r.fulfill(status=200, headers=CORS, json=gone)
         if u.path in ('/rest/v1/rpc/teacher_remove_pupil', '/rest/v1/rpc/teacher_restore_pupil', '/rest/v1/rpc/teacher_delete_pupil'):
@@ -233,6 +249,74 @@ async def sleeping_laptop(b, w, h, tag):
     await pg.clock.run_for(31 * 60000); await pg.wait_for_timeout(300)
     check(f'[{tag}] 31 minutes awake with nobody at the keyboard: signed out, nothing of her class on the screen',
           await pg.is_visible('#in') and await pg.locator('#class tbody tr').count() == 0 and any(x['path'] == '/auth/v1/logout?scope=local' for x in log[n:]), [x['path'] for x in log[n:]][-3:])
+    await c.close()
+
+
+async def insights(b, w, h, tag):
+    """"מה כדאי לחזק" behind ?ins=1 (docs/TEACHER_INSIGHTS.md, slice 1): asked only when the tab is opened, with her token,
+    by POST; counts only on the class view, names inside an opened row (alphabetical, as text), the pupil's page in words,
+    the window picker, no ranking words, emptied at sign-out; and with ?ins=0 no tab and no call"""
+    log, errs, st = [], [], {}
+    c = await b.new_context(viewport={'width': w, 'height': h}, bypass_csp=True)
+    await c.route('**/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=f"window.API_URL='';window.BACKEND={{url:'{SB}',key:'{KEY}'}};"))
+    await c.route(SB + '/**', standin(log, st))
+    pg = await c.new_page()
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    calls = lambda n: [dict(x, body=json.loads(x['body'] or 'null')) for x in log[n:] if x['path'] == '/rest/v1/rpc/teacher_insights']
+    await pg.goto(PAGE + '?tsb=1&ins=1'); await pg.wait_for_selector('#in:not([hidden])'); await pg.click('#in')
+    await pg.wait_for_selector('#class tbody tr'); await drawn(pg)
+    check(f'[{tag}] insights: the two tabs show, the class is in front, and nothing was asked about insights yet',
+          await pg.is_visible('#tabs') and await pg.is_hidden('#ins') and await pg.is_visible('#class') and not calls(0))
+    n = len(log)
+    await pg.click('#tab-ins'); await pg.wait_for_selector('#ins details.topic')
+    got = calls(n)
+    check(f'[{tag}] insights: one call, POST with her token, English and 14 days', len(got) == 1 and got[0]['method'] == 'POST' and got[0]['auth'].startswith('Bearer acc-')
+          and got[0]['body'] == dict(p_subject='en', p_days=14), got)
+    check(f'[{tag}] insights: the class table and the hard words step aside', await pg.is_hidden('#class') and await pg.is_hidden('#hard') and await pg.is_visible('#ins'))
+    summ = await pg.eval_on_selector_all('#ins details.topic > summary', 'e=>e.map(x=>[...x.children].map(c=>c.matches(".counts")?[...c.children].map(y=>y.textContent).join(" · "):c.textContent).join(" "))')
+    check(f'[{tag}] insights: the topics, most to strengthen first; counts only; "worth a lesson" on part 2; an unknown status counted as not enough yet',
+          len(summ) == 3 and summ[0].startswith('חלק 2') and 'כדאי לחזק: 3' in summ[0] and 'כדאי לחזור על זה בכיתה' in summ[0]
+          and summ[1].startswith('חלק 1') and 'כדאי לחזק: 2 · בדרך הנכונה: 1 · עוד אין מספיק תרגול כדי לדעת: 0' in summ[1] and 'כדאי לחזור' not in summ[1]
+          and summ[2].startswith('חלק 3') and 'עוד אין מספיק תרגול כדי לדעת: 2' in summ[2], summ)
+    shown = await pg.inner_text('#ins')
+    check(f'[{tag}] insights: no pupil name on the class view until a row is opened', 'פלונית' not in shown and 'אלמוני' not in shown, shown[:300])
+    check(f'[{tag}] insights: the line under the tab', 'תמונה של התרגול במשחק, לא ציון. ילד שתרגל מעט עוד לא נמדד.' in shown)
+    await pg.click('#ins details.topic:nth-of-type(2) > summary')
+    li = await pg.eval_on_selector_all('#ins details.topic:nth-of-type(2) .ins-pupils > li', 'e=>e.map(x=>x.textContent)')
+    check(f'[{tag}] an opened row: the pupils to strengthen, alphabetical, each with the words that kept going wrong; "getting stronger" where it applies',
+          len(li) == 2 and sorted(li) == li and any(x.startswith('פלונית') and 'hobby, kick' in x and 'מתחזק/ת' in x for x in li) and any(x.startswith(EVIL) for x in li), li)
+    check(f'[{tag}] an opened row: a fine pupil who is getting stronger is named under "מתחזקים"', 'מתחזקים: אלמוני' in await pg.inner_text('#ins details.topic:nth-of-type(2)'))
+    check(f'[{tag}] an opened row: the words are left to right', await pg.eval_on_selector('#ins details.topic:nth-of-type(2) .en', 'e=>getComputedStyle(e).direction') == 'ltr')
+    check(f'[{tag}] insights: an HTML name or word is text, nothing made of it, nothing ran', await pg.evaluate('window.__pwned') is None and await pg.locator('#ins img').count() == 0)
+    await pg.click('#ins details.by-pupil > summary')
+    pp = await pg.eval_on_selector_all('#ins details.by-pupil .ins-pupils > li', 'e=>e.map(x=>x.textContent)')
+    check(f'[{tag}] a pupil\'s page: her topics in words, "x מתוך y" where she practised, none for 0 answers',
+          len(pp) == 3 and any(x.startswith('פלונית') and 'חלק 1: כדאי לחזק (5 מתוך 10 נכונות בניסיון הראשון)' in x and 'חלק 3: עוד אין מספיק תרגול כדי לדעת (1 מתוך 2' in x for x in pp)
+          and any('חלק 3: עוד אין מספיק תרגול כדי לדעת' in x and 'מתוך 0' not in x for x in pp if x.startswith(EVIL)), pp)
+    text = await pg.inner_text('#ins')
+    check(f'[{tag}] insights: no grade, rank, percentage or weak/failed word', not any(wd in text for wd in ('חלש', 'נכשל', 'ציון:', 'מקום', '%')), text[:300])
+    await P.shot(pg, f'teacher-insights-{tag}')
+    n = len(log)
+    await pg.click('#ins .days button[data-days="7"]'); await pg.wait_for_function("document.querySelector('#ins').dataset.busy !== '1'")
+    check(f'[{tag}] the window: a week asks again with 7 days, and the button says so', [x['body'] for x in calls(n)] == [dict(p_subject='en', p_days=7)]
+          and await pg.get_attribute('#ins .days button[data-days="7"]', 'aria-pressed') == 'true' and await pg.get_attribute('#ins .days button[data-days="14"]', 'aria-pressed') == 'false')
+    st['ins_fail'] = True
+    await pg.click('#ins .days button[data-days="28"]'); await pg.wait_for_function("document.querySelector('#ins-load').textContent === 'לא הצלחנו לטעון. נסו שוב.'")
+    check(f'[{tag}] a server error: a plain line, nothing old left on the screen', await pg.locator('#ins details').count() == 0)
+    st['ins_fail'] = False
+    await pg.click('#tab-class')
+    check(f'[{tag}] back to the class: the table again, insights hidden', await pg.is_visible('#class') and await pg.is_hidden('#ins'))
+    await pg.click('#tab-ins'); await pg.wait_for_selector('#ins details.topic')
+    await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])')
+    check(f'[{tag}] sign-out: nothing of the insights left in the page', await pg.locator('#ins-body *').count() == 0 and await pg.is_hidden('#screen'))
+    n = len(log)
+    await pg.goto(PAGE + '?tsb=1&ins=0'); await pg.wait_for_selector('#in:not([hidden])'); await pg.click('#in')
+    await pg.wait_for_selector('#class tbody tr'); await drawn(pg); await pg.wait_for_timeout(200)
+    check(f'[{tag}] ?ins=0: no tab, no insights call, and the switch is gone from storage',
+          await pg.is_hidden('#tabs') and not calls(n) and json.loads(await pg.evaluate('JSON.stringify(Object.keys(localStorage))')) == ['wi_tsb'])
+    errs = [e for e in errs if 'status of 500' not in e]
+    check(f'[{tag}] insights: no error in the console', not errs, errs[:3])
     await c.close()
 
 
@@ -419,6 +503,8 @@ async def main():
             b = await p.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP abcdefghijklmnop.supabase.co ~NOTFOUND'], ignore_default_args=['--disable-back-forward-cache'])
             await run(b, 390, 844, 'phone')
             await run(b, 1366, 768, 'laptop')
+            await insights(b, 390, 844, 'phone')
+            await insights(b, 1366, 768, 'laptop')
             await b.close()
     finally:
         for x in procs: x.terminate()

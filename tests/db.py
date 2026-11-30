@@ -132,7 +132,7 @@ def test_catalogue(db):
     eq('authenticated: no right on any sequence', db.admin(seq % 'authenticated'), [])
     eq('authenticated: may run exactly the listed functions', [r[0] for r in db.admin(fn % 'authenticated')],
        ['app.class_id', 'app.name_chars_ok', 'app.name_key', 'app.name_ok', 'app.obj', 'app.pupil_id', 'app.reads_class', 'app.reads_pupil', 'app.safe_int', 'app.shadow', 'app.teaches', 'app.teaches_pupil', 'app.week_start',
-        'public.grade_board', 'public.ping', 'public.record_events', 'public.save_progress', 'public.teacher_delete_pupil', 'public.teacher_remove_pupil',
+        'public.grade_board', 'public.ping', 'public.record_events', 'public.save_progress', 'public.teacher_delete_pupil', 'public.teacher_insights', 'public.teacher_remove_pupil',
         'public.teacher_removed', 'public.teacher_restore_pupil'])
     eq('row level security is on for every table in public and private',
        db.admin("""select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -994,13 +994,137 @@ def test_grades(db):
     eq('a real class named "removed" does not stop a removal: the hidden class is made as limbo', [err, (v or {}).get('ok')], [None, True])
 
 
+def test_insights(db):
+    """Teacher insights, slice 1 (docs/TEACHER_INSIGHTS.md; migration 0016): who reads it, and each threshold at its edge.
+    A class of its own (C3, teacher T3), invented names, answers placed by day so every rule is hit exactly."""
+    print('\n== teacher insights: her classes only; the thresholds at their edges ==')
+    C3, T3, LB = U(0xC3), U(0x73), U(0xCB)
+    T = ('authenticated', T3)
+    P = {k: U(0xE00 + i) for i, k in enumerate(['ok', 'low', 'p60', 'rep3', 'rep2', 'few', 'items', 'day', 'none', 'min', 'str', 'nostr', 'thin', 'raw', 'raw2', 'gone', 'lb'])}
+    NM = dict(ok='אורי', low='בר', p60='גלי', rep3='דור', rep2='הדר', few='ורד', items='זיו', day='חן', none='טליה', min='יעל', str='כרמל',
+              nostr='ליאור', thin='מור', raw='נגה', raw2='סהר', gone='עדי', lb='פז')
+    sql = [f"insert into auth.users (id, email) values ('{T3}', '{T3}@test.invalid');",
+           f"insert into public.classes (id, name, grade, name_form) values ('{C3}', 'test class 3', '5', 'first');",
+           f"insert into public.classes (id, name, grade, name_form, kind) values ('{LB}', 'removed', '5', 'first', 'limbo');",
+           f"insert into public.teachers values ('{T3}', '{C3}'), ('{T3}', '{LB}');",   # even a teacher row on a limbo class reads nothing there
+           "insert into public.items (game, item_key, skill) values " + ', '.join(f"('en', 'i{t}_{i}', 'part-{t}')" for t in (1, 2) for i in range(10)) + ';']
+    for k, p in P.items():
+        sql.append(f"insert into public.pupils (id, class_id, display_name) values ('{p}', '{LB if k == 'lb' else C3}', '{NM[k]}');")
+    D = lambda ago: f"((now() at time zone 'Asia/Jerusalem')::date - {ago})"
+    item = lambda key: f"(select id from public.items where game = 'en' and item_key = '{key}')"
+    def daily(k, ago, key, tries, rf):
+        sql.append(f"insert into public.answer_daily (pupil_id, day, item_id, tries, correct, first_try) values ('{P[k]}', {D(ago)}, {item(key)}, {tries}, {rf}, {rf});")
+    def raw(k, ago, key, n, rf):
+        for i in range(n):
+            sql.append(f"insert into public.answers (pupil_id, item_id, correct, first_try, at) values ('{P[k]}', {item(key)}, {str(i < rf).lower()}, {str(i < rf).lower()}, "
+                       f"(({D(ago)})::timestamp + interval '12 hours' + interval '{i} minutes') at time zone 'Asia/Jerusalem');")
+    for i in range(5):                                   # 10 answers, 5 words, 2 days, all right: fine
+        daily('ok', 1, f'i1_{i}', 1, 1); daily('ok', 2, f'i1_{i}', 1, 1)
+    daily('ok', 20, 'i1_9', 5, 0)                         # outside 14 days, inside 28
+    for i in range(5):                                   # 5 of 10 right: could use more practice
+        daily('low', 1, f'i1_{i}', 1, 1); daily('low', 2, f'i1_{i}', 1, 0)
+    for i in range(5):                                   # 6 of 10, exactly 60%: fine (the rule is "under 60%")
+        daily('p60', 1, f'i1_{i}', 1, 1); daily('p60', 2, f'i1_{i}', 1, 1 if i == 0 else 0)
+    for i in range(3):                                   # 80%, but 3 words wrong on 2 days: could use more practice
+        daily('rep3', 1, f'i1_{i}', 1, 0); daily('rep3', 2, f'i1_{i}', 1, 0)
+    for i in range(3, 9):
+        daily('rep3', 1, f'i1_{i}', 2, 2); daily('rep3', 2, f'i1_{i}', 2, 2)
+    for i in range(2):                                   # 80% and only 2 such words: fine
+        daily('rep2', 1, f'i1_{i}', 1, 0); daily('rep2', 2, f'i1_{i}', 1, 0)
+    for i in range(2, 6):
+        daily('rep2', 1, f'i1_{i}', 2, 2); daily('rep2', 2, f'i1_{i}', 2, 2)
+    for i in range(4):                                   # 7 answers: not enough yet, however many wrong
+        daily('few', 1, f'i1_{i}', 1, 0); daily('few', 2, f'i1_{i}', 1, 0) if i < 3 else None
+    for i in range(3):                                   # 8 answers on 3 words: not enough yet
+        daily('items', 1, f'i1_{i}', 2 if i == 0 else 1, 0); daily('items', 2, f'i1_{i}', 2 if i == 1 else 1, 0)
+    for i in range(4):                                   # 8 answers on one day: not enough yet
+        daily('day', 1, f'i1_{i}', 2, 0)
+    for i in range(4):                                   # exactly 8 answers, 4 words, 2 days, all wrong: enough, more practice
+        daily('min', 1, f'i1_{i}', 1, 0); daily('min', 2, f'i1_{i}', 1, 0)
+    for i in range(5):                                   # part 2: the older half 10 of 20, the newer 13 of 20 (+15 exactly): stronger
+        daily('str', 10, f'i2_{i}', 4, 2); daily('str', 2, f'i2_{i}', 4, 3 if i < 3 else 2)
+        daily('nostr', 10, f'i2_{i}', 4, 2); daily('nostr', 2, f'i2_{i}', 4, 3 if i < 2 else 2)   # 12 of 20 (+10): not
+        daily('thin', 2, f'i2_{i}', 4, 4)                # the newer half all right, but 3 answers in the older: not shown
+    daily('thin', 10, 'i2_0', 3, 0)
+    raw('raw', 3, 'i2_0', 6, 3); daily('raw', 3, 'i2_0', 4, 2)     # 6 raw rows and 4 rolled up on the same day and word
+    raw('raw2', 20, 'i2_1', 6, 6)                                  # 20 days ago, raw
+    daily('gone', 1, 'i1_0', 8, 0); daily('gone', 2, 'i1_1', 8, 0)
+    daily('lb', 1, 'i1_0', 8, 0); daily('lb', 2, 'i1_1', 8, 0)
+    db.admin('\n'.join(sql))
+
+    def ins(who, subject='en', days=14):
+        return db._json(who, f"select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights({db.lit(subject)}, {db.lit(days)}) t")
+    def by(rows):
+        return {(r['display_name'], r['skill']): r for r in rows}
+
+    # ---- who reads it
+    denied('anon: teacher_insights refused', ins(ANON))
+    rows, err = ins(T)
+    check('teacher 3 reads insights: her class only', err is None and rows and {r['class_id'] for r in rows} == {C3}, err or rows[:2])
+    for who, label in [(TEACHER1, 'teacher 1 (another class)'), (TEACHER2, 'teacher 2 (another class)')]:
+        r1, e1 = ins(who)
+        check(f'{label}: nothing of class 3', e1 is None and all(r['class_id'] != C3 for r in r1), e1 or r1[:2])
+    rows_n("a pupil's session: no row", ins(kid('A')), 0)
+    rows_n('a user who teaches nothing: no row', ins(NOBODY), 0)
+    rows_n('a subject the function does not know: no row, no error', ins(T, 'math'), 0)
+    rows_n('a window that is not 7, 14 or 28: no row', ins(T, 'en', 15), 0)
+    rows_n('no window at all: no row', ins(T, 'en', None), 0)
+    check('a pupil in a limbo class, even one with a teacher row: absent', all(r['pupil_id'] != P['lb'] for r in rows))
+
+    # ---- the rules
+    g = by(rows)
+    st = lambda k, part=1: g[(NM[k], f'part-{part}')]['status']
+    eq('status by the rules (part 1): fine, under 60%, exactly 60%, 3 repeating words, 2, 7 answers, 3 words, 1 day, no answers, the minimum',
+       [st(k) for k in ('ok', 'low', 'p60', 'rep3', 'rep2', 'few', 'items', 'day', 'none', 'min')],
+       ['fine', 'more', 'fine', 'more', 'fine', 'unknown', 'unknown', 'unknown', 'unknown', 'more'])
+    eq('a pupil with no answers in a topic of the class still has a row: 0 answers, no words',
+       [g[(NM['none'], 'part-1')][x] for x in ('n', 'right_first', 'items', 'stronger')], [0, 0, [], False])
+    eq('the words that went wrong: at most 4, the most missed first', [g[(NM['low'], 'part-1')]['items'], g[(NM['rep3'], 'part-1')]['items']],
+       [['i1_0', 'i1_1', 'i1_2', 'i1_3'], ['i1_0', 'i1_1', 'i1_2']])
+    eq('n and right_first in the 14-day window (the answers 20 days ago left out)', [g[(NM['ok'], 'part-1')][x] for x in ('n', 'right_first')], [10, 10])
+    eq('getting stronger: +15 points yes, +10 no, too few answers in the older half no',
+       [g[(NM[k], 'part-2')]['stronger'] for k in ('str', 'nostr', 'thin')], [True, False, False])
+    eq('worth a lesson (part 1): 3 of 6 with enough practice could use more, so yes (defaults 3 pupils, 30%)',
+       {r['lesson'] for r in rows if r['skill'] == 'part-1'}, {True})
+    def lesson(setting):
+        db.admin(f'update private.settings set {setting}')
+        out = {r['lesson'] for r in ins(T)[0] if r['skill'] == 'part-1'}
+        db.admin('update private.settings set ins_lesson_pupils = 3, ins_lesson_pct = 30')
+        return out
+    eq('worth a lesson at the edges, by settings only (no migration): 3 pupils needed yes, 4 no; 50% yes, 51% no',
+       [lesson('ins_lesson_pupils = 3'), lesson('ins_lesson_pupils = 4'), lesson('ins_lesson_pct = 50'), lesson('ins_lesson_pct = 51')],
+       [{True}, {False}, {True}, {False}])
+    db.admin('update private.settings set ins_weak_pct = 61')
+    eq('the settings move the rule: at 61%, exactly 60% could use more practice', by(ins(T)[0])[(NM['p60'], 'part-1')]['status'], 'more')
+    db.admin('update private.settings set ins_weak_pct = 60')
+
+    # ---- the window and the two stores
+    g28 = by(ins(T, 'en', 28)[0])
+    eq('28 days: the answers 20 days ago are in', [g28[(NM['ok'], 'part-1')]['n'], g28[(NM['raw2'], 'part-2')]['n']], [15, 6])
+    eq('7 days: the answers 10 days ago are out', by(ins(T, 'en', 7)[0])[(NM['str'], 'part-2')]['n'], 20)
+    eq('raw answers and the roll-up together, each once', [g[(NM['raw'], 'part-2')][x] for x in ('n', 'right_first')], [10, 5])
+    db.admin('update private.settings set raw_days = 14')
+    db.rpc(SERVER, 'maintenance')
+    eq('raw_days 14, after the roll-up: the answers of 20 days ago still counted once in 28 days, now from answer_daily',
+       [by(ins(T, 'en', 28)[0])[(NM['raw2'], 'part-2')]['n'], db.one(f"select count(*) from public.answers where pupil_id = '{P['raw2']}'")], [6, '0'])
+    db.admin('update private.settings set raw_days = 0')
+    db.rpc(SERVER, 'maintenance')
+    eq('raw_days 0, everything rolled up: the same numbers', [by(ins(T)[0])[(NM['raw'], 'part-2')][x] for x in ('n', 'right_first')], [10, 5])
+    db.admin('update private.settings set raw_days = 90')
+
+    # ---- a pupil removed from the class (to its limbo class) drops out
+    v, err = db.rpc(T, 'teacher_remove_pupil', dict(p_pupil=P['gone']))
+    check('teacher 3 removes a pupil', err is None, err)
+    check('the removed pupil is gone from her insights', all(r['pupil_id'] != P['gone'] for r in ins(T)[0]))
+
+
 def main():
     args = sys.argv[1:]
     db = pg.start()
     try:
         if '--load' not in args:
             fixture(db)
-            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db)
+            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db); test_insights(db)
         if '--no-load' not in args:
             test_load(db)
     finally:
