@@ -149,7 +149,7 @@ async function sheetLevel(host,cfg,api){
   if(tries<2)return say(`לא נכון. ${known?esc(known.why):`רמז: ${mtext(p.steps[0])}`}`,'bad');
   shown=true;$('#pad').classList.add('off');
   say(`<b>כך פותרים:</b>${p.steps.map(s=>`<span class="mst">${mtext(s)}</span>`).join('')}<span class="mst mres">${eqn(p)}</span><button class="btn green sm" data-a="mkey" data-k="ok"><span>הבא ${ico('next')}</span></button>`,'sol')}
- function next(){clearTimeout(nextT);if(shown)g.rec(ws[g.i]);g.i++;if(g.i>=n){alive=false;return api.done(g.result())}round()}
+ function next(){clearTimeout(nextT);if(shown){g.review.push(ws[g.i]);g.rec(ws[g.i])}g.i++;if(g.i>=n){alive=false;return api.done(g.result())}round()}
  round();
  return{destroy(){alive=false;clearTimeout(nextT);delete window.__lv},
   hint(){if(shown||g.lock)return;const isNew=!g.hint;if(isNew){g.hint=1;g.hud()}const p=ws[g.i];say(`<b>רמז:</b> <span class="mst">${mtext(p.steps[0])}</span>`,'hint');return isNew},
