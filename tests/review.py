@@ -112,8 +112,9 @@ async def recall(b, errs, w, h, tag):
             await spell(pg, cur)
         elif n == 0:   # clean
             if tag: await shot(pg, f'{tag}_recall')
-            fit = await pg.evaluate("[...document.querySelectorAll('.rv .rv-tile,.rv .rv-slots,.rv .say')].every(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})")
-            check(f'[{tag}] recall: the slots, the tiles and the voice button fit the screen', fit)
+            fit = await pg.evaluate("[...document.querySelectorAll('.rv .rv-tile,.rv .rv-slots,.rv .say,.rv .wi-hd')].every(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})")
+            sc = await pg.evaluate("(()=>{const r=document.querySelector('.rv');return [r.scrollTop,r.scrollLeft,r.scrollWidth-r.clientWidth,r.scrollHeight-r.clientHeight]})()")
+            check(f'[{tag}] recall: the header, the slots, the tiles and the voice button fit the screen; the screen has nothing to scroll', fit and sc == [0, 0, 0, 0], sc)
             await spell(pg, cur)
             line = await pg.evaluate("(document.querySelector('.rv .rv-ok')||{}).textContent")
             done['clean'] = [b0, await pg.evaluate(f'{BOX}({json.dumps(k)})'), await pg.evaluate('__game.S().pts') - pts, line]

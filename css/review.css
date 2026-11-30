@@ -5,7 +5,7 @@
  --rv-ui:var(--wi-font-ui,'Rubik',system-ui,sans-serif);--rv-en:var(--wi-font-en,'Rubik',system-ui,sans-serif);
  position:absolute;inset:0;overflow:hidden;background:#050E22;color:#fff;font-family:var(--rv-ui);direction:rtl}
 .rv .sea{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;opacity:.55}
-.rv .streak{position:absolute;inset:-20%;pointer-events:none;opacity:.4;background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(46,230,197,.10) 46px 50px,transparent 50px 120px),repeating-linear-gradient(115deg,transparent 0 90px,rgba(255,210,63,.10) 90px 93px,transparent 93px 210px)}
+.rv .streak{position:absolute;inset:0;pointer-events:none;opacity:.4;background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(46,230,197,.10) 46px 50px,transparent 50px 120px),repeating-linear-gradient(115deg,transparent 0 90px,rgba(255,210,63,.10) 90px 93px,transparent 93px 210px)}
 .rv .shade{position:absolute;inset:0;background:linear-gradient(rgba(5,14,34,.7),rgba(5,14,34,.35) 30%,rgba(5,14,34,.85))}
 .rv .lay{position:relative;z-index:2;display:flex;flex-direction:column;block-size:100%;inline-size:100%;max-inline-size:520px;margin:0 auto}
 .rv .ol{font-weight:900;color:#fff;-webkit-text-stroke:1.5px #0B1E3F;paint-order:stroke fill;text-shadow:0 2px 0 #0B1E3F}
