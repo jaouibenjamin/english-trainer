@@ -90,6 +90,8 @@ export const ART={
  'walk/shark':'assets/al/walk/shark.hf_20261129_170700_fa536181-8095-4cec-a2b7-4c8b9443a6ff.webp',
  'walk/turtle':'assets/al/walk/turtle.hf_20261129_170700_9e7c9cd1-bed8-4860-be0c-d5995ac2f1f6.webp',
  'walk/zebra':'assets/al/walk/zebra.hf_20261129_170700_6cc2eb64-5ddb-460f-908d-ff1b17db6b5c.webp',
+ 'path/island-english':'assets/al/path/island-english.hf_20261129_204910_46e7bf24-a20b-4488-9f02-947e3edf41cb.webp',
+ 'path/island-math':'assets/al/path/island-math.hf_20261129_212942_85edeeb4-ae46-45a3-820a-dd4a4e8be42e.webp',
  'pitzi/wave':'assets/al/pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204c981203c3.webp',
  'pitzi/happy':'assets/al/pitzi/happy.hf_20261124_204533_ee012db4-af11-4b9d-8a51-33affdfa40f3.webp',
  'pitzi/listen':'assets/al/pitzi/listen.hf_20261124_210014_1f234b5a-9ec8-4fcc-b2e2-772bb152ee73.webp',

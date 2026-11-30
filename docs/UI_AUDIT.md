@@ -74,3 +74,76 @@ Every screen below gets the same three things. Built once in `css/ds.css` (a `.w
 
 All of it is CSS on art the repo already has: 0 credits. The only optional spend is a night version of the slingshot
 beach, which needs the owner's yes first.
+
+# Part 2: the level screens and the prizes (2026-11-30)
+
+The owner: the collection's prizes do not match the game, and "the flow should be the same everywhere". Engineer 1
+surveyed every level played to its result (contact sheets A to E in his session, 390 × 844, `?ds=1` + hub), so this
+part does not repeat his screenshots; it gives the direction for what he found and the prize plan with its credit
+number. His findings, most-seen first:
+
+1. The four English levels in play (sling, listen, read, bridge): a daytime pastel beach with old painted props
+   (wooden planks and the old crab on the bridge, white bubbles in listen, a parchment scroll in read) and the old HUD
+   (× "יציאה" top left, a lighthouse "רמז" top right, a star pill and dots). Only the prompt box is navy.
+2. The result screen: the navy card is fine, but the daytime beach and the old Pitzi sit behind it.
+3. Fraction Bay levels: the same as 1 (they use the same backgrounds, `sling1` to `sling5`).
+4. The collection's balls are the old painted props (coconut, beach ball, shell, football, orange, gold ball) with a
+   lilac lock.
+5. The Fraction Bay map header is not the shared one (part 1, row 4).
+6. Help is light parchment.
+7. The mock exam stays light (the design rule; the lead is asking the owner).
+
+## The stage: one night world for every level
+
+| Old (in `assets/sp/`, `assets/bg/`) | Where | Becomes | Cost |
+|---|---|---|---|
+| Daytime beaches `sling1` to `sling5`, `listen`, `read`, `bridge` | every level, English and Fraction Bay | **Night versions of the same eight pictures**: the same composition and props on each island's beach (the goal and guitar on island 1, the bottle in read, the two cliffs of the bridge), redrawn in the take-4 style: night sky, moon, glowing teal sea, lantern light, glossy 3D. Made with the old picture as the layout reference, so nothing in the levels moves. Until they exist: the CSS dusk layer engineer 1 is building (the picture at `brightness(.55) saturate(1.15)` under a navy-to-teal gradient) | 8 × 1.25 = **10** |
+| Old crab `crab_wave`, `_happy`, `_oops`, `_listen`, `_star`, `_walk` | sling, listen, the bridge, the result | **The new Pitzi**, already made (`assets/al/pitzi/`): the same six poses with the same names, so it is a path swap | 0 |
+| Wooden planks `plank_0` to `plank_4` | the bridge's answer tiles | The hub's **slanted white tiles** (`.tb` shape: white to `#D9E6F7`, navy keyline, 3 px navy drop); a right answer turns gold and "lands" in the bridge with the existing motion; a wrong one shakes and goes `--wi-fix` | 0 (CSS) |
+| White bubbles `bubble_0` to `bubble_3` | listen | **Glass orbs** in CSS: a dark-teal radial fill, a 2 px aqua rim, a white highlight at the top left and a soft aqua glow; the word inside in outlined white. A right pop: gold ring burst | 0 (CSS) |
+| Parchment `scroll` | read | The shared **dark glass panel** (navy 800 at 88 %, gold edge, `--wi-r-lg`) with the text on it; the highlighted word in gold | 0 (CSS) |
+| `pill_*`, `label`, `sign`, `ribbon` | question boxes, labels, titles | The slanted **navy plate** with a gold edge (the header's title plate) | 0 (CSS) |
+| Balloons `balloon_0` to `balloon_3` | the slingshot targets | **Glossy balloons** in the night palette (aqua, gold, magenta, azure) with a small glow, transparent | 4 × 1.25 = **5** |
+| Slingshot `fork` | sling | A **glossy wooden slingshot** with a gold band, transparent | 1.25 |
+| `star`, `star_off`, `lock` | stars, locks | `assets/al/ui/star` (off: the same art at `grayscale(1) brightness(.5)`), `assets/al/ui/lock` | 0 |
+| `trophy`, `chest` | level end, island end | A **glossy trophy** and a **treasure chest** in the night style, transparent | 2 × 1.25 = **2.50** |
+
+**The HUD** (engineer 1's plan, agreed): the shared 48 px round back at the inline start (× for "leave the level"), a
+round hint button with the lightbulb at the inline end, the stars as the hub's `.chipx`, and the progress as take 4's
+dots. The question in the slanted navy plate with outlined text.
+
+**The result screen**: the level's own night backdrop, blurred (`blur(10px) brightness(.6)`), the pupil's chosen
+character (their waist-up portrait from `assets/al/avhero/`) rising behind the navy card instead of the old crab, the
+stars landing one by one (gold, a small burst each), the new Pitzi small at the card's corner. The buttons as today:
+the gold pill and the navy-glass secondary.
+
+## The prizes
+
+**What exists**: 6 balls (`BALLS` in `js/data.js`), unlocked by total stars: coconut 0, beach ball 5, shell 12,
+football 20, orange 30, gold ball 45 (66 stars in all). The chosen ball is the slingshot's ammunition, so a prize is
+used, not only shown. Keep the 6 objects, their names and thresholds: pupils already own some, and changing what they
+earned would feel like losing it.
+
+**New look**: each ball redrawn as a chunky glossy 3D object in the night palette: strong rim light, a white highlight,
+a soft coloured glow under it, a 3 px navy outline so it reads on any background; transparent; one style reference for
+all six so they are a set. The gold ball gets a slow shimmer (CSS).
+- In the collection: on a dark-glass shelf, each in a round gold-ringed socket; locked ones are **the same art** as a
+  dark silhouette (`brightness(0)` at 40 %) with `assets/al/ui/lock`, and the stars still needed in an outlined chip
+  ("עוד 4 ★"); the chosen ball sits in a gold socket with a small "בקלע" plate.
+- **The moment it is won** (after the star award that crosses a threshold): the screen dims, the **same object** grows
+  from the middle with gold rays behind it (CSS), "כדור חדש!" in an outlined gold plate, then it shrinks and flies to
+  the collection tab (or its socket if the collection is open). One object, one look, from the win to the shelf.
+- Optional, the owner's choice: two more prizes for the top of the range, so the last 21 stars also lead somewhere:
+  a **rainbow ball** at 55 and a **star ball** at 66.
+
+**Cost**: 6 balls × 1.25 = **7.50**; the two optional ones 2 × 1.25 = 2.50.
+
+## Order of work (part 2)
+
+1. 0 credits, now (engineer 1): the HUD, the CSS dusk layer, Pitzi path swap, planks → tiles, bubbles → orbs,
+   scroll → panel, plates, stars and locks, the result screen layout.
+2. The prizes (the balls, 7.50, or 10 with the two new ones) and the win moment: the owner named the prizes first.
+3. The night backgrounds (10) and the level props (balloons, slingshot, trophy, chest: 8.75).
+
+All new art together: 26.25 credits (28.75 with the two new prizes), with retakes a ceiling of about **35**. Nothing is
+generated before the lead confirms the number with the owner.
