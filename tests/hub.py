@@ -12,7 +12,8 @@ In Chrome, on this checkout's own server, with every other address refused:
   - every button opens what it opens today: English (the map), חשבון (Fraction Bay), "ממשיכים" (the newest open island
     with stars to collect), the tabs (characters, collection, settings); the class board only for a signed-in pupil
     (tests/supabase_mode.py, with the "who" pill on top of the hub);
-  - four banners, two by two: English, Fraction Bay, and Science and Language locked: each a button named "{subject} ·
+  - four subjects in one row standing on the tab bar (docs/mock/hub8.html): Science, English, Fraction Bay, Language
+    from the right, the outer two smaller and locked: each a button named "{subject} ·
     בקרוב", aria-disabled, a tap says "בקרוב! עוד מעט נפתח כאן אי חדש" (the game's toast, read by a screen reader) and
     goes nowhere;
   - the side column (the mock exam, Beach Run) is off (js/hub.js SIDE): neither is on the hub, both still open by their
@@ -89,7 +90,7 @@ async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI
 
 BOXES = """(()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
  const q=s=>[...document.querySelectorAll(s)],one=s=>document.querySelector(s)&&r(document.querySelector(s));
- return {W:innerWidth,H:innerHeight,ban:q('.hub__ban').map(r),side:q('.hub__sd').map(r),card:one('.hub__card'),go:one('.hub__go'),tabs:q('.hub__tab').map(r),strip:one('.hub__strip')}})()"""
+ return {W:innerWidth,H:innerHeight,ban:q('.hub__ban').map(r),ol:q('.hub__ban .hub__ol').map(r),side:q('.hub__sd').map(r),card:one('.hub__card'),go:one('.hub__go'),tabs:q('.hub__tab').map(r),strip:one('.hub__strip')}})()"""
 
 
 def over(a, b, pad=0):
@@ -137,14 +138,14 @@ async def main():
             # the subjects still to come: locked, named, a friendly line, no move
             await pg.goto(PAGE + '#title'); await pg.wait_for_selector('.hub__go', timeout=8000)
             m = await pg.evaluate("[...document.querySelectorAll('.hub__ban')].map(b=>[b.className.match(/hub__ban--(en|math|sci|lang)/)[1],b.tagName,b.getAttribute('aria-disabled'),b.getAttribute('aria-label')||b.textContent])")
-            check('four banners, from the right: English, Fraction Bay, then under them מדעים and שפה locked (buttons, aria-disabled, named "… · בקרוב")',
-                  [x[0] for x in m] == ['en', 'math', 'sci', 'lang'] and all(x[1] == 'BUTTON' for x in m) and m[2][2:] == ['true', 'מדעים · בקרוב'] and m[3][2:] == ['true', 'שפה · בקרוב'] and m[0][2] is None and m[1][2] is None, m)
+            check('four subjects in one row, from the right: מדעים (locked), English, Fraction Bay, שפה (locked); buttons, the locked ones aria-disabled and named "… · בקרוב"',
+                  [x[0] for x in m] == ['sci', 'en', 'math', 'lang'] and all(x[1] == 'BUTTON' for x in m) and m[0][2:] == ['true', 'מדעים · בקרוב'] and m[3][2:] == ['true', 'שפה · בקרוב'] and m[1][2] is None and m[2][2] is None, m)
             for k in ('sci', 'lang'):
                 await pg.locator(f'.hub__ban--{k}').tap(force=True); await pg.wait_for_timeout(100)
                 shake = await pg.evaluate(f"getComputedStyle(document.querySelector('.hub__ban--{k}')).animationName"); await pg.wait_for_timeout(300)   # aria-disabled: Playwright calls it not enabled; a finger taps it
                 t = await pg.evaluate("[document.querySelector('#toast').classList.contains('on'),document.querySelector('#toast').textContent,document.querySelector('#toast').getAttribute('aria-live'),location.hash,!!document.querySelector('.scr.hub')]")
                 check(f'tap the locked {k}: "בקרוב! עוד מעט נפתח כאן אי חדש" (the toast, aria-live), still on the hub', t == [True, 'בקרוב! עוד מעט נפתח כאן אי חדש', 'polite', '#title', True], t)
-                check(f'tap the locked {k}: a gentle shake', shake == 'hub-shake', shake)
+                check(f'tap the locked {k}: a gentle shake', shake in ('hub-shake', 'hub-shake-sk'), shake)
             m = await pg.evaluate("[document.querySelectorAll('.hub__side,.hub__sd').length,[...document.querySelectorAll('.scr.hub [data-hub-to]')].map(b=>b.dataset.hubTo).filter(t=>t==='mock'||t==='run')]")
             check('the side column is off: no mock exam and no Beach Run on the hub', m == [0, []], m)
             await pg.goto(PAGE + '#mock'); await pg.wait_for_selector('.scr.mockhub', timeout=8000)
@@ -183,12 +184,17 @@ async def main():
                 big = all(t['w'] >= 44 and t['h'] >= 44 for t in tg)
                 # the round button sits between the two banners by design; nothing else touches anything
                 parts = [('strip', m['strip'])] + ([('card', m['card'])] if m['card'] else []) + [(f'side{i}', x) for i, x in enumerate(m['side'])] + [(f'ban{i}', x) for i, x in enumerate(m['ban'])] + [(f'tab{i}', x) for i, x in enumerate(m['tabs'])]
-                clash = [(a, b2) for i, (a, x) in enumerate(parts) for (b2, y) in parts[i + 1:] if not (a.startswith('ban') and b2.startswith('ban')) and not (a.startswith('tab') and b2.startswith('tab')) and over(x, y, 1)]
+                # the subjects stand on the tab bar (docs/mock/hub8.html): the tabs may cover their feet, never their names
+                clash = [(a, b2) for i, (a, x) in enumerate(parts) for (b2, y) in parts[i + 1:] if not (a.startswith('ban') and b2.startswith('ban')) and not (a.startswith('tab') and b2.startswith('tab')) and not ({a[:3], b2[:3]} == {'ban', 'tab'}) and over(x, y, 1)]
+                clash += [(f'name{i}', f'tab{j}') for i, o in enumerate(m['ol']) for j, t in enumerate(m['tabs']) if over(o, t, 1)]
                 clash += [(n, 'go') for n, x in parts if not n.startswith('ban') and over(x, m['go'], 1)]
-                check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over anything (the round button only between the banners), every target 44 px or more', inside and big and not clash, (inside, big, clash))
+                out = [(round(t['l']), round(t['r']), round(t['t']), round(t['b'])) for t in tg + [m['strip']] if not (t['l'] >= -.5 and t['r'] <= m['W'] + .5 and t['t'] >= 0 and t['b'] <= m['H'] + .5)]
+                check(f'{w}x{h}{"" if av else ", no character yet"}: everything on screen, nothing over anything (the round button only between the banners), every target 44 px or more', inside and big and not clash, (out, big, clash))
                 hi = min([x['t'] for x in m['ban']] + [m['go']['t']])
-                check(f'{w}x{h}{"" if av else ", no character yet"}: four banners, the two locked ones under the others; none of them nor the round button in the upper half (the face)',
-                      len(m['ban']) == 4 and min(m['ban'][2]['t'], m['ban'][3]['t']) >= max(m['ban'][0]['b'], m['ban'][1]['b']) and hi >= m['H'] / 2, (len(m['ban']), round(hi), m['H'] / 2))
+                B = m['ban']
+                check(f'{w}x{h}{"" if av else ", no character yet"}: the four subjects in one row on the tab bar (one baseline, from the right Science, English, Fraction Bay, Language; the middle two taller); none of them nor the round button in the upper half (the face)',
+                      len(B) == 4 and max(x['b'] for x in B) - min(x['b'] for x in B) <= 2 and B[0]['l'] > B[1]['l'] > B[2]['l'] > B[3]['l'] and min(B[1]['h'], B[2]['h']) > max(B[0]['h'], B[3]['h'])
+                      and hi >= m['H'] / 2, ([(round(x['l']), round(x['b']), round(x['h'])) for x in B], round(hi), m['H'] / 2))
                 if SHOTS:
                     os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, f'hub-{w}x{h}{"" if av else "-none"}.png'))
                 await c.close()
