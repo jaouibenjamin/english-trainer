@@ -7,15 +7,18 @@ names a phase or an item of it.
 ## Where we are
 
 - The class plays daily on the Google Sheet backend (`backend/Code.gs`). It stays until the way back closes.
-- The Supabase backend (free plan) is built and tested locally; the class is not on it. Design: `docs/BACKEND.md`
-  (an index into `docs/backend/`). Run order for the owner: `docs/LIVE_STAGE.md`. The version-1 plan (one class, a
-  fresh start, grades) is `docs/PHASE4.md`; the teacher side is `docs/PHASE3.md`; sign-in screens `docs/SIGNIN.md`.
-- A trial class on the owner's own devices comes first; every child stays on the Sheet until the owner says "switch".
+- The Supabase backend is no longer only local: since 2026-11-29 the real free-plan project exists (migrations applied,
+  the five functions deployed) with one made-up Trial class for testers; the owner signed in on his phone. Design:
+  `docs/BACKEND.md` (an index into `docs/backend/`); runbook `docs/LIVE_STAGE.md`; version-1 plan `docs/PHASE4.md`;
+  teacher side `docs/PHASE3.md`; sign-in screens `docs/SIGNIN.md`.
+- The live class is still on the Sheet and stays there until the owner says "switch". Trial devices opt in with `?new=1`.
+- Device switches, off for the live class: the new look (`?ds=1`), the home hub (`?hub=1`), the learning history
+  (`?hist=1`) and the daily review (`?learn=1`). Details in `docs/features/` and `docs/LEARNING.md`.
 - `js/api.js` is the one adapter; the game screens do not change with the backend. `config.js` picks the mode.
 
 ## Owner's decisions still in force
 
-- **Look:** "Arcade Lagoon" (night sea, neon glow). Art cap 450 credits. Behind `?ds=1` until the flag flips.
+- **Look:** "Arcade Lagoon" (night sea, neon glow). Art credit caps: `docs/ART_LEDGER.md`. Behind `?ds=1` until the flag flips.
 - **Name:** the platform is "ניצני אופק" (English, math, Hebrew language, science). "איי המילים" stays as the name of the
   English world only. The live site keeps "איי המילים" until the new look goes live; the manifest name changes with the
   flag flip, not before. Repository and site address stay as they are until there is a domain.
