@@ -8,11 +8,12 @@
     passes, every `schema__` fixture fails, and every other bad fixture passes the schema (its rule is beyond a schema);
   - in JavaScript too (the game's side): every pattern of the schema compiles in node, the good fixtures match, and the
     character fixtures (markup, bidi, zero width, the wrong script, a final newline) do not;
-  - the release index and the sample level pass; an index entry that differs from its file, names a missing file or is
-    listed twice fails;
-  - the sample level is unit 1 of js/data.js word for word (the teacher's words exactly), and every word's history key
-    `w:<en>` is one js/hist.js accepts."""
-import glob, json, os, re, subprocess, sys
+  - the release index: one built in a temporary folder from the sample passes; an entry that differs from its file,
+    names a missing file or is listed twice fails; and the game's own content/released.json (engineer 1's, once it
+    is on game) passes with every level it names;
+  - the sample fixture (good/sample_unit1.json) is unit 1 of js/data.js word for word (the teacher's words exactly),
+    and every word's history key `w:<en>` is one js/hist.js accepts."""
+import glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -88,15 +89,27 @@ if js:
           all(js['out'][n + '.json'] is False for n in CHARS), {n: js['out'].get(n + '.json') for n in CHARS})
 
 # ---- the release index and the sample level ----
-ix = load(os.path.join(ROOT, 'content/released.json'))
-check('content/released.json and every level it names pass', not L.check_index(ix), L.check_index(ix))
-for what, f in (('an entry whose title differs from its file', lambda x: x['levels'][0].update(title='אחר')),
-                ('an entry naming a missing file', lambda x: x['levels'][0].update(ver=99)),
-                ('an entry listed twice', lambda x: x['levels'].append(dict(x['levels'][0]))),
-                ('an unknown key', lambda x: x.update(extra=1))):
-    y = json.loads(json.dumps(ix)); f(y)
-    check(f'the index fails with {what}', bool(L.check_index(y)))
-sample = load(L.level_path(ROOT, 'lvl_sample_unit1', 1))
+sample = load(os.path.join(ROOT, 'content/fixtures/good/sample_unit1.json'))
+tmp = tempfile.mkdtemp()
+try:
+    os.makedirs(os.path.join(tmp, 'content', 'levels'))
+    shutil.copy(os.path.join(ROOT, 'content/fixtures/good/sample_unit1.json'), L.level_path(tmp, sample['id'], sample['ver']))
+    ix = {'v': 1, 'levels': [{k: sample[k] for k in ('id', 'ver', 'grade', 'subject', 'week', 'title')}]}
+    check('an index of the sample (in a temporary folder) passes', not L.check_index(ix, tmp), L.check_index(ix, tmp))
+    for what, f in (('an entry whose title differs from its file', lambda x: x['levels'][0].update(title='אחר')),
+                    ('an entry naming a missing file', lambda x: x['levels'][0].update(ver=99)),
+                    ('an entry listed twice', lambda x: x['levels'].append(dict(x['levels'][0]))),
+                    ('an unknown key', lambda x: x.update(extra=1))):
+        y = json.loads(json.dumps(ix)); f(y)
+        check(f'the index fails with {what}', bool(L.check_index(y, tmp)))
+finally:
+    shutil.rmtree(tmp)
+real = os.path.join(ROOT, 'content/released.json')
+if os.path.exists(real):
+    e = L.check_index(load(real))
+    check('the game\'s content/released.json and every level it names pass', not e, e)
+else:
+    print('SKIP content/released.json (the game\'s index is not on this branch yet)')
 data = open(os.path.join(ROOT, 'js/data.js'), encoding='utf-8').read()
 unit1 = [w.split('|') for w in re.search(r"\n1:'([^']*)'", data).group(1).split(';')]
 check('the sample level is unit 1 of js/data.js word for word, in order, none marked ours',

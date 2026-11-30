@@ -10,9 +10,9 @@ rules, and the game re-checks before it shows anything.
 | `content/schema/released.v1.json` | the release index the game asks first |
 | `tools/level_check.py` | the checker (standard library only): reads the two schema files, then the rules a schema cannot hold |
 | `content/fixtures/good/`, `content/fixtures/bad/` | the cases every implementation must agree on; a bad fixture's name starts with the rule it breaks |
-| `content/levels/lvl_sample_unit1.v1.json` | the hand-made sample: unit 1 of `js/data.js`, word for word |
-| `content/released.json` | phase 0's index (the sample only); later `my_levels()` returns the same shape |
-| `tests/level_format.py` | the suite: the checker, `jsonschema` and node agree on every fixture; the index; the sample |
+| `content/fixtures/good/sample_unit1.json` | the hand-made sample: unit 1 of `js/data.js`, word for word |
+| `content/released.json`, `content/levels/<id>.v<ver>.json` | the game's (engineer 1's, `js/content.js`): phase 0's index and levels; later `my_levels()` returns the same shape |
+| `tests/level_format.py` | the suite: the checker, `jsonschema` and node agree on every fixture; the index; the sample; the game's index once it is on `game` |
 
 ```
 python3 tools/level_check.py content/levels/*.json

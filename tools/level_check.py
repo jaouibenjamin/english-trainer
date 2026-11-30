@@ -117,11 +117,12 @@ def check_level(lv):
 
 
 def level_path(root, lid, ver):
+    """a level file: <root>/content/levels/<id>.v<ver>.json"""
     return os.path.join(root, 'content', 'levels', f'{lid}.v{ver}.json')
 
 
 def check_index(ix, root=ROOT):
-    """every error of the release index and of each level it names"""
+    """every error of the release index and of each level it names (looked up under root, as level_path)"""
     out = []
     _validate(schema('released.v1.json'), ix, '$', out)
     if out:
