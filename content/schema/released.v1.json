@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "released.v1.json",
+  "title": "The release index, format v1 (docs/CONTENT_FORMAT.md)",
+  "description": "What the game asks first: the released levels for this pupil. Phase 0: content/released.json; later the my_levels() function returns the same shape. Each entry's fields must equal the level file's own (tools/level_check.py checks it).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "levels"],
+  "properties": {
+    "v": {"const": 1},
+    "levels": {
+      "type": "array", "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "ver", "grade", "subject", "week", "title"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^lvl_[a-z0-9_]{3,30}$"},
+          "ver": {"type": "integer", "minimum": 1, "maximum": 9999},
+          "grade": {"type": "integer", "minimum": 1, "maximum": 12},
+          "subject": {"enum": ["en"]},
+          "week": {"type": "string", "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 40}
+        }
+      }
+    }
+  }
+}

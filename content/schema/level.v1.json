@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "level.v1.json",
+  "title": "A released level, format v1 (docs/CONTENT_FORMAT.md)",
+  "description": "The structure only. The rules a schema cannot hold (unique English words, NFC, no doubled spaces, no URL-like text, the database key length) are in tools/level_check.py; the fixtures in content/fixtures/ are what every implementation must agree on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "id", "ver", "kind", "grade", "subject", "week", "title", "items"],
+  "properties": {
+    "v": {"const": 1},
+    "id": {"type": "string", "pattern": "^lvl_[a-z0-9_]{3,30}$"},
+    "ver": {"type": "integer", "minimum": 1, "maximum": 9999},
+    "kind": {"enum": ["words"]},
+    "grade": {"type": "integer", "minimum": 1, "maximum": 12},
+    "subject": {"enum": ["en"]},
+    "week": {"type": "string", "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9\u05B0-\u05BD\u05BF-\u05C2\u05C4\u05C5\u05C7\u05D0-\u05EA\u05F3\u05F4 '\\-.,?!/():]+$"},
+    "items": {
+      "type": "array", "minItems": 4, "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "en", "he", "ours"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9_]{1,20}$"},
+          "en": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9 '\\-.,?!]+$"},
+          "he": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[0-9\u05B0-\u05BD\u05BF-\u05C2\u05C4\u05C5\u05C7\u05D0-\u05EA\u05F3\u05F4\u05BE '\\-.,?!/()]+$"},
+          "sentence": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9 '\\-.,?!\":;]+$"},
+          "src": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Za-z0-9\u05D0-\u05EA .\\-/]+$"},
+          "ours": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}
