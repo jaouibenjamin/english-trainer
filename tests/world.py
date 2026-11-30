@@ -1292,6 +1292,25 @@ async def math_path(b, errs):
     g = await pg.evaluate(GEO)
     check('math path, the exam island: its two levels, sheet then sling, with the exam sheet\'s sub-line', [x['to'] for x in g['st']] == ['mplay/4/sheet', 'mplay/4/sling'] and g['st'][0]['sub'] == 'שמונה תרגילים מכל הנושאים' and not g['clash'], g['st'])
     await c.close()
+    # the map's warm-up is dropped when a level opens before the diorama is in (review of #233): its download is cancelled
+    e0 = len(errs)
+    c, pg, reqs = await page(b, 390, 844, errs, one)
+    await pg.add_init_script(seed)
+    started, failed = [], []
+    async def slow(r):
+        started.append(r.request.url); await asyncio.sleep(4)
+        try: await r.continue_()
+        except Exception: pass
+    await pg.route('**/al/path/island-math.*', slow)
+    pg.on('requestfailed', lambda r: failed.append(r.url) if '/path/island-math.' in r.url else None)
+    await pg.goto(P.BASE + '?ds=1#math'); await pg.wait_for_selector('.mmap .isl')
+    for _ in range(50):
+        if started: break
+        await pg.wait_for_timeout(100)
+    await pg.evaluate("location.hash='mplay/1/sling'"); await pg.wait_for_timeout(800)
+    check('math path: a level opened while the map is still fetching the diorama: that download is cancelled', started and failed, [started[:1], failed[:1]])
+    await c.close()
+    errs[e0:] = [e for e in errs[e0:] if not ('/path/island-math.' in e and 'ERR_ABORTED' in e)]
     # flag off: today's list, and nothing of the path is fetched (no code, no art)
     c, pg, reqs = await page(b, 390, 844, errs, one)
     await pg.add_init_script(seed + walk0)

@@ -37,10 +37,13 @@ export const KINDS=['english','math'];   // the worlds draw() knows (js/avatar.j
    opens straight onto its path; artOk() says they are in and decoded. English does the same from js/avatar.js. */
 const warmed={};
 export function warm(kind){if(warmed[kind])return warmed[kind].done;const d=DIO[kind];if(!d||!d.pic)return Promise.resolve(false);
- const w={ok:false,done:null};warmed[kind]=w;
- w.done=Promise.all([d.pic,ART['ui/stone-done'],ART['ui/stone-current']].map(src=>{const im=new Image();im.decoding='async';im.fetchPriority='low';im.src=src;return im.decode().then(()=>true,()=>false)}))
+ const w={ok:false,done:null,imgs:[]};warmed[kind]=w;
+ w.done=Promise.all([d.pic,ART['ui/stone-done'],ART['ui/stone-current']].map(src=>{const im=new Image();im.decoding='async';im.fetchPriority='low';im.src=src;w.imgs.push(im);return im.decode().then(()=>true,()=>false)}))
   .then(a=>{w.ok=a.every(Boolean);if(!w.ok)delete warmed[kind];return w.ok});
  return w.done}
+/* the child went elsewhere (a level, another world) before the pictures were in: what is still loading is dropped, so
+   it does not compete with the level's own pictures; the next visit to the map fetches it again */
+export function cool(kind){const w=warmed[kind];if(!w||w.ok)return;for(const im of w.imgs)if(!im.complete)im.removeAttribute('src');delete warmed[kind]}
 export const artOk=kind=>!!(warmed[kind]&&warmed[kind].ok);
 /* in, or arriving within ms (a link straight onto an island): else today's list stays for this visit */
 export function artReady(kind,ms){if(artOk(kind))return Promise.resolve(true);return Promise.race([warm(kind),new Promise(r=>setTimeout(()=>r(false),ms))])}
