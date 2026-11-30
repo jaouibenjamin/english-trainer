@@ -27,11 +27,13 @@ below lists it, and what was allowed is printed):
   5. no page error and no console error on either side.
 
 An intended change of the live game is DECLARED in EXPECTED, not silently let through: one entry per difference with the
-check ('view', 'files', 'newlook', 'saves', 'ls', 'errors'), the key (the step name for 'view' and 'ls'; the file path for
-'files'; the pattern for 'newlook'; 'save N' for a save; 'all' for the whole list of errors) and the PR that changed it.
+check ('view', 'files', 'newlook', 'saves', 'ls', 'errors', 'helper'), the key (the step name for 'view' and 'ls'; the file
+path for 'files'; the pattern for 'newlook'; 'save N' for a save; 'all' for the whole list of errors; for 'helper', the label
+of a check of the shared walk helpers (tests/play.py, math.py, mock.py) that the live version fails because the change it
+checks is not live yet: allowed on the old side only) and the PR that changed it.
 It is empty by default; an entry goes with the PR that changes the live game and is removed with the next ship (when
 PREV_SHIP moves). The mutants that prove the suite sees things are in its PR."""
-import asyncio, datetime, functools, http.server, importlib.util, json, os, re, shutil, socketserver, subprocess, sys, tempfile, threading, urllib.parse
+import asyncio, contextvars, datetime, functools, http.server, importlib.util, json, os, re, shutil, socketserver, subprocess, sys, tempfile, threading, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import play as P
@@ -40,8 +42,12 @@ from playwright.async_api import async_playwright
 
 # (check, key, 'PR #n: what changed and why'): empty unless a PR changes the live game on purpose
 EXPECTED = [
+    ('view', 'fraction sheet result', 'PR #215: the exercise answered wrong twice is in the list to go over again'),
+    ('helper', 'sheet: the exercise answered wrong twice (its solution shown) is in the list to go over again', 'PR #215: its check; the live version does not have the fix yet'),
 ]
 
+SAVED = 3200  # ms after a level's result: past the 2.5 s wait before a save (js/state.js touch()), so each level's save is
+              # made before the next level starts, on both sides; with 700 ms a slower side could fold two levels into one save
 STEPS = 13   # views taken by walk(): title, map, island/1, four levels, the mock question, board, settings, collection, map, after the save
 NEWLOOK = [r'^css/ds[\w.-]*\.css$', r'^js/(hub|avatar|islandpath|review|hist)\.js$', r'^assets/al/']
 ROOT = P.ROOT
@@ -99,7 +105,20 @@ async def to_typed(pg, MK):
     return None
 
 
+# the two sides walk at once (asyncio.gather), and the helpers' checks all go to one list (tests/play.py `fails`): each
+# failure is also noted under the side whose task made it (a context variable is per task), so one side's failure is not
+# blamed on the other
+SIDE = contextvars.ContextVar('side', default=None)
+class SideFails(list):
+    def __init__(self, it=()):
+        super().__init__(it); self.by = {'old': [], 'new': []}
+    def append(self, x):
+        if SIDE.get() in self.by: self.by[SIDE.get()].append(x)
+        super().append(x)
+
+
 async def walk(b, side, port, MS, MK):
+    SIDE.set(side)
     base = f'http://127.0.0.1:{port}/'
     c = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, locale='he-IL', service_workers='block')
     out = dict(views={}, ls={}, files=set(), outside=set(), saves=[], errs=[])
@@ -154,11 +173,10 @@ async def walk(b, side, port, MS, MK):
     await pg.goto(base + 'index.html#'); await pg.wait_for_selector('#view .scr', timeout=20000)
     await step('title')
     await hash_to('map'); await hash_to('island/1')
-    n0 = len(P.fails)
-    await P.play_level(pg, 1, 'sling', wrong_first=True); await step('sling level result', 700)
-    await P.play_level(pg, 1, 'listen', wrong_first=True); await step('listen level result', 700)
-    await MS.level(pg, 1, 'sheet', None, wrong_first=True); await step('fraction sheet result', 700)
-    await MS.level(pg, 1, 'sling', None, wrong_first=True); await step('fraction sling result', 700)
+    await P.play_level(pg, 1, 'sling', wrong_first=True); await step('sling level result', SAVED)
+    await P.play_level(pg, 1, 'listen', wrong_first=True); await step('listen level result', SAVED)
+    await MS.level(pg, 1, 'sheet', None, wrong_first=True); await step('fraction sheet result', SAVED)
+    await MS.level(pg, 1, 'sling', None, wrong_first=True); await step('fraction sling result', SAVED)
     await pg.evaluate("location.hash='mockrun'"); await pg.wait_for_selector('.xstation', timeout=20000)
     it = await to_typed(pg, MK)
     out['typed'] = it and it['k']
@@ -167,7 +185,7 @@ async def walk(b, side, port, MS, MK):
     await hash_to('map', 'map (again)', 500)
     await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(3500)
     await step('after a forced save', 100)
-    out['helper_fails'] = P.fails[n0:]
+    out['helper_fails'] = list(P.fails.by[side]) if isinstance(P.fails, SideFails) else []
     await c.close()
     return out
 
@@ -212,6 +230,7 @@ async def main():
         so, po = serve(old_dir); sn, pn = serve(ROOT)
         print(f'live = {prev} (port {po}), new = this checkout (port {pn})', flush=True)
         res = {}
+        P.fails = SideFails(P.fails)   # play.check() reads the module's `fails` when it is called
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
             # both sides at once (own context each): half the time; the walk does not depend on how fast a side runs
@@ -222,10 +241,16 @@ async def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     old, new = res['old'], res['new']
+    allowed_keys = {(e[0], e[1]) for e in EXPECTED}
+    used = set()
+    # a declared helper check that the live version fails (the change it checks is not live yet): allowed on the old side
+    for f in list(old['helper_fails']):
+        if ('helper', f) in allowed_keys:
+            old['helper_fails'].remove(f); P.fails.remove(f); used.add(('helper', f))
+            print(f'    allowed on the live version: {f}')
     for s in ('old', 'new'):
         P.check(f'{s}: the walk reached every step ({len(res[s]["views"])} views, {len(res[s]["saves"])} saves)', not res[s]['helper_fails'] and len(res[s]['views']) == STEPS, res[s]['helper_fails'])
     P.check('both sides drew the same mock question', old['typed'] == new['typed'] and old['typed'], f'{old["typed"]} / {new["typed"]}')
-    allowed_keys = {(e[0], e[1]) for e in EXPECTED}
     diffs = differences(old, new)
     # the new-look files are never requested, whatever the other side did
     looks = [(s, f) for s in ('old', 'new') for f in sorted(res[s]['files']) if any(re.search(p, f) for p in NEWLOOK)]
@@ -233,7 +258,6 @@ async def main():
     errs_left = [(s, e) for s in ('old', 'new') for e in res[s]['errs']]
     if errs_left and ('errors', 'all') not in allowed_keys:
         diffs.append(('errors', 'all', f'page or console errors: {errs_left[:4]}'))
-    used = set()
     for chk, label in (('view', '#view innerHTML identical at every step'), ('files', 'the same files requested, none of the new-look ones'),
                        ('newlook', 'no new-look file requested with no flag'), ('saves', 'every save body byte-identical'),
                        ('ls', 'localStorage keys identical at every step'), ('errors', 'no page or console error')):
