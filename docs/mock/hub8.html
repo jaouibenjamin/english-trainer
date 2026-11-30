@@ -156,8 +156,8 @@
 </style>
 <style>
 /* take 9b: one slant for all four cards (parallel edges, an even 3 px gap), the two locked slices the same size and crop */
-.fan.joined{gap:3px;inset-inline:10px}
-.fan.joined .ban{clip-path:none!important;margin:0!important;border-radius:6px;transform:skewX(-12deg);box-shadow:inset 0 0 0 3px #fff,0 3px 0 #0B1E3F}
+.fan.joined{gap:3px;inset-inline:10px;transform:translateX(-12px)}
+.fan.joined .ban{clip-path:none!important;margin:0!important;border-radius:6px;transform:skewX(-12deg);transform-origin:50% 100%;box-shadow:inset 0 0 0 3px #fff,0 3px 0 #0B1E3F}
 .fan.joined .ban .art{transform:skewX(12deg) scale(1.22);transform-origin:50% 40%}
 .fan.joined .ban>.ol,.fan.joined .ban>.pr,.fan.joined .ban>.chip{transform:skewX(12deg)}
 .fan.joined .en,.fan.joined .ma{flex:1;block-size:122px}
