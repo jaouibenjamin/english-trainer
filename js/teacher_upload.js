@@ -102,6 +102,9 @@ export function mount(o){
     d.sent.add(k+1)}
    const s2=await auth.write('/functions/v1/request-submit',{request_id:d.id});if(e!==epoch||!s2)return;
    if(s2.status!==0)draft=null;   // the server answered: this draft is done (sent, or refused for good)
+   /* nothing usable arrived and no pages (docs/CONTENT_API.md): which files, and why */
+   if(s2.status===200&&s2.j&&s2.j.ok===false&&s2.j.e==='empty'&&Array.isArray(s2.j.files)&&s2.j.files.length)
+    return say('לא קיבלנו אף קובץ: '+s2.j.files.filter(x=>x&&x.ok===false).map(x=>{const f=picked[(+x.n||0)-1];return(f?f.file.name:'קובץ '+x.n)+' ('+(FILE_ERR[x.e]||'נדחה')+')'}).join(', ')+'. אפשר לבחור קבצים אחרים ולשלוח שוב.');
    if(!(s2.status===200&&s2.j&&s2.j.ok===true))return say(fail(s2));
    const badf=(Array.isArray(s2.j.files)?s2.j.files:[]).filter(x=>x&&x.ok===false);
    say(badf.length?'הבקשה נשלחה, אבל '+badf.map(x=>{const f=picked[(+x.n||0)-1];return(f?f.file.name:'קובץ '+x.n)+' ('+(FILE_ERR[x.e]||'נדחה')+')'}).join(', ')+' לא התקבלו.':'הבקשה נשלחה. נעדכן כאן כשהשלב יהיה מוכן לבדיקה שלך.');
