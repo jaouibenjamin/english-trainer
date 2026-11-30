@@ -1,0 +1,54 @@
+/* Content as data (docs/CONTENT_ENGINE.md, phase 0): a released level is a versioned JSON file the game loads at run
+   time, in place of a unit written into js/data.js. Behind a device switch (?content=1 once, ?content=0 to remove;
+   SET.content in js/main.js): without it this file is never fetched and the built-in units are all there is.
+
+   Where: content/released.json (the index) and content/levels/<id>.v<ver>.json (one level). Later the same two shapes
+   come from the backend (my_levels(), level_items(id,ver)); only the two fetches change.
+   The shape and its rules are agreed with the backend engineer (content/schema/level.v1.json, tools/level_check.py);
+   this file checks the same rules again and drops a level that fails them, so a broken level is never shown.
+   Text from a level is only ever set with textContent (and drawn on the slingshot's canvas). */
+const ID=/^lvl_[a-z0-9_]{3,30}$/,IID=/^[a-z0-9_]{1,20}$/,WEEK=/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
+const EN=/^[A-Za-z0-9 '\-.,?!]+$/,HE=/^[א-ת0-9 '\-.,?!/()׳״]+$/,SENT=/^[A-Za-z0-9 '\-.,?!":;]+$/;
+const TITLE=/^[א-תA-Za-z0-9 '\-.,?!/()׳״]+$/,SRC=/^[א-תA-Za-z0-9 .\-/]+$/;
+const KEY='wi_lv:';   // localStorage: one released version per level, by id@ver
+
+/* a string as the rules want it: trimmed, single inner spaces, NFC, within its length and character set */
+const txt=(s,max,re)=>typeof s==='string'&&s.length>0&&s.length<=max&&s===s.trim()&&!/ {2}/.test(s)&&s===s.normalize('NFC')&&re.test(s);
+const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+
+/* one entry of the index: enough to show the card and fetch the level */
+export function metaOk(m){return!!m&&typeof m==='object'&&ID.test(m.id)&&int(m.ver,1,1e6)&&int(m.grade,1,12)&&m.subject==='en'&&WEEK.test(m.week)&&txt(m.title,40,TITLE)}
+
+/* a whole level (v:1, kind "words"): every rule, or false */
+export function levelOk(L){
+ if(!L||typeof L!=='object'||L.v!==1||L.kind!=='words'||!metaOk(L)||!Array.isArray(L.items)||L.items.length<4||L.items.length>40)return false;
+ const ids=new Set(),ens=new Set();
+ for(const it of L.items){if(!it||typeof it!=='object')return false;
+  if(!IID.test(it.id)||ids.has(it.id))return false;ids.add(it.id);
+  if(!txt(it.en,40,EN)||!txt(it.he,40,HE)||typeof it.ours!=='boolean')return false;
+  const k=it.en.toLowerCase();if(ens.has(k))return false;ens.add(k);
+  if(it.sentence!=null&&!txt(it.sentence,120,SENT))return false;
+  if(it.src!=null&&!txt(it.src,20,SRC))return false}
+ /* the slingshot needs four different meanings on four balloons */
+ return new Set(L.items.map(i=>i.he)).size>=4}
+
+/* the released levels this device can play (checked; a bad entry is left out) */
+export async function released(){
+ try{const r=await fetch('content/released.json',{cache:'no-cache'});if(!r.ok)return[];const j=await r.json();
+  return j&&j.v===1&&Array.isArray(j.levels)?j.levels.filter(metaOk):[]}catch(e){return[]}}
+
+/* one level: from this device's store if it holds that version, else fetched, checked and kept (older versions of the
+   same level dropped). Null when it cannot be had or fails a rule */
+export async function level(m){if(!metaOk(m))return null;const k=KEY+m.id+'@'+m.ver;
+ try{const s=JSON.parse(localStorage.getItem(k)||'null');if(levelOk(s)&&s.id===m.id&&s.ver===m.ver)return s}catch(e){}
+ try{const r=await fetch('content/levels/'+m.id+'.v'+m.ver+'.json',{cache:'force-cache'});if(!r.ok)return null;const L=await r.json();
+  if(!levelOk(L)||L.id!==m.id||L.ver!==m.ver)return null;
+  try{for(const x of Object.keys(localStorage))if(x.startsWith(KEY+m.id+'@'))localStorage.removeItem(x);localStorage.setItem(k,JSON.stringify(L))}catch(e){}
+  return L}catch(e){return null}}
+
+/* the level's words in the shape the word levels use ({en, he}); their history key is w:<en>, shared with the
+   built-in units (js/state.js mark), so the daily review picks them up */
+export const words=L=>L.items.map(it=>({en:it.en,he:it.he}));
+
+/* this week's level: the newest released one (phase 0: one grade, one subject) */
+export async function thisWeek(){const L=await released();return L.length?L.slice().sort((a,b)=>a.week<b.week?1:a.week>b.week?-1:b.ver-a.ver)[0]:null}

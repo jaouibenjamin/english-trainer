@@ -72,7 +72,7 @@ function hub(){setBg('title','bottom');const my=navId,tot=totalStars();
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5);
  import('./hub.js').then(m=>{HUBM=m;if(my!==navId)return;if(typeof m.draw!=='function')throw 0;
   return m.draw(view,{go,live:()=>my===navId,stars:tot,max:MAX_STARS,en:tot+'/'+MAX_STARS,board:!!(API&&S.u),
-   cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,who:API&&S.u&&!(ST.NEW??false)?{n:String(S.u.n||''),pts:Math.max(0,Math.floor(+S.pts||0))}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
+   cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,week:SET.content===true?import('./content.js').then(C=>C.thisWeek()).catch(()=>null):null,who:API&&S.u&&!(ST.NEW??false)?{n:String(S.u.n||''),pts:Math.max(0,Math.floor(+S.pts||0))}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
   .catch(()=>{if(my!==navId)return;hubFail=true;title()})}
 function title(){if(hubOn())return hub();setBg('title','bottom');
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5),md=M.daysToExam(),m=bgMap('bottom');
@@ -231,6 +231,29 @@ function ballWin(k){const o=document.createElement('div');o.className='bwin';o.s
  o.innerHTML=`<i class="bwin__rays" aria-hidden="true"></i>${spr('ball_'+k,'bwin__ball')}<p class="bwin__plate"><b>כדור חדש!</b><span>${esc(BALLS[k].name)}</span></p>`;
  const end=()=>{if(!o.isConnected)return;o.classList.add('bwin--out');setTimeout(()=>o.remove(),500)};
  o.addEventListener('click',end);stage.appendChild(o);setTimeout(end,3000);try{SND.unlock()}catch(e){}}
+
+/* ---------- a released level (js/content.js), behind the content switch ----------
+   Phase 0: the slingshot with the level's words. Answers go into the history under w:<en> like a unit's words (the
+   daily review picks them up); the level's stars are shown, not kept (no island owns them yet). Its text only as text */
+async function cplay(id){const my=navId;loader();let C,L=null;
+ try{C=await import('./content.js');const m=(await C.released()).find(x=>x.id===id);L=m&&await C.level(m)}catch(e){}
+ if(my!==navId)return;if(!L)return go('');
+ V={name:'play'};stage.dataset.scr='play';setBg('sling1','bottom');hudReset();   // a level like any other: the levels' look (css/ds-levels.css) and fit
+ const l=await sling.start(view,{island:ISLANDS[0],type:'sling',words:C.words(L)},{done:r=>cresult(L,r)});
+ if(my!==navId){l.destroy();return}level=l}
+function cresult(L,r){if(level){level.destroy();level=null}clearFx();hush();V={name:'result'};stage.dataset.scr='result';setBg('sling1','bottom');
+ view.innerHTML=`<section class="scr result"><div class="scrollp card">
+   <h2 class="ribbon"><span></span></h2>
+   <div class="bigstars" dir="ltr">${[0,1,2].map(n=>`<span class="bs ${n<r.stars?'on':''}" style="--i:${n}">${spr(n<r.stars?'star':'star_off','')}</span>`).join('')}</div>
+   ${spr(r.stars===3?'crab_star':r.stars===2?'crab_happy':'crab_wave','rcrab bob')}
+   <p class="line">${num(r.first)} מתוך ${num(r.total)} בניסיון הראשון</p>
+   <div class="rbtns">${btn('nav',ico('retry')+' שוב','green xl',`data-to="cplay/${esc(L.id)}" data-force="1"`)}
+    <div class="row">${btn('nav','לבית','cream sm','data-to=""')}</div></div>
+  </div></section>`;
+ view.querySelector('.ribbon span').textContent=L.title;   // the level's own words: as text only
+ if(r.stars>=2){confetti();SND.win()}
+ [0,1,2].forEach(n=>{if(n<r.stars)setTimeout(()=>SND.star(n),350+n*330)});
+ {const my=navId;if(typeof UI.heroOnResult==='function')UI.heroOnResult(view,()=>my===navId)}}
 
 /* ---------- collection ---------- */
 function collection(){setBg('paper','center');const tot=totalStars(),nxt=BALLS.find(b=>b.need>tot);
@@ -432,7 +455,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
- if(/^m?(island|play)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
+ if(/^(m?(island|play)|cplay)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
  if(API&&!S.u&&n!=='teacher')n='login';
  if(!API&&(n==='login'||n==='board'))n='map';
  if(API&&S.u&&n==='login')n='map';
@@ -440,6 +463,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  switch(V.name){case'map':map();break;case'island':island(a);break;case'play':play(a,b);break;case'collection':collection();break;case'settings':settings();break;
   case'math':M.map();mathWarm();break;case'misland':M.island(a,go);worldMath(a);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'mock':X.hub();break;case'mockrun':{const my=navId;X.run({go,live:()=>my===navId,setLevel:l=>{level=l}});break}case'mockprac':{const my=navId;X.prac(a,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
+  case'cplay':if(SET.content!==true)return go('');cplay(a);break;
   case'help':help();break;case'card':if(!cardOn())return go('settings');setBg('paper','center');cardScreen(top);break;
   /* extra practice games (js/extra.js): only on a device that was given the switch, only for an open island */
   case'extra':{const i=isl(a),G=extraGame(b);if(!extraOn()||!i||!isOpen(i)||!G)return go('map');const my=navId;setBg('paper','center');loader();
@@ -480,6 +504,8 @@ function dsSkipOld(){dsSettle(stage);dsSkip(stage);
 /* ---------- boot ---------- */
 /* the printable worksheet (worksheet.html) is behind a switch a device gets with ?sheet=1 and loses with ?sheet=0 */
 try{const v=new URLSearchParams(location.search).get('sheet');if(v==='1'||v==='0'){SET.sheet=v==='1';saveSet()}}catch(e){}
+/* levels from released content (js/content.js, docs/CONTENT_ENGINE.md phase 0): behind a switch a device gets with ?content=1 and loses with ?content=0 */
+try{const v=new URLSearchParams(location.search).get('content');if(v==='1'||v==='0'){SET.content=v==='1';saveSet()}}catch(e){}
 (async function boot(){loader();
  const pulled=pull();let late=true;   // asked for while the pictures load, so the first screen is usually drawn once, already up to date
  /* with the design flag the screens are drawn with the new look's own art (css/ds*.css): the old look's pictures are

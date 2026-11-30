@@ -1,0 +1,72 @@
+{
+ "v": 1,
+ "id": "lvl_unit1_school",
+ "ver": 1,
+ "kind": "words",
+ "grade": 5,
+ "subject": "en",
+ "week": "2026-W49",
+ "title": "בית הספר - מילים מיחידה 1",
+ "items": [
+  {
+   "id": "i1",
+   "en": "about",
+   "he": "על",
+   "ours": false
+  },
+  {
+   "id": "i2",
+   "en": "every",
+   "he": "כל",
+   "ours": false
+  },
+  {
+   "id": "i3",
+   "en": "special",
+   "he": "מיוחד",
+   "ours": false
+  },
+  {
+   "id": "i4",
+   "en": "their",
+   "he": "שלהם",
+   "ours": false
+  },
+  {
+   "id": "i5",
+   "en": "classroom",
+   "he": "כיתה",
+   "ours": false
+  },
+  {
+   "id": "i6",
+   "en": "forty",
+   "he": "40",
+   "ours": false
+  },
+  {
+   "id": "i7",
+   "en": "student",
+   "he": "תלמיד",
+   "ours": false
+  },
+  {
+   "id": "i8",
+   "en": "trip",
+   "he": "מסע, טיול",
+   "ours": false
+  },
+  {
+   "id": "i9",
+   "en": "dining room",
+   "he": "חדר אוכל",
+   "ours": false
+  },
+  {
+   "id": "i10",
+   "en": "other",
+   "he": "אחר",
+   "ours": false
+  }
+ ]
+}
