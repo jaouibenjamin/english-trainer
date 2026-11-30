@@ -212,7 +212,15 @@ function result(i,type,r){if(level){level.destroy();level=null}clearFx();hush();
   </div></section>`;
  if(r.stars>=2){confetti();SND.win()}
  [0,1,2].forEach(n=>{if(n<r.stars)setTimeout(()=>SND.star(n),350+n*330)});
- if(opened.length)setTimeout(()=>SND.unlock(),1500)}
+ if(opened.length)setTimeout(()=>SND.unlock(),1500);
+ /* the new look: a ball (a prize) won with these stars grows in, then flies up and away (docs/UI_AUDIT.md part 2) */
+ if(dsOn()&&gained){const b=BALLS.findIndex(x=>x.need>tot-gained&&x.need<=tot);if(b>=0){const my=navId;setTimeout(()=>{if(my===navId)ballWin(b)},opened.length?2600:1500)}}}
+/* the moment: the same picture as in the collection, gold rays behind it, "כדור חדש!" and its name; a tap or 3 s ends it.
+   With reduced motion or calm mode it appears and goes without moving (css/ds-levels.css). Spoken by the toast line too */
+function ballWin(k){const o=document.createElement('div');o.className='bwin';o.setAttribute('role','status');
+ o.innerHTML=`<i class="bwin__rays" aria-hidden="true"></i>${spr('ball_'+k,'bwin__ball')}<p class="bwin__plate"><b>כדור חדש!</b><span>${esc(BALLS[k].name)}</span></p>`;
+ const end=()=>{if(!o.isConnected)return;o.classList.add('bwin--out');setTimeout(()=>o.remove(),500)};
+ o.addEventListener('click',end);stage.appendChild(o);setTimeout(end,3000);try{SND.unlock()}catch(e){}}
 
 /* ---------- collection ---------- */
 function collection(){setBg('paper','center');const tot=totalStars(),nxt=BALLS.find(b=>b.need>tot);
@@ -414,6 +422,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
+ if(/^m?(island|play)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
  if(API&&!S.u&&n!=='teacher')n='login';
  if(!API&&(n==='login'||n==='board'))n='map';
  if(API&&S.u&&n==='login')n='map';
@@ -427,7 +436,9 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
    G.load().then(m=>my===navId?m.start(view,{island:i,parts:partsOf(i)},{}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('island/'+i.id)});break}case'login':login();break;case'board':board();break;case'teacher':teacher();break;
   /* the character picker of the new world (js/avatar.js), behind the design flag; without the flag it is an unknown address like any other */
   case'avatar':if(dsOn()){const my=navId;setBg('paper','center');loader();import('./avatar.js').then(m=>{if(my===navId)return m.picker(view,t=>{goBack=true;go(up(t))},()=>my===navId)}).catch(()=>{if(my===navId)go('map')});break}   // falls through
-  default:V.name='title';stage.dataset.scr='title';title()}syncBar()}
+  default:{let L=false;try{L=V.name==='review'&&localStorage.getItem('wi_learn')==='1'}catch(e){}   // the daily review (js/review.js): only with ?learn=1
+   if(L){const my=navId;loader();import('./review.js').then(m=>my===navId&&typeof m.start==='function'?m.start(view,{go,live:()=>my===navId}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('')});break}
+   V.name='title';stage.dataset.scr='title';title()}}syncBar()}
 initCard();   // the progress card (js/card.js) is behind a switch a device gets with ?card=1
 initHelp();   // word help and the slowly button: only on a device that was given them (?help=1), see js/help.js
 try{const v=new URLSearchParams(location.search).get('tmock');if(v==='1'||v==='0'){SET.tmock=v==='1';saveSet()}}catch(e){}

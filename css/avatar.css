@@ -146,8 +146,7 @@ html.calm .w-st--current .w-st__art{animation:none;filter:drop-shadow(0 0 6px rg
 .w-walker--dio::after{display:none}
 .w-walker--dio .w-walker__pic{filter:none}
 /* a walking leg's clip, laid exactly over the picture (same box, cover); shown once it plays, above the stones; a tap
-   on it skips to the end */
+   on it skips to the end. js/islandpath.js sets the same layout inline (a cached older sheet must not undo it), and
+   fades the stones, their labels and the dotted line while it plays */
 .w-clip{position:absolute;inset:0;z-index:5;border-radius:inherit;inline-size:100%;block-size:100%;object-fit:cover;opacity:0;pointer-events:none}
 .w-clip.is-on{opacity:1;pointer-events:auto}
-/* while a leg's clip plays, the stones, their labels and the dotted line step aside (they would stick out over its edges) */
-.w-stage.is-clip .w-path,.w-stage.is-clip .w-line{visibility:hidden}
