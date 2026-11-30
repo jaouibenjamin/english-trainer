@@ -19,7 +19,7 @@
           "ver": {"type": "integer", "minimum": 1, "maximum": 9999},
           "grade": {"type": "integer", "minimum": 1, "maximum": 12},
           "subject": {"enum": ["en"]},
-          "week": {"type": "string", "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$"},
+          "week": {"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$", "description": "the Sunday the school week starts on"},
           "title": {"type": "string", "minLength": 1, "maxLength": 40}
         }
       }

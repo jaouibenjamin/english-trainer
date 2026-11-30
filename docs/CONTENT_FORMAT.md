@@ -22,7 +22,7 @@ python3 tools/level_check.py --index content/released.json
 ## A level
 
 ```json
-{"v":1, "id":"lvl_sample_unit1", "ver":1, "kind":"words", "grade":5, "subject":"en", "week":"2026-W49",
+{"v":1, "id":"lvl_sample_unit1", "ver":1, "kind":"words", "grade":5, "subject":"en", "week":"2026-11-29",
  "title":"אי התחביבים: המילים",
  "items":[{"id":"w1", "en":"goal", "he":"שער", "sentence":"…", "src":"p.12", "ours":false}]}
 ```
@@ -33,7 +33,7 @@ python3 tools/level_check.py --index content/released.json
 | `ver` | 1 to 9999. A released version never changes; a fix is a new version. The game caches by `id@ver`. |
 | `kind`, `subject` | `words` and `en` only in v1 (`sentences`, `fractions` come later) |
 | `grade` | 1 to 12 |
-| `week` | ISO week, `2026-W49` |
+| `week` | the Sunday the school week starts on, `2026-11-29` (not an ISO week: those start on Monday and split a Sunday-to-Thursday school week) |
 | `title` | 1 to 40 characters, Hebrew or Latin letters, digits, `' - . , ? ! / ( ) :` |
 | `items` | 4 to 40 |
 | item `id` | 1 to 20 of `a-z 0-9 _`, unique in the level |

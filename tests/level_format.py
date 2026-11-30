@@ -46,7 +46,7 @@ for p in bad:
     check(f'bad {os.path.basename(p)}: fails on {want}', want in codes, sorted(codes))
 # the size cap is not too tight: a level of 40 items at every length cap, pretty-printed, passes and fits
 he40, tmp_lv = 'ש' * 40, None
-full = {'v': 1, 'id': 'lvl_' + 'f' * 30, 'ver': 9999, 'kind': 'words', 'grade': 12, 'subject': 'en', 'week': '2026-W53',
+full = {'v': 1, 'id': 'lvl_' + 'f' * 30, 'ver': 9999, 'kind': 'words', 'grade': 12, 'subject': 'en', 'week': '2026-12-27',
         'title': 'ת' * 40, 'items': [{'id': f'{i:02d}' + 'z' * 18, 'en': f'{i:02d}' + 'e' * 38, 'he': he40,
                                        'sentence': 's' * 120, 'src': 'ע' * 20, 'ours': True} for i in range(40)]}
 raw = json.dumps(full, ensure_ascii=False, indent=2).encode()

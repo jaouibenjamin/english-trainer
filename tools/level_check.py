@@ -11,6 +11,7 @@ limits are read from the schema, not copied here). On top of it, the rules a sch
   dup_id   item ids are unique in a level
   dup_en   English words are unique in a level, ignoring case
   url      no URL-like text ("://", "www.")
+  week     a real date, and a Sunday (the school week starts on Sunday; an ISO week starts on Monday)
   key_len  "<level id>/<item id>" fits public.items.item_key (64)
   index    an index entry matches its level file (id, ver, grade, subject, week, title), and no entry is listed twice
 and, on the file itself (check_file):
@@ -18,7 +19,7 @@ and, on the file itself (check_file):
   json     strict JSON: UTF-8 without a byte-order mark, no key twice in one object (Python's json would keep the last),
            no NaN or Infinity (not JSON; Python's json accepts them)
 Every error is (code, where, message). Exit code 0 only when every file passes."""
-import json, os, re, sys, unicodedata
+import datetime, json, os, re, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA_DIR = os.path.join(ROOT, 'content', 'schema')
@@ -100,6 +101,13 @@ def check_level(lv):
             out.append(('spaces', where, 'has a space at an end or two in a row'))
         if '://' in s or 'www.' in s.lower():
             out.append(('url', where, 'looks like a web address'))
+    wk = lv.get('week') if isinstance(lv, dict) else None
+    if isinstance(wk, str) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', wk):
+        try:
+            if datetime.date.fromisoformat(wk).weekday() != 6:
+                out.append(('week', '$.week', f'{wk} is not a Sunday'))
+        except ValueError:
+            out.append(('week', '$.week', f'{wk} is not a date'))
     items = lv.get('items') if isinstance(lv, dict) else None
     if isinstance(items, list):
         ids, ens = set(), set()
