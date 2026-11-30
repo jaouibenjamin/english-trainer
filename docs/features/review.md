@@ -1,4 +1,4 @@
-# The daily review, "החזרה של היום" (spec for PR-C; no code yet)
+# The daily review, "החזרה של היום" (PR-C: built behind `?learn=1`)
 
 A short daily session of the items the pupil is about to forget, the ones their history (`docs/features/hist.md`) says
 are due. It is built on the history only: nothing new is saved, nothing is sent. **For the designer and the owner to
@@ -66,7 +66,28 @@ the hub in the new look. One neutral plural form throughout, as in the spec.
 `#review`, nothing loaded), screenshots; the pick (due first, at most 10, never 3 of a kind in a row); one history
 update per item; a session with every answer wrong still ends on the end screen.
 
-## Open questions (the owner's or the designer's)
+## Defaults (the lead's, 2026-11-30; the owner can change any of them)
+All in `RV` at the top of `js/review.js`, except the session's length (`REVIEW_MAX` in `js/hist.js`).
+
+| Question | Default | Where |
+|---|---|---|
+| Points | the levels' own: 10 right the first time, 4 right on its return, nothing wrong; through `award()` (words through `mark()`, as the levels) | `js/review.js` |
+| Once a day? | yes; after it the hub's card says "אין חזרה היום" and `#review` goes back | `S.rv` (the device's record only, never saved to the backend) |
+| New items per session | one | `RV.fresh` |
+| Words both ways | yes, every other word Hebrew → English (no voice button then: it would say the answer) | `RV.bothWays` |
+| The mastery moment | the line on the end screen only, no animation | `js/review.js` |
+| Questions per session | at most 10 | `REVIEW_MAX` |
+
+## As built (PR-C)
+- `js/review.js` and `css/review.css` are fetched only on a device with `?learn=1`, by the hub's card and `#review`;
+  nothing of them is on any first load. `?learn=1` also switches the history on; both switches leave the address.
+- The hub's card takes the place of today's focus (not of the "choose a character" card); the count is in its text,
+  no badge (our rule: no red dots). Entry from the hub only.
+- Exam items in the review are the mock's choice questions (pictures, sentences, numbers); the other kinds (word
+  order, reading, typing) wait. A word's question has no example sentence yet (the content has none).
+- The end screen shows the star (the mock had the hero; the pupil's own character can come with the motion designer).
+
+## Open questions (answered by the defaults above; kept for the owner)
 1. **Points:** none in the review for now (docs/LEARNING.md: points change last, only with the owner's yes), or the
    levels' own 10 / 4?
 2. **Once a day, or again?** A second session the same day would only have weak and new items.

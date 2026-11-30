@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+# suite: quick=--quick   # picked up by tests/all.py
+"""The daily review, "החזרה של היום" (js/review.js, docs/features/review.md): python3 tests/review.py [--quick] [--shots DIR]
+
+In the browser, without a backend, a record with a history (items due) and a chosen character:
+  - the switch off (?ds=1 only): the hub's card is today's focus as before, #review is the title screen, js/review.js and
+    css/review.css are never fetched;
+  - ?learn=1: the hub's card is the review's, with the number of questions in its text and no badge; the session plays
+    at 360x740, 360x800, 390x844, 412x915 and 430x932 (--quick: 360x740 and 390x844), with screenshots;
+  - the pick: at most 10, never 3 of a kind in a row; one history update per question; points through the levels' path
+    (10 right the first time, 4 right on its return); a wrong question comes back once; the end screen says "N / 10";
+  - once a day: after it, the card says there is nothing today and #review goes back;
+  - a session with every answer wrong still ends on the end screen;
+  - the address keeps nothing of ?learn, and ?learn=1 switches the history on."""
+import asyncio, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import play as P
+from play import check, new_page, shot, fails
+from playwright.async_api import async_playwright
+
+QUICK = '--quick' in sys.argv
+SIZES = [(360, 740), (390, 844)] if QUICK else [(360, 740), (360, 800), (390, 844), (412, 915), (430, 932)]
+WORDS = ['goal', 'a lot of', 'also', 'far', 'kick', 'piano', 'song', 'play']
+REC = {'w': {w: 2 for w in WORDS}, 'st': {w: [3, 1] for w in WORDS}, 'pts': 50, 'm': {'st': {'1-pizza': 3}, 'plays': 1}}
+# the record's history, made in the page so its days are today's (and played today already: no first-of-the-day bonus): every word, two skills and two exam items due
+SEED = """try{if(!sessionStorage.getItem('s')){sessionStorage.setItem('s','1');const r=JSON.parse(%s),t=new Date(),d=Math.round((Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())-Date.UTC(2026,0,1))/864e5);
+ r.day=t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate();r.h={v:1,i:{},mx:{}};for(const w of Object.keys(r.w))r.h.i['w:'+w]=[1,d-1,0,1,1,2,1];r.h.i['m:m2i']=[0,d-1,0,0,-1,1,1];r.h.i['m:i2m']=[1,d-1,0,1,1,2,0];
+ r.h.i['x:pic:guitar']=[0,d-2,0,0,-1,1,1];r.h.i['x:be:0']=[1,d-1,0,1,1,1,0];localStorage.setItem('aam-unit1-v1',JSON.stringify(r))}}catch(e){}"""
+NS = "(()=>{const h=__game.S().h,o={};for(const [k,e] of Object.entries(h&&h.i||{}))o[k]=e[5];return o})()"
+CARD = "[...document.querySelectorAll('.hub__card')].map(e=>({t:e.textContent,rv:e.classList.contains('hub__card--rv'),none:e.classList.contains('hub__card--none'),kids:e.children.length}))"
+
+
+async def device(b, w, h, errs, learn=True):
+    """a fresh device: the record, a chosen character, then the hub"""
+    c, pg = await new_page(b, w, h, errs=errs)
+    got = []
+    pg.on('request', lambda r: got.append(r.url.split('?')[0].rsplit('/', 1)[-1]))
+    await pg.add_init_script(SEED % json.dumps(json.dumps(REC)))
+    await pg.goto(P.BASE + '?ds=1&hub=1' + ('&learn=1' if learn else '') + '#avatar'); await pg.wait_for_selector('.wpick__grid')
+    await pg.click('.wpick__av[data-id=girl-braids]'); await pg.click('.wpick__ok'); await pg.wait_for_selector('.wpick__spin')
+    await pg.click('.wpick__ok'); await pg.wait_for_timeout(500)
+    await pg.evaluate("location.hash=''"); await pg.wait_for_selector('.hub__tab', timeout=15000)
+    if learn: await pg.wait_for_selector('.hub__card--rv', timeout=10000)
+    await pg.wait_for_timeout(1200)
+    return c, pg, got
+
+
+async def play(pg, tag, wrong):
+    """answer the whole session; wrong(j, back) says whether to pick a wrong option; returns the session's log"""
+    log = []
+    for j in range(40):
+        cur = await pg.evaluate('window.__rv&&__rv.cur()')
+        if not cur:
+            break
+        bad = wrong(j, cur['back'])
+        idx = next(i for i, o in enumerate(cur['opts']) if bool(o['ok']) != bad)
+        pts = await pg.evaluate('__game.S().pts')
+        if tag and j < 4: await shot(pg, f'{tag}_q{j}')
+        await pg.click(f'.rv .opt[data-i="{idx}"]'); await pg.wait_for_timeout(300)
+        if tag and bad and not cur['back']: await shot(pg, f'{tag}_wrong{j}')
+        log.append({'k': cur['k'], 'back': cur['back'], 'bad': bad, 'pts': await pg.evaluate('__game.S().pts') - pts})
+        if await pg.locator('.rv [data-rv=next]').count():
+            await pg.click('.rv [data-rv=next]')
+        await pg.wait_for_timeout(1000)
+    return log
+
+
+async def main():
+    procs = P.start_servers()
+    errs = []
+    try:
+        async with async_playwright() as pw:
+            b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+            # ---- the switch off ----
+            c, pg, got = await device(b, 390, 844, errs, learn=False)
+            cards = await pg.evaluate(CARD)
+            await pg.evaluate("location.hash='review'"); await pg.wait_for_timeout(1200)
+            scr = await pg.evaluate("document.getElementById('stage').dataset.scr")
+            check('switch off: no review card on the hub, #review is the title screen, js/review.js and css/review.css never fetched',
+                  not any(x['rv'] for x in cards) and scr == 'title' and 'review.js' not in got and 'review.css' not in got, [cards, scr, [g for g in got if 'review' in g]])
+            check('switch off: nothing of the switch is stored', await pg.evaluate("localStorage.getItem('wi_learn')") is None)
+            await c.close()
+            # ---- the switch on, at each size ----
+            for w, h in SIZES:
+                tag = f'rv{w}x{h}'
+                c, pg, got = await device(b, w, h, errs)
+                cards = await pg.evaluate(CARD)
+                rv = [x for x in cards if x['rv']]
+                check(f'[{tag}] the hub\'s card is the review\'s: "החזרה של היום", 10 questions and 5 minutes in its text, no badge',
+                      len(rv) == 1 and 'החזרה של היום' in rv[0]['t'] and '10 שאלות' in rv[0]['t'] and '5 דקות' in rv[0]['t'] and rv[0]['kids'] == 3, cards)
+                check(f'[{tag}] the address keeps nothing of ?learn; the history is on', await pg.evaluate("!location.search.includes('learn')&&!!__game.S().h&&localStorage.getItem('wi_learn')==='1'"))
+                await shot(pg, f'{tag}_0hub')
+                n0 = await pg.evaluate(NS)
+                await pg.click('.hub__card--rv'); await pg.wait_for_selector('.rv .opt', timeout=10000)
+                await pg.wait_for_function("document.getElementById('view').getAnimations().length===0", timeout=5000)   # the move between screens is over
+                hd = await pg.evaluate("[!!document.querySelector('.rv .wi-hd .wi-back'),document.querySelector('.rv .plate').textContent,document.querySelector('.rv .chipx').textContent,document.querySelectorAll('.rv .dots i').length]")
+                check(f'[{tag}] the shared header: back, the title plate, the "1 / 10" chip; 10 progress marks', hd[0] and hd[1] == 'החזרה של היום' and hd[2] == '1 / 10' and hd[3] == 10, hd)
+                fit = await pg.evaluate("(()=>{const r=[...document.querySelectorAll('.rv .opt,.rv .q,.rv .wi-hd')].map(e=>e.getBoundingClientRect());return r.every(x=>x.left>=-1&&x.right<=innerWidth+1&&x.bottom<=innerHeight+1)})()")
+                check(f'[{tag}] the question, its options and the header fit the screen', fit, await pg.evaluate("[innerWidth,innerHeight,...[...document.querySelectorAll('.rv .opt,.rv .q,.rv .wi-hd')].map(e=>{const r=e.getBoundingClientRect();return [e.className,Math.round(r.left),Math.round(r.right),Math.round(r.bottom)]})]"))
+                order = [x['k'] for x in await pg.evaluate('__rv.items()')]
+                kinds = [k[:2] for k in order]
+                check(f'[{tag}] the pick: 10 questions, never 3 of a kind in a row, one new one', len(order) == 10 and not any(kinds[j] == kinds[j - 1] == kinds[j - 2] for j in range(2, 10))
+                      and sum(1 for k in order if k not in n0) == 1, order)
+                log = await play(pg, tag, lambda j, back: j in (1, 4) and not back)
+                await pg.wait_for_selector('.rv .end', timeout=8000); await shot(pg, f'{tag}_9end')
+                n1 = await pg.evaluate(NS)
+                one = all(n1.get(k, 0) - n0.get(k, 0) == 1 for k in order)
+                check(f'[{tag}] one history update per question, at its first answer', one, {k: n1.get(k, 0) - n0.get(k, 0) for k in order})
+                first = [x for x in log if not x['back']]
+                ret = [x for x in log if x['back']]
+                check(f'[{tag}] a wrong question comes back once; points: 10 right the first time, 0 wrong, 4 right on its return',
+                      len(ret) == 2 and all(x['pts'] == (0 if x['bad'] else 10) for x in first) and all(x['pts'] == 4 for x in ret), log)
+                end = await pg.evaluate("[document.querySelector('.rv .end .big').textContent,document.querySelector('.rv .end').textContent]")
+                check(f'[{tag}] the end: "8 / 10" right the first time, "סיימתם את החזרה של היום!"', end[0] == '8 / 10' and 'סיימתם את החזרה של היום!' in end[1] and 'זכרתם בפעם הראשונה' in end[1], end)
+                await pg.click('.rv [data-rv=home]'); await pg.wait_for_selector('.hub__card--rv', timeout=10000); await pg.wait_for_timeout(300)
+                cards = await pg.evaluate(CARD)
+                check(f'[{tag}] once a day: back on the hub the card says there is nothing today', any(x['none'] and 'אין חזרה היום' in x['t'] for x in cards), cards)
+                await shot(pg, f'{tag}_9hub')
+                await pg.evaluate("location.hash='review'"); await pg.wait_for_timeout(1500)
+                check(f'[{tag}] once a day: #review goes back to the hub', await pg.locator('.rv').count() == 0)
+                await c.close()
+            # ---- every answer wrong ----
+            c, pg, got = await device(b, 390, 844, errs)
+            await pg.click('.hub__card--rv'); await pg.wait_for_selector('.rv .opt', timeout=10000)
+            log = await play(pg, None, lambda j, back: True)
+            ok = await pg.locator('.rv .end').count() == 1
+            big = await pg.evaluate("(document.querySelector('.rv .end .big')||{}).textContent")
+            check('every answer wrong: each question comes back once, the session still ends on the end screen ("0 / 10"), no points',
+                  ok and big == '0 / 10' and len(log) == 20 and all(x['pts'] == 0 for x in log), [ok, big, len(log)])
+            await c.close()
+            await b.close()
+    finally:
+        for p in procs: p.terminate()
+    real = [e for e in errs if not ('.mp4' in e and 'ERR_ABORTED' in e)]   # the hub's figure loop, cut off when the hub is left
+    check('no page errors, console errors or failed requests', not real, real[:6])
+    print(f"\n{'ALL PASSED' if not fails else str(len(fails)) + ' FAILED: ' + '; '.join(fails)}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

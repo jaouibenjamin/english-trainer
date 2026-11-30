@@ -93,6 +93,23 @@ export function dueList(h,prefixes,n=REVIEW_MAX,day=dayNo()){
  for(const k in obj(h.i)){if(!p.some(x=>k.startsWith(x)))continue;const e=clean(h.i[k]);if(e&&e[L]+e[DI]<=day)out.push([k,e[B],e[L]+e[DI]])}
  out.sort((a,b)=>a[1]-b[1]||a[2]-b[2]||(a[0]<b[0]?-1:1));
  return out.slice(0,Math.max(0,n)).map(x=>x[0])}
+/* the daily review's questions (docs/features/review.md): the items of `allow` (a Set of keys) that are due, the most
+   fragile first; then the weak ones (box 0 or 1, not due yet); then `newN` of `fresh` (keys never answered, in the
+   caller's order). At most n; fewer than 3 in all: none (no session today). Mixed: never 3 of one kind (w:, x:, m:) in a
+   row when another kind is left. */
+export function pickReview(h,allow,fresh=[],day=dayNo(),n=REVIEW_MAX,newN=1){
+ const i=valid(h)?obj(h.i):{},due=[],weak=[];
+ for(const k in i){if(!allow.has(k))continue;const e=clean(i[k]);if(!e)continue;const d=e[L]+e[DI];
+  if(d<=day)due.push([k,e[B],d]);else if(e[B]<=1)weak.push([k,e[B],d])}
+ const by=(a,b)=>a[1]-b[1]||a[2]-b[2]||(a[0]<b[0]?-1:1);
+ const nw=fresh.filter(k=>okKey(k)&&!own(i,k)).slice(0,newN);
+ const pick=[...due.sort(by),...weak.sort(by)].map(x=>x[0]).slice(0,Math.max(0,n-nw.length)).concat(nw).slice(0,n);
+ if(pick.length<3)return[];
+ const q={};for(const k of pick)(q[k.slice(0,2)]=q[k.slice(0,2)]||[]).push(k);
+ const out=[];while(out.length<pick.length){const two=out.length>1&&out.at(-1).slice(0,2)===out.at(-2).slice(0,2)?out.at(-1).slice(0,2):'';
+  const ks=Object.keys(q).filter(t=>q[t].length).sort((a,b)=>q[b].length-q[a].length||(a<b?-1:1));
+  const t=ks.find(t=>t!==two)||ks[0];out.push(q[t].shift())}
+ return out}
 /* mastered items; mastered7: those of them answered right in the last 7 days; due: items due today */
 export function summary(h,day=dayNo()){
  const r={mastered:0,mastered7:0,due:0};if(!valid(h))return r;
