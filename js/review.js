@@ -12,7 +12,7 @@ import {POOL,XSKILL,PIC} from './xdata.js';
 import {m2i,i2m,add,sub,M_ISLANDS} from './mdata.js';
 
 /* the defaults the owner can change (docs/features/review.md, "Defaults") */
-export const RV={max:10,fresh:1,back:3,bothWays:true};
+export const RV={max:10,fresh:1,back:3,bothWays:true,glow:2,showMe:3,spell:[3,9]};   // recall: the right tile glows after `glow` wrong letters in a row, "תראו לי" after `showMe`; words of spell[0] to spell[1] letters
 const learnOn=()=>{try{return localStorage.getItem('wi_learn')==='1'}catch(e){return false}};
 const today=()=>typeof HI.dayNo==='function'?HI.dayNo():0;
 
@@ -46,7 +46,7 @@ const bdi=t=>`<bdi dir="ltr">${esc(t)}</bdi>`;
 const he=t=>/[֐-׿]/.test(t);
 const fr=f=>{const w=f.w?`<span class="rv-w">${f.w}</span>`:'';return f.n?`<span class="rv-mx">${w}<span class="fr"><b>${f.n}</b><b>${f.d}</b></span></span>`:w||'0'};
 /* recall: a single word of 3 to 9 letters (every tile a letter), mixed so the tiles never already spell it (as js/scramble.js) */
-const SPELL=/^[A-Za-z]{3,9}$/;
+const SPELL=w=>/^[A-Za-z]+$/.test(w)&&w.length>=RV.spell[0]&&w.length<=RV.spell[1];
 const mixOf=w=>{const a=[...w.toLowerCase()];if(new Set(a).size<2)return a;let m;do{m=shuffle(a)}while(m.join('')===a.join(''));return m};
 const boxOf=k=>{try{const e=typeof HI.item==='function'&&S.h&&HI.item(S.h,k);return e?e[0]:0}catch(e){return 0}};
 const pic=w=>{const i=PIC.indexOf(w);if(i<0)return'';return`<span class="xpic" role="img" aria-label="${esc(w)}" style="background-position:${i%6*20}% ${(Math.floor(i/6)*100/3).toFixed(3)}%"></span>`};
@@ -55,7 +55,7 @@ const pic=w=>{const i=PIC.indexOf(w);if(i<0)return'';return`<span class="xpic" r
 function question(key,n){
  const kind=key.slice(0,2),id=key.slice(2);
  if(kind==='w:'){const w=WMAP.get(id);if(!w)return null;const i=islOf(w);
-  if(SPELL.test(w.en)&&boxOf(key)>=2)return{key,w,recall:true,kindLine:`מילה · ${i?i.he:''}`,big:`<span class="word he">${esc(w.he)}</span>`,say:w.en,ask:'איך כותבים באנגלית?',opts:[],
+  if(SPELL(w.en)&&boxOf(key)>=2)return{key,w,recall:true,kindLine:`מילה · ${i?i.he:''}`,big:`<span class="word he">${esc(w.he)}</span>`,say:w.en,ask:'איך כותבים באנגלית?',opts:[],
    fix:`${bdi(w.en)} = ${esc(w.he)}`,again:'המילה תחזור בעוד 3 שאלות'};
   const same=WORDS.filter(x=>x!==w&&x.he!==w.he&&islOf(x)===i);
   const en=!RV.bothWays||n%2===0,others=shuffle(same.length>=3?same:WORDS.filter(x=>x!==w&&x.he!==w.he)).slice(0,3);
@@ -93,8 +93,7 @@ export async function start(view,ctx){
  function show(){if(!alive)return;cur=queue.shift();if(!cur)return end();answered=false;
   const q=cur.q;dots();
   $('#rvb').innerHTML=`<div class="q"><span class="kind">${esc(q.kindLine)}</span>${q.big}${q.say?`<button class="say" data-rv="say" aria-label="להשמיע">${SAY}</button>`:''}<span class="ask">${q.ask}</span></div>
-   ${q.recall?tilesHtml():`<div class="opts${q.opts.length===3?' three':''}">${q.opts.map((o,i)=>`<button class="opt" data-rv="pick" data-i="${i}"><span>${o.t}</span></button>`).join('')}</div>`}<div class="bot" id="rvf"></div>`;
-  if(q.recall)say(q.w.en)}
+   ${q.recall?tilesHtml():`<div class="opts${q.opts.length===3?' three':''}">${q.opts.map((o,i)=>`<button class="opt" data-rv="pick" data-i="${i}"><span>${o.t}</span></button>`).join('')}</div>`}<div class="bot" id="rvf"></div>`}
  /* recall: the slots of the word and its mixed tiles; a wrong letter is not placed */
  function tilesHtml(){const w=cur.q.w.en;cur.t=mixOf(w).map(ch=>({ch,used:false}));cur.pos=0;cur.row=0;cur.miss=0;
   return`<div class="spell"><p class="rv-slots" dir="ltr" lang="en" aria-label="המילה עד עכשיו">${[...w].map(()=>'<i></i>').join('')}</p>
@@ -107,21 +106,21 @@ export async function start(view,ctx){
    if(cur.pos===w.length)spelled();return}
   cur.row++;cur.miss++;$('#rvm').innerHTML=`האות הבאה היא לא ${bdi(t.ch)}`;
   if(!reduced()){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}
-  if(cur.row>=2){const j=cur.t.findIndex(x=>!x.used&&x.ch===want),g=root.querySelector(`[data-rv="tile"][data-i="${j}"]`);if(g)g.classList.add('glow')}   // two wrong in a row: the right tile glows
-  if(cur.miss>=3&&!$('#rvshow'))$('#rvf').innerHTML='<button class="rv-show" id="rvshow" data-rv="showme">תראו לי</button>'}
+  if(cur.row>=RV.glow){const j=cur.t.findIndex(x=>!x.used&&x.ch===want),g=root.querySelector(`[data-rv="tile"][data-i="${j}"]`);if(g)g.classList.add('glow')}   // two wrong in a row: the right tile glows
+  if(cur.miss>=RV.showMe&&!$('#rvshow'))$('#rvf').innerHTML='<button class="rv-show" id="rvshow" data-rv="showme">תראו לי</button>'}
  function spelled(){answered=true;const first=!cur.back,clean=!cur.miss;root.querySelectorAll('.rv-tile').forEach(b=>b.disabled=true);
   if(first){if(clean){cur.res='ok';record(cur,true,'')}else{cur.res='back';record(cur,true,'','slip');again()}}else award(T.ptsLater);
   if(clean||!first){$('#rvf').innerHTML=`<span class="rv-ok">${first?'כתבתם בעצמכם! זה הכי חזק לזיכרון':'זוכרים!'}</span>`;dots();nextT=setTimeout(show,1400);return}
   $('#rvf').innerHTML=`<div class="fb soft"><span class="t"><i>✓</i>כתבתם! עם כמה אותיות לא נכונות בדרך</span><span class="back"><i>↻</i>${cur.q.again}</span></div><button class="gold" data-rv="next">הבא</button>`;dots()}
  function showMe(){if(answered||!cur||!cur.q.recall)return;answered=true;const first=!cur.back,w=cur.q.w.en;
-  root.querySelectorAll('.rv-slots i').forEach((sl,j)=>{sl.textContent=w[j];sl.classList.add('on')});root.querySelectorAll('.rv-tile').forEach(b=>b.disabled=true);
+  root.querySelectorAll('.rv-slots i').forEach((sl,j)=>{sl.textContent=w[j];sl.classList.add('on')});$('#rvm').textContent='';const tl=$('.rv-tiles');if(tl)tl.remove();   // the word is written: no old hint, no tile left glowing
   if(first){cur.res='back';record(cur,false,'');again()}
-  $('#rvf').innerHTML=`<div class="fb"><span class="t"><i>!</i>לא נורא, נחזור על זה עוד מעט</span><span class="pair">${cur.q.fix}</span>${first?`<span class="back"><i>↻</i>${cur.q.again}</span>`:''}</div><button class="gold" data-rv="next">הבא</button>`;dots()}
+  $('#rvf').innerHTML=`<div class="fb soft"><span class="t"><i>✎</i>לא נורא, נחזור על זה עוד מעט</span><span class="pair">${cur.q.fix}</span>${first?`<span class="back"><i>↻</i>${cur.q.again}</span>`:''}</div><button class="gold" data-rv="next">הבא</button>`;dots()}
  const again=()=>{cur.back=true;queue.splice(Math.min(RV.back,queue.length),0,cur)};
  function record(it,ok,tag,how){const before=typeof HI.isMastered==='function'&&S.h&&HI.isMastered(S.h,it.k);
   const rc=!!it.q.recall,clean=ok&&how!=='slip';   // slip: spelled, with wrong letters on the way (right, not first: keeps the box)
   if(it.k.startsWith('w:')&&clean&&!rc)mark(it.q.w,true);   // the level's own path: knowledge, counts, history, 10 points
-  else{if(it.k.startsWith('w:')){const w=it.q.w,t=S.st[w.en]||[0,0];S.w[w.en]=clean?Math.min(3,(S.w[w.en]||0)+1):0;S.st[w.en]=[t[0]+1,t[1]+(clean?0:1)]}
+  else{if(it.k.startsWith('w:')&&how!=='slip'){const w=it.q.w,t=S.st[w.en]||[0,0];S.w[w.en]=clean?Math.min(3,(S.w[w.en]||0)+1):0;S.st[w.en]=[t[0]+1,t[1]+(clean?0:1)]}
    if(typeof ST.recordAnswer==='function')ST.recordAnswer(it.k,{ok:!!ok,first:clean,tag,mode:rc?'r':'c'});
    if(clean)award(T.ptsFirst);else save()}
   if(ok&&!before&&!mastered&&it.k.startsWith('w:')&&typeof HI.isMastered==='function'&&S.h&&HI.isMastered(S.h,it.k))mastered=it.q.w.en}

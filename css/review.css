@@ -61,7 +61,7 @@
 .rv .end .gold{margin-top:auto}
 .rv button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 /* recall (PR-D): the word's slots and its letter tiles */
-.rv .spell{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:auto}
+.rv .spell{display:flex;flex-direction:column;align-items:center;gap:12px;margin:clamp(12px,4dvh,36px) 0 auto}
 .rv .rv-slots{display:flex;gap:6px;justify-content:center;margin:0;direction:ltr}
 .rv .rv-slots i{inline-size:30px;block-size:40px;border-bottom:3px solid var(--rv-line);font:800 28px/40px var(--rv-en);font-style:normal;text-align:center;color:#fff}
 .rv .rv-slots i.on{border-color:var(--rv-gold)}

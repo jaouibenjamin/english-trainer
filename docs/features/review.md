@@ -96,13 +96,15 @@ All in `RV` at the top of `js/review.js`, except the session's length (`REVIEW_M
 
 ## As built (PR-D): recall with letter tiles
 - A word at box 2 or more whose English is one word of 3 to 9 letters is asked as recall: "איך כותבים באנגלית?" under
-  its Hebrew meaning, the word heard (🔊, and once when the question opens), its letters as mixed tiles (lower case,
-  as `js/scramble.js`). A keyboard types them too.
+  its Hebrew meaning, the 🔊 button (the first hint: the clip is not played by itself, as the Hebrew to English
+  choice hides the voice), its letters as mixed tiles (lower case, as `js/scramble.js`). A keyboard types them too.
 - A wrong letter is not placed: the tile shakes, "האות הבאה היא לא x". Two wrong in a row: the right tile glows. After
-  3 wrong letters: "תראו לי", which writes the word.
+  3 wrong letters: "תראו לי", which writes the word (the tiles and the hint line go; the help box, not the red one).
+  The numbers are in `RV` (`glow`, `showMe`, `spell`).
 - In the history (`mode:'r'`): spelled with no wrong letter, right the first time (climbs past box 2, 10 points,
   "כתבתם בעצמכם! זה הכי חזק לזיכרון"); spelled with wrong letters on the way, right but not first (keeps its box, one
-  more wrong, comes back once, 4 points if right on its return); "תראו לי", wrong (2 boxes down, comes back once).
+  more wrong in the history only: the word's knowledge and counts in the record are left as they were; comes back once,
+  4 points if right on its return); "תראו לי", wrong (2 boxes down, comes back once).
 - Everything else in the review stays a choice (`mode:'c'`), capped at box 2 (`docs/features/hist.md`).
 
 ## Open questions (answered by the defaults above; kept for the owner)
