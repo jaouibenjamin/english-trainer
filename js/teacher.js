@@ -21,6 +21,14 @@ const SAY={
    ?tsb=0. Every value is put in with textContent: pupils' names are text a child typed, never HTML. */
 let tsb=false;
 try{const q=new URLSearchParams(location.search).get('tsb');if(q==='1')localStorage.setItem('wi_tsb','1');else if(q==='0')localStorage.removeItem('wi_tsb');tsb=localStorage.getItem('wi_tsb')==='1'}catch(e){}
+/* "מה כדאי לחזק" (docs/TEACHER_INSIGHTS.md, slice 1): English, read only, behind its own switch (?ins=1 once, ?ins=0
+   to remove it). Without it the tab is never shown and teacher_insights is never asked. The numbers are the database's
+   (migration 0018: her classes only); this page only groups and words them. No ranking, no class average, no red: the
+   class view has counts only, the names are inside an opened row, alphabetical. Every value with textContent. */
+let ins=false;
+try{const q=new URLSearchParams(location.search).get('ins');if(q==='1')localStorage.setItem('wi_ins','1');else if(q==='0')localStorage.removeItem('wi_ins');ins=localStorage.getItem('wi_ins')==='1'}catch(e){}
+const INS={more:'כדאי לחזק',fine:'בדרך הנכונה',unknown:'עוד אין מספיק תרגול כדי לדעת',stronger:'מתחזק/ת',lesson:'כדאי לחזור על זה בכיתה',
+ none:'עוד אין תרגול באנגלית בתקופה הזאת.',nomore:'אין כרגע מי שכדאי לחזק בנושא הזה.',err:'לא הצלחנו לטעון. נסו שוב.',pupils:'לפי תלמיד/ה',stronger_list:'מתחזקים:'};
 /* a request for a new level and her requests (js/teacher_upload.js), behind a second switch on top of ?tsb=1: ?tup=1 gives
    it to this device, ?tup=0 takes it away. Without it the page is as before: the module is never fetched. */
 let tup=false;
@@ -36,7 +44,7 @@ function requests(){if(!tsb||!tup||!auth||!auth.signedIn()||REQ)return;const g=e
 const STATUS=r=>[r.locked_today>0?`ננעל היום ${r.locked_today} פעמים`:'',r.code_status==='waiting'?'מחכה לקוד חדש':'',r.recovery_status==='closed'?'השחזור סגור':r.recovery_status==='locked'?'השחזור נעול לזמן קצר':'',r.flags_week>0?'לבדיקה':''].filter(Boolean).join(' · ');
 const num=x=>Number.isFinite(+x)?String(Math.round(+x)):'0';
 const txt=x=>x==null?'':String(x);                          // a missing name is empty, never "null"
-function clearScreen(){const sc=$('#screen');if(!sc)return;sc.hidden=true;$('main').classList.remove('wide');$('#class tbody').replaceChildren();$('#hard').replaceChildren();$('#roster').replaceChildren();$('#removed').replaceChildren();$('#health').hidden=true;$('#health').textContent='';$('#quota').textContent='';$('#load').textContent='';$('#act').textContent=''}
+function clearScreen(){const sc=$('#screen');if(!sc)return;sc.hidden=true;insLoading++;$('#ins-body').replaceChildren();$('#ins-load').textContent='';$('#ins').dataset.busy='';$('#ins').hidden=true;sc.classList.remove('show-ins');$('#tab-class').setAttribute('aria-pressed','true');$('#tab-ins').setAttribute('aria-pressed','false');$('main').classList.remove('wide');$('#class tbody').replaceChildren();$('#hard').replaceChildren();$('#roster').replaceChildren();$('#removed').replaceChildren();$('#health').hidden=true;$('#health').textContent='';$('#quota').textContent='';$('#load').textContent='';$('#act').textContent=''}
 function cell(tr,text,cls){const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td);return td}
 function btn(text,onClick,cls){const b=document.createElement('button');b.type='button';b.className='small act'+(cls?' '+cls:'');b.textContent=text;b.disabled=busy;b.addEventListener('click',onClick);return b}
 const byName=(a,b)=>txt(a).localeCompare(txt(b),'he');
@@ -95,6 +103,58 @@ async function load(){
  $('#screen').dataset.busy='';                                // drawn (the tests wait for this, not for a time)
  if(v.error||i.error||h.error||c.error||ro.error||rm.error){$('#load').textContent='לא הצלחנו לטעון. נסו שוב.';return}
  render(v.rows,i.rows,h.rows,c.rows,ro.rows,rm.rows)}
+
+/* ---- מה כדאי לחזק ---- */
+let insLoading=0,insDays=14;
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const topicName=s=>{const m=/^part-([0-9]{1,2})$/.exec(txt(s));return m?`חלק ${m[1]}`:txt(s)};
+const statusOf=r=>r.status==='more'||r.status==='fine'?r.status:'unknown';
+const wordsOf=r=>Array.isArray(r.items)?r.items.filter(x=>typeof x==='string').slice(0,4):[];
+function groupBy(rows,key){const m=new Map();for(const r of rows){const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return m}
+function words(list){const s=el('span','en');s.dir='ltr';s.textContent=list.join(', ');return s}
+function renderIns(rows,classes){
+ const box=$('#ins-body');box.replaceChildren();
+ if(!rows.length){box.append(el('p','note',INS.none));return}
+ const cname=new Map(classes.map(c=>[String(c.id),txt(c.name)])),byClass=groupBy(rows,r=>String(r.class_id));
+ for(const[cid,cr]of[...byClass].sort((a,b)=>byName(cname.get(a[0]),cname.get(b[0])))){
+  const sec=el('section','ins-cls');if(byClass.size>1)sec.append(el('h3',null,`הכיתה ${cname.get(cid)||''}`));
+  const topics=[...groupBy(cr,r=>txt(r.skill))].map(([skill,rs])=>({skill,rs,more:rs.filter(r=>statusOf(r)==='more').sort((a,b)=>byName(a.display_name,b.display_name)),
+   fine:rs.filter(r=>statusOf(r)==='fine').length,unknown:rs.filter(r=>statusOf(r)==='unknown').length,lesson:rs.some(r=>r.lesson===true)}))
+   .sort((a,b)=>(b.more.length-a.more.length)||a.skill.localeCompare(b.skill,'en'));
+  for(const t of topics){
+   const d=el('details','topic'),sum=el('summary');
+   const cn=el('span','counts');cn.append(el('span',null,`${INS.more}: ${t.more.length}`),el('span',null,`${INS.fine}: ${t.fine}`),el('span',null,`${INS.unknown}: ${t.unknown}`));
+   sum.append(el('b',null,topicName(t.skill)),cn);
+   if(t.lesson)sum.append(el('span','lesson',INS.lesson));
+   d.append(sum);
+   if(t.more.length){const ul=el('ul','ins-pupils');for(const r of t.more){const li=el('li');li.append(el('b',null,txt(r.display_name)));
+     const w=wordsOf(r);if(w.length)li.append(document.createTextNode(' · '),words(w));if(r.stronger===true)li.append(el('span','up',INS.stronger));ul.append(li)}d.append(ul)}
+   else d.append(el('p','note',INS.nomore));
+   const up=t.rs.filter(r=>statusOf(r)!=='more'&&r.stronger===true).map(r=>txt(r.display_name)).sort(byName);
+   if(up.length)d.append(el('p','note',`${INS.stronger_list} ${up.join(', ')}`));
+   sec.append(d)}
+  /* a pupil's page: her topics, each with its status in words and "6 מתוך 10 נכונות בניסיון הראשון" */
+  const pd=el('details','by-pupil');pd.append(el('summary',null,INS.pupils));const pl=el('ul','ins-pupils');
+  for(const[,pr]of[...groupBy(cr,r=>String(r.pupil_id))].sort((a,b)=>byName(a[1][0].display_name,b[1][0].display_name))){
+   const li=el('li');li.append(el('b',null,txt(pr[0].display_name)));const tl=el('ul');
+   for(const r of pr.slice().sort((a,b)=>txt(a.skill).localeCompare(txt(b.skill),'en'))){
+    const st=statusOf(r),n=Math.round(+r.n)||0,rt=document.createElement('li');
+    rt.textContent=`${topicName(r.skill)}: ${INS[st]}`+(n>0?` (${num(r.right_first)} מתוך ${num(n)} נכונות בניסיון הראשון)`:'');
+    if(r.stronger===true)rt.append(el('span','up',INS.stronger));
+    tl.append(rt)}
+   li.append(tl);pl.append(li)}
+  pd.append(pl);sec.append(pd);box.append(sec)}}
+async function loadIns(){
+ if(!ins||!auth||!auth.signedIn())return;
+ const my=++insLoading;$('#ins').dataset.busy='1';$('#ins-load').textContent='טוען…';
+ const[r,c]=await Promise.all([auth.write('/rest/v1/rpc/teacher_insights',{p_subject:'en',p_days:insDays}),auth.read('/rest/v1/classes?select=id,name')]);
+ if(my!==insLoading||!auth.signedIn()||!r||!c)return;     // signed out, left or another load since: nothing of it is shown
+ $('#ins').dataset.busy='';
+ if(r.status!==200||!Array.isArray(r.j)||c.error){$('#ins-load').textContent=INS.err;$('#ins-body').replaceChildren();return}
+ $('#ins-load').textContent='';renderIns(r.j,c.rows)}
+function showTab(which){
+ const on=which==='ins';$('#screen').classList.toggle('show-ins',on);$('#ins').hidden=!on;
+ $('#tab-class').setAttribute('aria-pressed',String(!on));$('#tab-ins').setAttribute('aria-pressed',String(on));if(on)loadIns()}
 
 /* Her actions (docs/PHASE3.md step 3). Each one: asked first (a dialog, "yes" or "cancel"), one at a time (busy), and
    sent with her token; the server checks again that the pupil or the class is hers (teacher-reset, row-level
@@ -202,7 +262,9 @@ else{
   onOut:why=>show('out',null,why==='out'||why==='left'||why==='switch'?'':why)});
  $('#in').addEventListener('click',()=>{$('#in').disabled=true;auth.begin().then(r=>{if(r!=='going')show('out',null,r)})});
  $('#out').addEventListener('click',()=>{auth.signOut('out')});
- $('#reload').addEventListener('click',()=>{load()});
+ $('#reload').addEventListener('click',()=>{load();if(!$('#ins').hidden)loadIns()});
+ if(ins){$('#tabs').hidden=false;$('#tab-class').addEventListener('click',()=>showTab('class'));$('#tab-ins').addEventListener('click',()=>showTab('ins'));
+  for(const b of document.querySelectorAll('#ins .days button'))b.addEventListener('click',()=>{insDays=+b.dataset.days;for(const x of document.querySelectorAll('#ins .days button'))x.setAttribute('aria-pressed',String(x===b));loadIns()})}
  $('#ask-yes').addEventListener('click',()=>$('#ask').close('yes'));
  $('#ask-no').addEventListener('click',()=>$('#ask').close('no'));
  $('#code-done').addEventListener('click',hideCode);
