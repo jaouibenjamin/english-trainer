@@ -427,7 +427,9 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
    G.load().then(m=>my===navId?m.start(view,{island:i,parts:partsOf(i)},{}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('island/'+i.id)});break}case'login':login();break;case'board':board();break;case'teacher':teacher();break;
   /* the character picker of the new world (js/avatar.js), behind the design flag; without the flag it is an unknown address like any other */
   case'avatar':if(dsOn()){const my=navId;setBg('paper','center');loader();import('./avatar.js').then(m=>{if(my===navId)return m.picker(view,t=>{goBack=true;go(up(t))},()=>my===navId)}).catch(()=>{if(my===navId)go('map')});break}   // falls through
-  default:V.name='title';stage.dataset.scr='title';title()}syncBar()}
+  default:{let L=false;try{L=V.name==='review'&&localStorage.getItem('wi_learn')==='1'}catch(e){}   // the daily review (js/review.js): only with ?learn=1
+   if(L){const my=navId;loader();import('./review.js').then(m=>my===navId&&typeof m.start==='function'?m.start(view,{go,live:()=>my===navId}):null).then(l=>{if(!l)return;if(my!==navId)l.destroy();else level=l}).catch(()=>{if(my===navId)go('')});break}
+   V.name='title';stage.dataset.scr='title';title()}}syncBar()}
 initCard();   // the progress card (js/card.js) is behind a switch a device gets with ?card=1
 initHelp();   // word help and the slowly button: only on a device that was given them (?help=1), see js/help.js
 try{const v=new URLSearchParams(location.search).get('tmock');if(v==='1'||v==='0'){SET.tmock=v==='1';saveSet()}}catch(e){}
