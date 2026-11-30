@@ -8,29 +8,34 @@
    this file checks the same rules again and drops a level that fails them, so a broken level is never shown.
    Text from a level is only ever set with textContent (and drawn on the slingshot's canvas). */
 const ID=/^lvl_[a-z0-9_]{3,30}$/,IID=/^[a-z0-9_]{1,20}$/,WEEK=/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
-const EN=/^[A-Za-z0-9 '\-.,?!]+$/,HE=/^[א-ת0-9 '\-.,?!/()׳״]+$/,SENT=/^[A-Za-z0-9 '\-.,?!":;]+$/;
-const TITLE=/^[א-תA-Za-z0-9 '\-.,?!/()׳״]+$/,SRC=/^[א-תA-Za-z0-9 .\-/]+$/;
+/* the patterns of content/schema/level.v1.json as they are (Hebrew with its vowel marks, maqaf, geresh and gershayim) */
+const EN=/^[A-Za-z0-9 '\-.,?!]+$/,SENT=/^[A-Za-z0-9 '\-.,?!":;]+$/,SRC=/^[A-Za-z0-9\u05D0-\u05EA .\-/]+$/;
+const HE=/^[0-9\u05B0-\u05BD\u05BF-\u05C2\u05C4\u05C5\u05C7\u05D0-\u05EA\u05F3\u05F4\u05BE '\-.,?!/()]+$/;
+const TITLE=/^[A-Za-z0-9\u05B0-\u05BD\u05BF-\u05C2\u05C4\u05C5\u05C7\u05D0-\u05EA\u05F3\u05F4 '\-.,?!/():]+$/;
+const LKEYS=new Set(['v','id','ver','kind','grade','subject','week','title','items']),IKEYS=new Set(['id','en','he','sentence','src','ours']);
 const KEY='wi_lv:';   // localStorage: one released version per level, by id@ver
 
 /* a string as the rules want it: trimmed, single inner spaces, NFC, within its length and character set */
-const txt=(s,max,re)=>typeof s==='string'&&s.length>0&&s.length<=max&&s===s.trim()&&!/ {2}/.test(s)&&s===s.normalize('NFC')&&re.test(s);
+const txt=(s,max,re)=>typeof s==='string'&&s.length>0&&[...s].length<=max&&s===s.trim()&&!/ {2}/.test(s)&&s===s.normalize('NFC')&&!s.includes('://')&&!s.toLowerCase().includes('www.')&&re.test(s);   // tools/level_check.py: nfc, spaces, url
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 
 /* one entry of the index: enough to show the card and fetch the level */
 export function metaOk(m){return!!m&&typeof m==='object'&&ID.test(m.id)&&int(m.ver,1,1e6)&&int(m.grade,1,12)&&m.subject==='en'&&WEEK.test(m.week)&&txt(m.title,40,TITLE)}
 
-/* a whole level (v:1, kind "words"): every rule, or false */
+/* a whole level (v:1, kind "words"): every rule, or false. No key the format does not know (the checker rejects them too) */
 export function levelOk(L){
- if(!L||typeof L!=='object'||L.v!==1||L.kind!=='words'||!metaOk(L)||!Array.isArray(L.items)||L.items.length<4||L.items.length>40)return false;
+ if(!L||typeof L!=='object'||Array.isArray(L)||Object.keys(L).some(k=>!LKEYS.has(k))||L.v!==1||L.kind!=='words'||!metaOk(L)||!Array.isArray(L.items)||L.items.length<4||L.items.length>40)return false;
  const ids=new Set(),ens=new Set();
- for(const it of L.items){if(!it||typeof it!=='object')return false;
+ for(const it of L.items){if(!it||typeof it!=='object'||Array.isArray(it)||Object.keys(it).some(k=>!IKEYS.has(k)))return false;
   if(!IID.test(it.id)||ids.has(it.id))return false;ids.add(it.id);
   if(!txt(it.en,40,EN)||!txt(it.he,40,HE)||typeof it.ours!=='boolean')return false;
-  const k=it.en.toLowerCase();if(ens.has(k))return false;ens.add(k);
+  const k=it.en.toLowerCase();   /* English only: lower case is case folding here */if(ens.has(k))return false;ens.add(k);
   if(it.sentence!=null&&!txt(it.sentence,120,SENT))return false;
   if(it.src!=null&&!txt(it.src,20,SRC))return false}
- /* the slingshot needs four different meanings on four balloons */
- return new Set(L.items.map(i=>i.he)).size>=4}
+ return true}
+/* a good level the slingshot can play: four different meanings for its four balloons (a rule of this game, not of the
+   format: tools/level_check.py does not know it) */
+export const playable=L=>levelOk(L)&&new Set(L.items.map(i=>i.he)).size>=4;
 
 /* the released levels this device can play (checked; a bad entry is left out) */
 export async function released(){

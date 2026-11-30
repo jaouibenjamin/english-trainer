@@ -87,6 +87,9 @@ async def main():
             for label, L in broken():
                 check(f'the checker: rejected, {label}', await pg.evaluate("L=>import('./js/content.js').then(C=>C.levelOk(L))", L) is False)
             fx = os.path.join(ROOT, 'content/fixtures')
+            one = dict(SAMPLE, items=[dict(i, he='מילה') for i in SAMPLE['items']])
+            m = await pg.evaluate("L=>import('./js/content.js').then(C=>[C.levelOk(L),C.playable(L)])", one)
+            check('a good level with fewer than four different meanings: good for the format, not playable on the slingshot', m == [True, False], m)
             for kind, want in (('good', True), ('bad', False)):
                 d = os.path.join(fx, kind)
                 for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:

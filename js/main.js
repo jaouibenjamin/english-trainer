@@ -237,7 +237,7 @@ function ballWin(k){const o=document.createElement('div');o.className='bwin';o.s
    daily review picks them up); the level's stars are shown, not kept (no island owns them yet). Its text only as text */
 async function cplay(id){const my=navId;loader();let C,L=null;
  try{C=await import('./content.js');const m=(await C.released()).find(x=>x.id===id);L=m&&await C.level(m)}catch(e){}
- if(my!==navId)return;if(!L)return go('');
+ if(my!==navId)return;if(!L||typeof C.playable==='function'&&!C.playable(L))return go('');
  V={name:'play'};stage.dataset.scr='play';setBg('sling1','bottom');hudReset();   // a level like any other: the levels' look (css/ds-levels.css) and fit
  const l=await sling.start(view,{island:ISLANDS[0],type:'sling',words:C.words(L)},{done:r=>cresult(L,r)});
  if(my!==navId){l.destroy();return}level=l}
