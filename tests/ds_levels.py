@@ -13,7 +13,11 @@ In Chrome, on this checkout's own server, every other address refused, 390x844 (
   - the pieces: listen's bubbles are round glass orbs with an aqua rim; the bridge's tiles are slanted white tiles
     (the words upright); read's story is on a dark panel with a gold edge; the new Pitzi on the result card;
   - css/ds-levels.css is fetched only from the island on, never on the map (the map's own first load: tests/weight.py);
-  - without the flag: css/ds-levels.css is never fetched, and the levels ask for their old pictures as before."""
+  - the prizes: a level's stars that reach the next ball bring "כדור חדש!" with that ball's new picture (a status for a
+    screen reader; a tap ends it); the collection shows the six new prizes, a locked one as the same picture in dark
+    silhouette, the chosen one in a gold socket;
+  - without the flag: css/ds-levels.css is never fetched, the levels ask for their old pictures as before, and no ball
+    moment is shown."""
 import asyncio, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import play as P
@@ -38,7 +42,7 @@ LOOK = """(kind)=>{const r=e=>e&&e.getBoundingClientRect(),cs=(e,p)=>getComputed
  return o}"""
 
 
-async def page(b, w, h, query, hits, errs):
+async def page(b, w, h, query, hits, errs, seed=''):
     c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True)
     async def local(r):
         if not r.request.url.startswith(LOCAL):
@@ -48,6 +52,8 @@ async def page(b, w, h, query, hits, errs):
     await c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body='window.API_URL="";'))
     await c.add_init_script("try{if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');localStorage.setItem('wi_world',JSON.stringify({v:1,p:{local:{av:'girl-braids',en:130}}}))}}catch(e){}")
     await c.add_init_script(P.SPEECH_OK); await c.add_init_script(P.clip_stub('ok'))
+    if seed:
+        await c.add_init_script("try{if(!sessionStorage.getItem('__p')){sessionStorage.setItem('__p','1');" + seed + "}}catch(e){}")
     pg = P.csp_wait(await c.new_page())
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto(LOCAL + 'index.html' + query + '#map'); await pg.wait_for_selector('.scr.map', timeout=15000); await pg.wait_for_timeout(600)
@@ -93,6 +99,33 @@ async def main():
                 check(f'[{tag}] not one old level picture asked for (daytime beaches, old crab, balloons, fork, planks, scroll)', not old, old[:6])
                 check(f'[{tag}] css/ds-levels.css fetched once, from the island on', len([x for x in hits if 'ds-levels.css' in x]) == 1)
                 check(f'[{tag}] no page error', not errs, errs[:3])
+                await c.close()
+
+            # the prizes: a ball won by a level's stars, and the collection (docs/UI_AUDIT.md part 2)
+            for q in ('?ds=1', '?ds=0'):
+                hits, errs = [], []
+                c, pg = await page(b, 390, 844, q, hits, errs, seed="localStorage.setItem('aam-unit1-v1',JSON.stringify({g:{st:{'1-listen':3,'1-read':1}}}))")
+                await pg.evaluate("location.hash='play/1/sling'"); await P.lv(pg, 'sling'); await P.play_sling(pg)
+                for _ in range(40):   # a polled wait (the page's CSP refuses wait_for_function's string)
+                    if await pg.evaluate("!!document.querySelector('.bwin')"): break
+                    await pg.wait_for_timeout(100)
+                m = await pg.evaluate("(()=>{const o=document.querySelector('.bwin');return o&&{src:o.querySelector('.bwin__ball').src,text:o.querySelector('.bwin__plate').textContent,role:o.getAttribute('role')}})()")
+                if q == '?ds=1':
+                    check('a ball won (4 stars + 3 = 7, the beach ball at 5): "כדור חדש!" with its name and its new picture, as a status for a screen reader',
+                          m and '/assets/al/prize/ball-1-' in m['src'] and m['text'] == 'כדור חדש!כדור ים' and m['role'] == 'status', m)
+                    if SHOTS:
+                        os.makedirs(SHOTS, exist_ok=True); await pg.wait_for_timeout(700); await pg.screenshot(path=os.path.join(SHOTS, 'prize-win.png'))
+                    await pg.locator('.bwin').click(); await pg.wait_for_timeout(700)
+                    check('a tap ends it (and the result card is there under it)', await pg.locator('.bwin').count() == 0 and await pg.locator('.result').count() == 1)
+                    await pg.evaluate("location.hash='collection'"); await pg.wait_for_selector('.coll .ball'); await pg.wait_for_timeout(600)
+                    m = await pg.evaluate("[...document.querySelectorAll('.coll .ball')].map(b=>{const i=b.querySelector('.bi'),cs=getComputedStyle(i);return {src:i.src.split('/').slice(-2).join('/').slice(0,14),locked:b.classList.contains('locked'),f:cs.filter,o:cs.opacity,sel:b.classList.contains('sel'),ring:getComputedStyle(b).borderTopColor}})")
+                    check('the collection: the six new prizes; a locked one is the same picture as a dark silhouette; the chosen one in a gold socket',
+                          all(x['src'].startswith('prize/ball-') for x in m) and all((x['f'] == 'brightness(0)' and x['o'] == '0.4') == x['locked'] for x in m)
+                          and [x['sel'] for x in m].count(True) == 1 and m[0]['ring'] == 'rgb(255, 229, 138)', m)
+                    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'prize-collection.png'))
+                else:
+                    check('without the flag: no new-ball moment, and nothing of the prize art', m is None and not [x for x in hits if '/assets/al/' in x], (m, [x for x in hits if '/assets/al/' in x][:3]))
+                check(f'the prizes {q}: no page error', not errs, errs[:3])
                 await c.close()
 
             # without the flag: as before

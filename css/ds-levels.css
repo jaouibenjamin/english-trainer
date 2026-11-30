@@ -41,3 +41,21 @@ html.ds #stage[data-scr=play] .lv .scrollp{background:rgba(17,41,90,.88)!importa
  padding:var(--wi-s4) var(--wi-s4) var(--wi-s4);color:var(--wi-text)}
 html.ds #stage[data-scr=play] .lv .scrollp :is(h3,.text){color:var(--wi-text)}
 html.ds #stage[data-scr=play] .lv .scrollp .sn.hl{background:rgba(255,210,63,.35)}
+
+/* ---- a ball (a prize) won: the same picture grows in from the middle over gold rays, "כדור חדש!" in a gold plate,
+   then it flies up and away (js/main.js ballWin). Still with reduced motion or calm mode ---- */
+html.ds .bwin{position:absolute;inset:0;z-index:20;display:grid;place-items:center;align-content:center;gap:var(--wi-s3);background:rgba(5,14,34,.72);cursor:pointer;animation:bwin-in .25s ease-out}
+html.ds .bwin__rays{position:absolute;left:50%;top:42%;inline-size:420px;block-size:420px;margin:-210px 0 0 -210px;border-radius:50%;pointer-events:none;
+ background:repeating-conic-gradient(from 0deg,rgba(255,210,63,.42) 0 10deg,transparent 10deg 24deg);-webkit-mask-image:radial-gradient(circle,#000 25%,transparent 68%);mask-image:radial-gradient(circle,#000 25%,transparent 68%);animation:bwin-spin 8s linear infinite}
+html.ds .bwin__ball{position:relative;inline-size:180px;block-size:180px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));animation:bwin-grow .6s cubic-bezier(.3,1.4,.5,1) both}
+html.ds .bwin__plate{position:relative;margin:0;display:flex;flex-direction:column;align-items:center;padding:var(--wi-s2) var(--wi-s4);border:2px solid var(--wi-navy-900);border-radius:var(--wi-r-md);background:linear-gradient(#FFE58A,#FFC21F);color:var(--wi-navy-900);box-shadow:0 4px 0 var(--wi-scrim);font-family:var(--wi-font-ui)}
+html.ds .bwin__plate b{font-size:var(--wi-fs-xl);font-weight:900}
+html.ds .bwin--out{animation:bwin-out .5s ease-in forwards}
+html.ds .bwin--out .bwin__ball{animation:bwin-fly .5s ease-in forwards}
+@keyframes bwin-in{from{opacity:0}}
+@keyframes bwin-grow{from{transform:scale(.2);opacity:0}}
+@keyframes bwin-spin{to{transform:rotate(360deg)}}
+@keyframes bwin-fly{to{transform:translateY(-60vh) scale(.3);opacity:0}}
+@keyframes bwin-out{to{opacity:0}}
+html.ds.calm .bwin,html.ds.calm .bwin *{animation:none!important}
+@media (prefers-reduced-motion:reduce){html.ds .bwin,html.ds .bwin *{animation:none!important}}
