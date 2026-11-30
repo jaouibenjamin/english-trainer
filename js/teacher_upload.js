@@ -34,6 +34,11 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 export function mount(o){
  const{auth,put,host,now}=o;
  let epoch=0,busy=false,picked=[],scopes=[];
+ /* a request whose file did not go (a flaky network): its draft is used again when she sends the same thing, so a retry
+    does not cost her another of her 5 requests a day (review of #240). Only within the signed URLs' life (2 h, kept
+    under 100 minutes here); anything changed is a new request, and the old draft goes with the nightly cleanup. */
+ let draft=null;
+ const sigOf=body=>JSON.stringify([body,picked.map(f=>[f.file.name,f.file.size,f.file.lastModified])]);
  const sec=el('section','req');sec.id='req';
  const h=el('h2',null,'בקשה לשלב חדש מהחומר של השבוע');
  /* the rule, first and plain (docs/CONTENT_ENGINE.md section 5) */
@@ -43,7 +48,10 @@ export function mount(o){
  const scopeSel=el('select'),subjSel=el('select'),weekSel=el('select');
  const pages=el('input');pages.type='text';pages.maxLength=PAGES;pages.autocomplete='off';pages.placeholder='למשל: Fantastic 5, עמודים 12 עד 14';
  const note=el('textarea');note.maxLength=NOTE;note.rows=3;
- const files=el('input');files.type='file';files.multiple=true;files.accept='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+ const files=el('input','vh');files.type='file';files.multiple=true;files.accept='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';files.tabIndex=-1;
+ /* the browser's own file control speaks its own language ("Choose Files"): a Hebrew button opens it (review of #240) */
+ const pick=el('button','quiet pickbtn','בחירת קבצים');pick.type='button';pick.addEventListener('click',()=>files.click());
+ const count=el('span','pickn','עוד לא נבחרו קבצים');
  const list=el('ul','files');list.setAttribute('aria-live','polite');
  const ok=el('input');ok.type='checkbox';ok.id='req-ok';
  const okl=el('label','okl','בדקתי: הדפים ריקים, בלי שמות, בלי תמונות של ילדים ובלי כתב יד.');okl.htmlFor='req-ok';
@@ -52,7 +60,7 @@ export function mount(o){
  const said=el('p','said');said.setAttribute('role','status');
  form.append(field('כיתה או שכבה',scopeSel,'req-scope'),field('מקצוע',subjSel,'req-subj'),field('לאיזה שבוע',weekSel,'req-week'),
   field('עמודים',pages,'req-pages','עד 200 תווים. אפשר לשלוח רק עמודים, בלי קבצים.'),field('הערה (רק לצוות)',note,'req-note','עד 500 תווים.'),
-  field('קבצים',files,'req-files','עד 5 קבצים: PDF,‏ JPEG או PNG, עד 10MB כל אחד. קובץ Word: "שמירה בשם" ← PDF.'),list,okw,send,said);
+  (()=>{const f=field('קבצים',files,'req-files','עד 5 קבצים: PDF,‏ JPEG או PNG, עד 10MB כל אחד. קובץ Word: "שמירה בשם" ← PDF.');const r=el('div','pickrow');r.append(pick,count);f.insertBefore(r,files);pick.setAttribute('aria-describedby','req-files-hint');return f})(),list,okw,send,said);
  const lh=el('div','bar');const l2=el('h2',null,'הבקשות שלי');const again=el('button','small','רענון');again.type='button';lh.append(l2,again);
  const reqs=el('div','reqs');const lsaid=el('p','said');lsaid.setAttribute('role','status');
  sec.append(h,rule,form,lh,lsaid,reqs);host.append(sec);
@@ -66,6 +74,7 @@ export function mount(o){
  function drawFiles(){list.replaceChildren();for(const[k,f]of picked.entries()){const li=el('li',f.bad?'bad':null);
   li.append(el('span','fn',f.file.name),el('span','fs',(f.file.size/1048576).toFixed(1)+'MB'+(f.bad?' · '+f.bad:'')));
   const x=el('button','small quiet','הסרה');x.type='button';x.setAttribute('aria-label','הסרת '+f.file.name);x.addEventListener('click',()=>{picked.splice(k,1);drawFiles()});li.append(x);list.append(li)}
+  count.textContent=picked.length?`נבחרו ${picked.length} קבצים`:'עוד לא נבחרו קבצים';
   ready()}
  files.addEventListener('change',async()=>{const add=[...files.files];files.value='';
   for(const f of add){if(picked.length>=MAX_FILES){say(ERR.count);break}
@@ -79,14 +88,20 @@ export function mount(o){
   const body={scope:{kind:s.kind,id:s.id},subject:subjSel.value,week:weekSel.value,pages:pages.value.trim().slice(0,PAGES),note:note.value.trim().slice(0,NOTE),
    files:picked.map((f,k)=>({n:k+1,type:f.type,bytes:f.file.size}))};
   try{
-   const r=await auth.write('/functions/v1/request-upload',body);if(e!==epoch||!r)return;
-   if(!(r.status===200&&r.j&&r.j.ok===true&&typeof r.j.request_id==='string'))return say(fail(r));
-   const ups=Array.isArray(r.j.uploads)?r.j.uploads:[];
-   for(const[k,f]of picked.entries()){const u=ups.find(x=>x&&x.n===k+1);
+   const sig=sigOf(body);
+   if(!(draft&&draft.sig===sig&&now()-draft.at<100*60*1000)){
+    draft=null;
+    const r=await auth.write('/functions/v1/request-upload',body);if(e!==epoch||!r)return;
+    if(!(r.status===200&&r.j&&r.j.ok===true&&typeof r.j.request_id==='string'))return say(fail(r));
+    draft={sig,at:now(),id:r.j.request_id,ups:Array.isArray(r.j.uploads)?r.j.uploads:[],sent:new Set()}}
+   const d=draft;
+   for(const[k,f]of picked.entries()){if(d.sent.has(k+1))continue;const u=d.ups.find(x=>x&&x.n===k+1);
     say(`שולחים קובץ ${k+1} מתוך ${picked.length}…`);
     const ok_=u&&typeof u.url==='string'&&await put(u.url,f.file,f.type);if(e!==epoch)return;
-    if(!ok_)return say(ERR.net)}   // a file did not go: not submitted (the server drops a request left as a draft); her files stay picked, to try again
-   const s2=await auth.write('/functions/v1/request-submit',{request_id:r.j.request_id});if(e!==epoch||!s2)return;
+    if(!ok_)return say(ERR.net+' הקבצים שכבר נשלחו לא יישלחו שוב.');   // not submitted: her files stay picked, and "send" again uses this draft
+    d.sent.add(k+1)}
+   const s2=await auth.write('/functions/v1/request-submit',{request_id:d.id});if(e!==epoch||!s2)return;
+   if(s2.status!==0)draft=null;   // the server answered: this draft is done (sent, or refused for good)
    if(!(s2.status===200&&s2.j&&s2.j.ok===true))return say(fail(s2));
    const badf=(Array.isArray(s2.j.files)?s2.j.files:[]).filter(x=>x&&x.ok===false);
    say(badf.length?'הבקשה נשלחה, אבל '+badf.map(x=>{const f=picked[(+x.n||0)-1];return(f?f.file.name:'קובץ '+x.n)+' ('+(FILE_ERR[x.e]||'נדחה')+')'}).join(', ')+' לא התקבלו.':'הבקשה נשלחה. נעדכן כאן כשהשלב יהיה מוכן לבדיקה שלך.');
@@ -119,4 +134,4 @@ export function mount(o){
   fillScopes();ready();loadList()}
  start();
  /* she signed out, left or timed out: everything of hers goes, and an answer still on its way is dropped */
- return{clear(){epoch++;busy=false;picked=[];sec.remove()}}}
+ return{clear(){epoch++;busy=false;picked=[];draft=null;sec.remove()}}}

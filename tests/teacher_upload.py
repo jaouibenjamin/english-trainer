@@ -44,6 +44,9 @@ def standin(log, st):
         if req.method == 'OPTIONS':
             return await r.fulfill(status=204, headers=CORS)
         if u.path.startswith('/storage/v1/object/upload/sign/'):
+            if st.get('put_fail') and u.path.endswith('/' + str(st['put_fail'])):   # the network drops this file once
+                st.pop('put_fail')
+                return await r.fulfill(status=500, headers=CORS, body='')
             st.setdefault('puts', []).append(dict(path=u.path, query=u.query, type=req.headers.get('content-type', ''), apikey=req.headers.get('apikey', ''),
                                                     auth=req.headers.get('authorization', ''), body=req.post_data_buffer))
             return await r.fulfill(status=200, headers=CORS, json={'Key': u.path})
@@ -122,6 +125,8 @@ async def run(b, w, h, tag):
     c, pg, seen = await signed_in(b, w, h, '?tsb=1&tup=1', log, st, errs)
     await pg.wait_for_selector('#req .rq')
     rule = await pg.inner_text('#req .rule')
+    hid = await pg.evaluate("(()=>{const i=document.querySelector('#req-files').getBoundingClientRect(),b=document.querySelector('#req .pickbtn');return [i.width<=1&&i.height<=1,b&&b.textContent,b&&b.getBoundingClientRect().height]})()")
+    check(f'[{tag}] files are chosen with a Hebrew button ("בחירת קבצים", 48 px or more); the browser\'s own control is hidden', hid[0] and hid[1] == 'בחירת קבצים' and hid[2] >= 48, hid)
     check(f'[{tag}] the rule is on the screen: blank pages only, no names, no photos of children, no handwriting',
           all(x in rule for x in ('דפים ריקים', 'בלי שמות', 'בלי תמונות של ילדים', 'בלי כתב יד')), rule)
     opts = await pg.evaluate("[...document.querySelectorAll('#req-scope option')].map(o=>o.textContent)")
@@ -185,6 +190,18 @@ async def run(b, w, h, tag):
     await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('5 בקשות')", timeout=8000)
     check(f'[{tag}] the day\'s cap: she is told, and no file is sent', len(st['puts']) == n_puts)
     st.pop('upload_reply')
+    # a file that does not go (the network): the retry uses the same draft, sends only what did not go, and costs no
+    # second request (review of #240)
+    n_up, n_puts = len(st['uploads']), len(st['puts'])
+    st['put_fail'] = 2
+    await pick(pg, [('one.pdf', 'application/pdf', PDF), ('two.png', 'image/png', PNG)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('אין חיבור')", timeout=8000)
+    first = [len(st['uploads']) - n_up, len(st['puts']) - n_puts, await pg.locator('#req .files li').count()]
+    await pg.click('#req form button[type=submit]')
+    await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('הבקשה נשלחה')", timeout=8000)
+    paths = [p_['path'].rsplit('/', 1)[1] for p_ in st['puts'][n_puts:]]
+    check(f'[{tag}] a file the network dropped: her files stay; "send" again reuses the same request (one request-upload), sends only that file, then submits',
+          first == [1, 1, 2] and len(st['uploads']) - n_up == 1 and paths == ['1', '2'] and st['submits'][-1] == {'request_id': st['submits'][-1]['request_id']}, [first, len(st['uploads']) - n_up, paths])
     # an upload URL that does not point at the project: the file is never sent there
     st['upload_host'] = 'https://evil.example'
     await pick(pg, [('a.pdf', 'application/pdf', PDF)]); await pg.check('#req-ok'); await pg.click('#req form button[type=submit]')
@@ -206,7 +223,9 @@ async def run(b, w, h, tag):
     await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])'); await pg.wait_for_timeout(1800)
     check(f'[{tag}] signed out: the request section is gone, and the list that came back late is not drawn', await pg.locator('#req').count() == 0)
     await c.close()
-    check(f'[{tag}] no page error, no console error', not errs, errs[:4])
+    # the one 500 is the dropped file this test makes on purpose (put_fail): the browser logs it; nothing else is allowed
+    errs[:] = [e for e in errs if 'status of 500' not in e] if sum('status of 500' in e for e in errs) == 1 else errs
+    check(f'[{tag}] no page error, no console error (but the one dropped upload this test makes)', not errs, errs[:4])
 
 
 async def main():
