@@ -1051,10 +1051,24 @@ def test_content(db):
     last = db.one(f"select id from private.content_requests where created_by = '{T3}' and pages = 'p.5'")
     eq('request_cancel of a draft, then open again: still the day cap (a cancelled request counts; review of #238, 1)',
        [db.rpc(TE3, 'request_cancel', dict(p_id=last))[0], open_(T3, 'class', C3, [], pages='p.7').get('e')], [{'ok': True}, 'day_cap'])
-    db.admin(f"update private.settings set req_day_cap = 5, inbox_brake_mb = 1; insert into storage.objects (bucket_id, name, metadata) values ('inbox', 'checked/x/1', '{{\"size\": 600000}}');")
-    eq('request_open: the brake counts what the bucket really holds plus open drafts: 600 KB stored + 500 KB asked > 1 MB',
-       open_(T4, 'class', C4, [dict(n=1, type='application/pdf', bytes=500000)]).get('e'), 'brake')
-    db.admin("delete from storage.objects where name = 'checked/x/1'; update private.settings set inbox_brake_mb = 600;")
+    # the brake (second review of #238, B1): the reviewer's probe. The bucket holds just under 600 MB once every upload
+    # link still valid is counted at the 10 MB file cap; five requests that each declare a 1-byte file
+    MB = 1048576
+    reserved = int(db.one("select count(*) from private.content_request_files x join private.content_requests r on r.id = x.request_id where r.created_at > now() - interval '120 minutes'")) * 10 * MB
+    stored = 600 * MB - reserved - 10 * MB          # room for exactly one more file at the cap
+    db.admin(f"update private.settings set req_day_cap = 50, req_month_cap = 500; insert into storage.objects (bucket_id, name, metadata) values ('inbox', 'checked/x/1', '{{\"size\": {stored}}}');")
+    probe = [open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=1)], pages='') for _ in range(5)]
+    got = [x.get('e', 'ok') for x in probe]
+    eq('the brake: a file declared as 1 byte reserves the full 10 MB while its link is valid: of five such requests one fits, four are refused', got, ['ok', 'brake', 'brake', 'brake', 'brake'])
+    eq('the brake: cancelling the one that fitted frees nothing while its link is still valid', [db.rpc(TE4, 'request_cancel', dict(p_id=probe[0]['request_id']))[0],
+       open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=1)], pages='').get('e')], [{'ok': True}, 'brake'])
+    db.admin(f"update private.content_requests set created_at = now() - interval '3 hours' where id = '{probe[0]['request_id']}';")
+    eq('the brake: once the link has expired its reservation is gone (the bucket holds what was really uploaded)',
+       open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=1)], pages='').get('ok'), True)
+    db.admin("delete from storage.objects where name = 'checked/x/1'; update private.settings set req_day_cap = 5, req_month_cap = 20;")
+    db.admin(f"update private.content_requests set created_at = now() - interval '25 hours' where created_by = '{T4}' and status = 'draft' and pages = '';")
+    for what, files in (('a file with no number', [dict(type='image/png', bytes=10)]), ('a file with no size', [dict(n=1, type='image/png')])):
+        eq(f'request_open refuses {what}, without an error (second review of #238, S2)', open_(T3, 'class', C3, files).get('e'), 'input')
     for what, files in (('a size that is not a whole number', [dict(n=1, type='image/png', bytes=1.5)]), ('a file number that is not a whole number', [dict(n=1.5, type='image/png', bytes=10)])):
         eq(f'request_open refuses {what}, without an error (review of #238, 6)', open_(T4, 'class', C4, files).get('e'), 'input')
     # ---- submitting it ----
@@ -1145,6 +1159,18 @@ def test_content(db):
     tt = db.psql("update private.content_level_versions set title = 'HACKED' where level_id = 'lvl_test_content'")[1]
     tr = db.psql("begin; set local role service_role; truncate private.content_level_versions cascade; rollback;")[1]
     check('a version\'s title, week and grade are its body\'s (they cannot be set); nobody truncates the versions (review of #238, 3)', bool(tt) and bool(tr), [tt, tr])
+    rid0 = r_grade['release']
+    probes = {'released set by hand on an unconfirmed version': f"insert into private.content_levels (id) values ('lvl_unconf') on conflict do nothing; insert into private.content_level_versions (level_id, ver, body) values ('lvl_unconf', 1, {db.lit(dict(lv, id='lvl_unconf'))}); update private.content_level_versions set released = true where level_id = 'lvl_unconf'",
+              'a release\'s opening day moved': f"update private.content_releases set opens_on = opens_on - 30 where id = {rid0}",
+              'a release\'s scope moved': f"update private.content_releases set grade_id = '{G2}' where id = {rid0}",
+              'a release deleted': f"delete from private.content_releases where id = {rid0}"}
+    errs = {k: db.psql('begin; ' + q + '; rollback;')[1] for k, q in probes.items()}
+    check('second review of #238, S1: only a confirmed version is released; a release changes only by being withdrawn, and is never deleted', all(errs.values()), errs)
+    C6 = U(0xC6)
+    db.admin(f"insert into public.classes (id, name, grade_id, name_form) values ('{C6}', 'ק׳9', '{G}', 'first');")
+    r6 = rel('class', C6)
+    db.admin(f"delete from public.classes where id = '{C6}';")
+    eq('a class deleted by hand takes its releases with it (the one delete allowed)', [r6.get('ok'), db.one(f"select count(*) from private.content_releases where id = {r6['release']}")], [True, '0'])
     lv2 = dict(lv, ver=2, title='אי התחביבים: מילים 2')
     J(f"select private.level_add({db.lit(lv2)})::text")
     db.rpc(TE3, 'teacher_level_confirm', dict(p_id='lvl_test_content', p_ver=2))

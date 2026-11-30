@@ -22,6 +22,7 @@ alter table private.settings
   add column inbox_max_days    int  not null default 60  check (inbox_max_days between 1 and 365),  -- files, at most, from the upload
   add column builder_lease_h   int  not null default 6   check (builder_lease_h between 1 and 72),  -- a request 'seen' this long ago is offered again
   add column draft_hours       int  not null default 24  check (draft_hours between 1 and 168),     -- a draft never submitted
+  add column upload_link_min   int  not null default 120 check (upload_link_min between 5 and 1440), -- how long a signed upload URL stays valid
   add column builder_token_hash text check (builder_token_hash is null or builder_token_hash ~ '^[0-9a-f]{64}$');
 
 -- ---------- the private bucket (on Supabase; the local test database has the stand-in of tests/db/stub.sql) ----------
@@ -147,8 +148,8 @@ begin
   if jsonb_array_length(p_files) > s.req_files_max then return jsonb_build_object('ok', false, 'e', 'count'); end if;
   if jsonb_array_length(p_files) = 0 and btrim(coalesce(p_pages, '')) = '' then return jsonb_build_object('ok', false, 'e', 'empty'); end if;
   for f in select * from jsonb_array_elements(p_files) loop
-    if jsonb_typeof(f) <> 'object' or jsonb_typeof(f->'n') <> 'number' or jsonb_typeof(f->'bytes') <> 'number'
-       or (f->>'bytes') !~ '^[0-9]{1,9}$' or (f->>'n') !~ '^[0-9]{1,2}$' then
+    if jsonb_typeof(f) is distinct from 'object' or coalesce(jsonb_typeof(f->'n'), '') <> 'number' or coalesce(jsonb_typeof(f->'bytes'), '') <> 'number'
+       or coalesce(f->>'bytes', '') !~ '^[0-9]{1,9}$' or coalesce(f->>'n', '') !~ '^[0-9]{1,2}$' then   -- a missing key refuses, never throws
       return jsonb_build_object('ok', false, 'e', 'input'); end if;
     if (f->>'type') is null or (f->>'type') not in ('application/pdf', 'image/jpeg', 'image/png') then
       return jsonb_build_object('ok', false, 'e', 'type'); end if;
@@ -167,12 +168,14 @@ begin
      >= s.req_day_cap then return jsonb_build_object('ok', false, 'e', 'day_cap'); end if;
   if (select count(*) from private.content_requests r where r.created_by = p_user and r.created_at >= p_now - interval '30 days')
      >= s.req_month_cap then return jsonb_build_object('ok', false, 'e', 'month_cap'); end if;
-  -- the brake: what the bucket really holds (the sizes Storage measured), plus what open drafts may still upload
+  -- the brake: what the bucket really holds (the sizes Storage measured), plus the most every upload link still valid
+  -- may add: the file cap for each file of each request opened within upload_link_min, whatever its status or what
+  -- was declared (a signed upload URL binds neither the size nor the request's later status; review of #238, B1 twice)
   select coalesce((select sum((o.metadata->>'size')::bigint) from storage.objects o where o.bucket_id = 'inbox'
                     and (o.metadata->>'size') ~ '^[0-9]{1,12}$'), 0)
-       + coalesce((select sum(x.bytes) from private.content_request_files x join private.content_requests r on r.id = x.request_id
-                    where r.status = 'draft' and x.deleted_at is null), 0) into v_used;
-  if v_used + (select coalesce(sum((x->>'bytes')::bigint), 0) from jsonb_array_elements(p_files) x) > s.inbox_brake_mb::bigint * 1048576 then
+       + coalesce((select count(*) from private.content_request_files x join private.content_requests r on r.id = x.request_id
+                    where r.created_at > p_now - make_interval(mins => s.upload_link_min)), 0) * s.req_file_bytes::bigint into v_used;
+  if v_used + jsonb_array_length(p_files)::bigint * s.req_file_bytes > s.inbox_brake_mb::bigint * 1048576 then
     return jsonb_build_object('ok', false, 'e', 'brake');
   end if;
   insert into private.content_requests (id, created_by, class_id, scope_kind, subject, week, pages, note, created_at, updated_at)
@@ -199,7 +202,7 @@ begin
   -- p_checked: [{n, ok, sha256, bytes}], bytes = the size of the checked copy. A file whose real size is not the size
   -- declared at request_open is refused (the brake counted the declared one; review of #238, 1).
   for c in select * from jsonb_array_elements(p_checked) loop
-    if jsonb_typeof(c) <> 'object' or (c->>'n') !~ '^[0-9]{1,2}$' then continue; end if;
+    if jsonb_typeof(c) is distinct from 'object' or coalesce(c->>'n', '') !~ '^[0-9]{1,2}$' then continue; end if;
     if jsonb_typeof(c->'ok') = 'boolean' and (c->>'ok')::boolean and (c->>'sha256') ~ '^[0-9a-f]{64}$'
        and (c->>'bytes') ~ '^[0-9]{1,9}$' then
       update private.content_request_files set checked = true, sha256 = c->>'sha256', path = 'checked/' || p_id || '/' || n
@@ -408,6 +411,7 @@ begin
     raise exception 'a version never changes (%.v%)', old.level_id, old.ver;
   end if;
   if old.released and not new.released then raise exception 'a released version stays released (%.v%)', old.level_id, old.ver; end if;
+  if new.released and new.confirmed_at is null then raise exception 'only a confirmed version is released (%.v%)', old.level_id, old.ver; end if;
   if old.confirmed_at is not null and new.confirmed_at is distinct from old.confirmed_at then
     raise exception 'a confirmation is not changed (%.v%)', old.level_id, old.ver; end if;
   return new;
@@ -418,6 +422,27 @@ create trigger content_level_versions_no_truncate before truncate on private.con
   for each statement execute function private.version_frozen();
 create trigger content_releases_no_truncate before truncate on private.content_releases
   for each statement execute function private.version_frozen();
+
+-- A release row changes only by being withdrawn, once; it is deleted only when its class or grade is (the cascade of a
+-- class deleted by hand); never otherwise (review of #238, second review S1).
+create function private.release_frozen() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    if (old.class_id is not null and exists (select 1 from public.classes where id = old.class_id))
+       or (old.grade_id is not null and exists (select 1 from private.grades where id = old.grade_id)) then
+      raise exception 'a release is withdrawn, never deleted (%)', old.id;
+    end if;
+    return old;
+  end if;
+  if (new.id, new.level_id, new.ver, new.scope_kind, new.class_id, new.grade_id, new.opens_on, new.released_by, new.released_at)
+     is distinct from (old.id, old.level_id, old.ver, old.scope_kind, old.class_id, old.grade_id, old.opens_on, old.released_by, old.released_at)
+     or old.withdrawn_at is not null or new.withdrawn_at is null then
+    raise exception 'a release only changes by being withdrawn, once (%)', old.id;
+  end if;
+  return new;
+end $$;
+create trigger content_releases_frozen before update or delete on private.content_releases
+  for each row execute function private.release_frozen();
 
 -- A new version (the owner's tools/level.py, with the server key, after tools/level_check.py). Also writes its rows in
 -- public.levels and public.items (game 'tw', a teacher's words), so the answers' ledger counts them as any level's.
