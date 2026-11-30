@@ -8,8 +8,8 @@ Art: `assets/al/path/`. Ledger: caps F and G in `docs/ART_LEDGER.md`.
 
 | File | What |
 |---|---|
-| `island-english.hf_…_46e7bf24….webp` | the English island, angled diorama, 752 x 1344, 4 stones on the path |
-| `island-math.hf_…_85edeeb4….webp` | the Fraction Bay island, same camera and light, 752 x 1344, 3 stones |
+| `island-english.hf_…_46e7bf24….webp` | the English island, angled diorama, 540 x 965 (the clips' width), 142 KB, 4 stones on the path |
+| `island-math.hf_…_85edeeb4….webp` | the Fraction Bay island, same camera and light, 540 x 965, 146 KB, 3 stones |
 | `english-<character>-<from><to>.hf_….mp4` | one walking leg on the English island: `12`, `23`, `34` |
 | `math-<character>-<from><to>.hf_….mp4` | one walking leg on the Fraction Bay island: `12`, `23` |
 
@@ -79,7 +79,7 @@ diorama too, at the same stone points.
   clip, checked frame by frame (strips in the PR); no teeth shown; the camera does not move.
 - The Fraction Bay island's props are fraction-themed (a fraction wheel, an abacus, glowing cubes and pyramids);
   nothing has digits.
-- Clip and still sizes at ship size: dioramas 0.31 and 0.34 MB, clips about 8 MB in total for all 30.
+- Clip and still sizes at ship size: dioramas 142 and 146 KB, clips about 8 MB in total for all 30.
 
 ## As built (client engineer 2, 2026-11-29)
 

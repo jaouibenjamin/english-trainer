@@ -374,6 +374,9 @@ async def main():
             await pg.goto(PAGE + '?ds=1&hub=1#title'); await pg.wait_for_selector('.scr.hub .hub__top .si-who .si-av', timeout=8000)
             m = await pg.evaluate("(()=>{const p=document.querySelector('.hub__top .si-titletop'),s=document.querySelector('.hub__strip');return {n:document.querySelectorAll('.si-who').length,first:p&&p.parentNode.firstElementChild===p,above:p&&s&&p.getBoundingClientRect().bottom<=s.getBoundingClientRect().top+1,board:!!document.querySelector('.hub__tab[data-hub-to=\"board\"]'),hero:(document.querySelector('.hub__hero')||{}).src||''}})()")
             check('the hub: one pill with the character, on top of the status strip; the class board in the bar; the fox as the backdrop', m['n'] == 1 and m['first'] and m['above'] and m['board'] and '/hero/fox.' in m['hero'], m)
+            m = await pg.evaluate("""(()=>{const r=e=>e.getBoundingClientRect(),b=[...document.querySelectorAll('.hub__ban')],p=r(document.querySelector('.hub__top'));return {n:b.length,soon:b.filter(x=>x.getAttribute('aria-disabled')==='true').length,side:document.querySelectorAll('.hub__sd').length,
+             under:b.every(x=>r(x).top>=p.bottom),on:b.every(x=>r(x).right<=innerWidth+.5&&r(x).left>=-.5&&r(x).bottom<=innerHeight)}})()""")
+            check('the hub in this mode: four banners (two locked), no side column, all on screen and under the pill and strip', m == {'n': 4, 'soon': 2, 'side': 0, 'under': True, 'on': True}, m)
             await pg.locator('.hub__tab[data-hub-to="board"]').click()
             for _ in range(50):   # the hub opens the tapped tile for 120 ms first; a polled evaluate (the page's CSP refuses wait_for_function's string)
                 if await pg.evaluate("location.hash==='#board'"): break
