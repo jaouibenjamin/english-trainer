@@ -29,7 +29,7 @@ The learning history (js/hist.js, docs/features/hist.md), against the mock backe
 from the previous ship as the device with old cached code:
   - the switch off: a save is the same bytes as the previous ship's save of the same record, js/hist.js is not loaded
     and nothing new is stored on the device;
-  - the switch on: the history is saved; a device with the old js/state.js then saves the record without it (the backend
+  - the switch on: the history is saved; trainer.html (its own record format, without h) then saves the record without it (the backend
     keeps only the last save), and the device with the history, opened again, saves it back by itself;
   - a device without the switch that signs in to a record with a history keeps it in its own saves;
   - past the kept items, the device keeps what it saves, so opening it again saves nothing new; ?hist=1 and ?hist=0
@@ -48,9 +48,6 @@ WANT = tuple(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in s
 # THE PREVIOUS SHIP: main's commit as the class has it now. Bump it with every ship (CLAUDE.md, "Branches and deploy").
 PREV_SHIP = '9959514'
 PREV = sys.argv[sys.argv.index('--prev') + 1] if '--prev' in sys.argv else PREV_SHIP
-# a device whose js/state.js predates the learning history (the last ship before #199): the history's "an old device saves
-# over it" case needs one, and PREV_SHIP has the history since ship 15
-NO_HIST_SHIP = '8c5be46'
 ROOT = P.ROOT
 SCREENS = [('title', 'index.html#', '.scr.title .btn'), ('map', 'index.html#map', '.map .isl'), ('collection', 'index.html#collection', '.scr.coll'),
            ('sling', 'index.html#play/1/sling', '.lv'), ('listen', 'index.html#play/1/listen', '.lv'), ('read', 'index.html#play/1/read', '.lv'),
@@ -208,7 +205,6 @@ async def history_mix(b, api):
         r = post(api, {'a': 'register', 'c': CLASS, 'n': n, 'p': PIN})
         check(f'history, test setup: a made-up pupil is on the mock backend', r.get('ok') or r.get('e') == 'taken', r)
     old_state = git('show', f'{PREV}:js/state.js').stdout
-    pre_hist = git('show', f'{NO_HIST_SHIP}:js/state.js').stdout
     # the switch off: the same record saved by this checkout and by the previous ship's js/state.js, byte for byte
     ca, a, sa, pa = await hist_device(b, api, HIST_PUPILS['off_new'], RECORD, errs=errs)
     cb, bb, sb, _ = await hist_device(b, api, HIST_PUPILS['off_old'], RECORD, old_state=old_state, errs=errs)
@@ -222,19 +218,24 @@ async def history_mix(b, api):
     cn, n, sn, _ = await hist_device(b, api, name, RECORD, switch=True, errs=errs)
     h = await until(lambda: (on_server(api, name).get('h') or {}).get('i'))
     check('history, switch on: the device makes the history from the record and saves it', bool(h) and 'w:goal' in h and 'w:far' in h, h)
-    # a device with a js/state.js from before the history (NO_HIST_SHIP), of the same pupil, with more progress: its save has no h
-    co, o, so, _ = await hist_device(b, api, name, dict(RECORD, pts=80, st={'goal': [3, 0], 'far': [2, 1], 'sea': [1, 0]}, w={'goal': 2, 'far': 1, 'sea': 1}), old_state=pre_hist, errs=errs)
-    gone = await until(lambda: (lambda s: s.get('pts') == 80 and 'h' not in s)(on_server(api, name)))
-    check('history, test setup: the old device\'s save replaced the record on the server without the history', bool(gone), on_server(api, name))
+    # the same pupil on trainer.html, the classic trainer: it keeps its own record format (its pack() has no h, for good,
+    # whatever ship the class has), so it is the device that saves over the history. One right answer there saves.
+    co, o = await new_page(b, 390, 844, api=api, errs=errs)
+    rec = dict(RECORD, st={'goal': [3, 0], 'far': [2, 1], 'sea': [1, 0]}, w={'goal': 2, 'far': 1, 'sea': 1}, u={'c': CLASS, 'n': name, 'p': PIN})
+    await o.add_init_script("try{localStorage.setItem('aam-unit1-v1'," + json.dumps(json.dumps(rec)) + ")}catch(e){}")
+    await o.goto(P.BASE.rsplit('/', 1)[0] + '/trainer.html'); await o.wait_for_selector('#app .hero', timeout=20000)
+    tp = await o.evaluate('award(10),S.pts')
+    gone = await until(lambda: (lambda s: s.get('pts') == tp and 'h' not in s)(on_server(api, name)))
+    check('history, test setup: a save from trainer.html replaced the record on the server without the history', bool(gone), on_server(api, name))
     await co.close()
     # the device with the history comes back: it joins the server's record and saves the history back by itself
     await n.reload(); await n.wait_for_selector('#view .scr', timeout=20000)
-    back = await until(lambda: (lambda s: s.get('pts') == 80 and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
+    back = await until(lambda: (lambda s: s.get('pts') == tp and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
     check('history, switch on: the device with the history saves it back after an old device erased it', bool(back), on_server(api, name).get('h'))
     await cn.close()
     # a device without the switch, the same pupil: it keeps the history in its own saves
-    cf, f, sf, pf = await hist_device(b, api, name, dict(RECORD, pts=90), errs=errs)
-    kept = await until(lambda: (lambda s: s.get('pts') == 90 and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
+    cf, f, sf, pf = await hist_device(b, api, name, dict(RECORD, pts=tp + 10), errs=errs)
+    kept = await until(lambda: (lambda s: s.get('pts') == tp + 10 and (s.get('h') or {}).get('i', {}).get('w:goal'))(on_server(api, name)))
     check('history, switch off, a record with a history: the device keeps it in its saves', bool(kept), on_server(api, name))
     await cf.close()
     # review of #194, S4: a history past the kept items is kept pruned on the device, as saved: a pull then finds nothing
