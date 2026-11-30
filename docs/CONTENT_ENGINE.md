@@ -1,8 +1,8 @@
 # The content engine: this week's material becomes this week's level (DESIGN, for the owner and the lead)
 
 The owner's direction (2026-11-30): a teacher signs in, drops the week's material, our agents build a level from it,
-and the whole grade plays it that week. Scope: Ofek school, grades ד׳ to ו׳ (א׳ to ג׳ later), about 4 classes of 35
-a grade. This page is the design and the order of work. The detailed rules for the inbox, the file checks, the
+and the whole grade plays it that week. Scope: Ofek school, grades ד׳, ה׳ and ו׳, 4 classes each: about 12 classes,
+420 pupils and 12 or more teachers (א׳ to ג׳ later). This page is the design and the order of work. The detailed rules for the inbox, the file checks, the
 tables and release are already written in `docs/PHASE4.md` section C; this page builds on them and says only what is
 new or changed. Nothing here is built yet.
 
@@ -32,20 +32,20 @@ teacher.html: upload (grade, subject, week, 1-5 files) -> private bucket, checke
   first day. The game asks `my_levels()` at start-up; a new release shows as a card on the hub, "המילים של השבוע".
   Withdraw is one tap and takes effect at the next start-up; answers and points on it stay.
 
-## 2. Who runs the agents, and what it costs
+## 2. Who runs the agents (decided by the owner: our own sessions, free)
 
-| | (a) Scheduled cloud session (recommended) | (b) Claude API, automatic |
-|---|---|---|
-| How | A scheduled task in the owner's Claude account starts a fresh session each school day (e.g. 17:31 Sun-Thu). It asks Supabase for new requests, builds each level, opens a PR in the owner's private content repository, and marks the request `building`. | `request-submit` (or a GitHub Action) calls the Claude API with the checked pages; the level comes back as JSON and goes into the same review gates. |
-| Latency | Up to a day, plus the reviews. Material sent Sunday plays Monday or Tuesday. | Minutes, plus the reviews (which are the real delay either way). |
-| Money | None beyond the owner's existing Claude plan; it uses his usage allowance (one short session a day). | Paid per use; an API key and a monthly bill. **Breaks "free only": needs the owner's explicit yes and a price checked first**, not estimated here. |
-| Keys | One narrow **builder token** as a network secret of the session's environment: the proxy adds it, the session never sees it. It can only call `builder_next()` (the next checked request and a 5-minute signed read URL) and `builder_attach(request, pr_url)`. No pupil data, no write to levels or releases. | An API key in Supabase secrets, plus the same narrow rights for the function. |
+**A scheduled task in the owner's Claude account starts a fresh team session each school day** (e.g. 17:31 Sun-Thu).
+It asks Supabase for new checked requests, builds each level, opens a pull request with the level data in the owner's
+private content repository, and marks the request `building`. No Claude API, no bill: it uses the owner's existing
+plan (one short session a day). Latency: up to a day, plus the reviews; material sent on Sunday plays on Monday or
+Tuesday.
 
-**Recommendation: (a).** It is free, the reviews dominate the latency anyway, and the agent that reads a teacher's
-file (which may carry text aimed at it) holds no key that reaches pupils, cannot merge, and can push only to the
-private content repository. This changes one line of PHASE4 C ("the owner downloads the file and hands it over"):
-the narrow token replaces the owner's manual step, and needs a security review. Move to (b) only if a day's delay
-hurts and the owner agrees to pay.
+- **One narrow builder token**, saved as a network secret of that session's environment: the proxy adds it, the
+  session never sees it. It can call only `builder_next()` (the next checked request and a 5-minute signed read URL
+  of its files) and `builder_attach(request, pr_url)`. It reads no pupil data and cannot write levels or releases.
+- **The file may carry text aimed at the agent.** The session holds no other key, cannot merge, and has only the
+  private content repository attached; its only output is level data that still passes the three gates of section 1.
+- This replaces one line of PHASE4 C (the owner downloading each file by hand) and needs the security review.
 
 ## 3. What must change first: content as data, per grade and week
 
@@ -62,7 +62,27 @@ Today the units are code: `js/data.js` holds the word lists (`RAW`, `PARTS`) and
 - **The built-in units stay as they are** (hand-curated, with their recorded voice), so nothing the class has now
   changes.
 
-## 4. Privacy and safety
+## 4. Capacity on the free plan (12 classes, 420 pupils), from the code
+
+| Limit (free plan) | What uses it, from the code | 420 pupils, a month of school | First hit? |
+|---|---|---|---|
+| **Database 500 MB** (our brake 350 MB, `backend_health` warns) | Raw answers kept `raw_days` = 30 (set at setup): about 12 MB a class (PHASE4 "Growth"); then `answer_daily`, folded into `pupil_carry` after `daily_days` = 120 (`0010`): about 12 MB a class; item history deleted when the school year ends (`year_end_delete`, `0010`), so it does not grow year on year; each pupil's record (≤ 40,000 characters, `0001`): about 17 MB for 420; the content tables, a few MB a year; the save churn of PHASE4 "Growth", tens of MB on a bad day | about 24 MB a class: **about 290 MB for 12 classes, plus records and churn: 310 to 340 MB** | **Yes, first**: at the brake at about 12 classes |
+| Edge Function calls 500,000 a month | Only sign-in and its kin go through functions (`js/api.js` `fn()`: `pupil-register`, `pupil-login`, `pupil-recover`; `teacher-reset`). Saves, the board and the record are database calls (`save_progress`, `record_events`, `grade_board`), which are not function calls. Pupils stay signed in; the hourly token refresh goes to Auth, not to a function | a registration each, then a few sign-ins a month each: **under 5,000** | no (1%) |
+| Auth monthly active users 50,000 | every pupil and teacher is an Auth user (`0013`, `0014`) | **about 435** | no (1%) |
+| File storage 1 GB | uploads only (the game's art is on GitHub Pages); 30-day retention; brake at 600 MB | 12 teachers × 2 requests a week × 2 files × 2 MB, kept about a month: **about 400 MB at the peak**, flat over the year | no; the brake refuses uploads first |
+| Egress 5 GB a month | the record read at start-up (≤ 40 KB), small answers to saves and events, the board, a level download (5 to 20 KB once per version), token refreshes, upload reads | at most about 150 KB a pupil a school day: **about 1.4 GB** at the worst | no |
+
+**What we do before the database limit is reached (free only, never a raised cap):**
+1. **Before the grade's classes move** (two settings, no code): `raw_days` 14 instead of 30 and `daily_days` 60
+   instead of 120. That takes 12 classes to about **140 MB, plus records and churn about 200 MB**, well under the
+   brake. What the game and the teacher need (weak items, totals) is kept in `answer_daily`, `pupil_carry` and the
+   learning history inside each record.
+2. The auth clean-up of PHASE4 (old `auth.audit_log_entries`) in the nightly maintenance.
+3. Measured on the rehearsal and QA classes first: the save churn and the auth tables' size per pupil.
+4. If it is still not enough: stop and tell the owner. A second free project per grade is the free way out (not a
+   paid plan).
+
+## 5. Privacy and safety
 
 - **No pupil data in.** The upload screen says: blank pages only, no names, no photos of children, no handwriting.
 - **The builder checks every page image** before using it: a page with a child's name, handwriting or a face is not
@@ -76,7 +96,7 @@ Today the units are code: `js/data.js` holds the word lists (`RAW`, `PARTS`) and
 - **Voice:** a new level has no recorded voice. Its 🔊 is hidden and it plays nothing: never the browser's voice for
   content. Recorded clips (generated preset voices, never clones) come in phase 2, within the owner's credit cap.
 
-## 5. Phases (engineer days; each about two review rounds)
+## 6. Phases (engineer days; each about two review rounds)
 
 | # | Slice | Who | Days |
 |---|---|---|---|
@@ -87,7 +107,7 @@ Today the units are code: `js/data.js` holds the word lists (`RAW`, `PARTS`) and
 
 Phase 0 and 1 together are about three weeks of work with reviews, before a teacher sends her first list.
 
-## 6. The learning question, per level kind
+## 7. The learning question, per level kind
 
 | Kind | What is practised | When it comes back |
 |---|---|---|
@@ -96,6 +116,6 @@ Phase 0 and 1 together are about three weeks of work with reviews, before a teac
 | Fraction worksheet (phase 2) | The worksheet's skills, with new numbers each time; the slip's own explanation, the worked steps on a second wrong | By skill (`m:<skill>`), not by item: the review gives a new exercise of a skill that is due. |
 
 ## Open for the owner
-1. (a) or (b) for the agents; and whether a teacher may later release to her own class herself.
+1. Whether a teacher may later release to her own class herself.
 2. The first teacher and subject for phase 1 (English word lists of grade ה׳ is the smallest).
 3. The private content repository (free, his account) and the builder's scheduled task (his account).
