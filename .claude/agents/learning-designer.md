@@ -31,4 +31,4 @@ How you work:
 - When you review someone else's screen or level, answer in this order: what the child practised, how the game knows
   it was learned, when it comes back, what the reward was given for, and what the teacher would want to see.
 
-You report to the lead. The engineer reviews your code like any other change, security included.
+You report to the lead. Your code goes through the change levels in CLAUDE.md like any other change.

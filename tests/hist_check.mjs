@@ -188,5 +188,21 @@ const ge=(a,b)=>{if(a[1]!==b[1])return a[1]>b[1];if(a[5]!==b[5])return a[5]>b[5]
  check('then the mistake tags go, words and skills stay',!!t2&&J(t2.mx)==='{}'&&WORDS.every(w=>t2.i['w:'+w.en]));
  check('nothing fits: no history (null), never a broken one',H.fitHist(h,100,D)===null);
 }
+/* ---------- the daily review's pick (docs/features/review.md) ---------- */
+{const D=500,h={v:1,i:{},mx:{}},put=(k,box,last,dueIn)=>{h.i[k]=[box,last,dueIn,1,0,2,1]};
+ for(let j=0;j<8;j++)put('w:w'+j,j%3,D-5+j%4,0);          // due, boxes 0..2
+ put('x:a',0,D-1,0);put('x:b',2,D-9,1);put('m:m2i',1,D-2,0);put('m:i2m',3,D-1,7);   // due; m:i2m not due (box 3)
+ put('w:weak',1,D,3);put('w:late',4,D,30);                 // weak (box 1, not due); not due and not weak
+ const allow=new Set(Object.keys(h.i)),p=H.pickReview(h,allow,['w:w0','w:new1','w:new2'],D,10,1);
+ const kind=k=>k.slice(0,2),runs=p.some((k,j)=>j>1&&kind(k)===kind(p[j-1])&&kind(k)===kind(p[j-2]));
+ check('review pick: at most 10, the due ones first, one new item (never one already answered), nothing not due and not weak',p.length===10&&p.includes('w:new1')&&!p.includes('w:new2')&&!p.includes('w:late')&&!p.includes('m:i2m'),p);
+ check('review pick: mixed, never 3 of one kind in a row while another kind is left',!runs,p);
+ const g={v:1,i:{},mx:{}};for(let j=0;j<12;j++)g.i['w:f'+j]=[j%4,D-1,0,1,0,1,0];const f5=H.pickReview(g,new Set(Object.keys(g.i)),[],D,5,0),lo=Math.max(...f5.map(k=>g.i[k][0])),rest=Object.keys(g.i).filter(k=>!f5.includes(k));
+ check('review pick: when more are due than fit, the most fragile (lowest box) are kept',f5.length===5&&rest.every(k=>g.i[k][0]>=lo),f5);
+ const few=H.pickReview(h,new Set(['w:w0','w:w1']),[],D,10,1);check('review pick: fewer than 3 in all: no session',J(few)==='[]',few);
+ const only=H.pickReview(h,new Set(['w:w0','w:w1','w:w2','w:w3']),[],D,10,0);check('review pick: only allowed keys; one kind only may run in a row',only.length===4&&only.every(k=>k.startsWith('w:')),only);
+ const wk=H.pickReview(h,new Set(['w:weak','x:a','m:m2i']),[],D,10,0);check('review pick: a weak item fills in after the due ones',J(wk.slice().sort())===J(['m:m2i','w:weak','x:a'])&&wk.indexOf('w:weak')>=0,wk);
+ check('review pick: no history and one new item: fewer than 3, no session',H.pickReview(null,allow,['w:a','w:b'],D,10,1).length===0);
+}
 console.log(`\n${fails?fails+' FAILED of '+n:'ALL PASSED ('+n+' checks)'}`);
 process.exit(fails?1:0);

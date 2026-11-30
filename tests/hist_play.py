@@ -37,6 +37,13 @@ SUMS = """(()=>{const h=__game.S().h,o={};if(!h)return null;for(const [k,e] of O
  const st=__game.S().st;o.st=Object.values(st).reduce((a,t)=>[a[0]+(+t[0]||0),a[1]+(+t[1]||0)],[0,0]);return o})()"""
 
 
+async def history_on(pg):
+    try:
+        await pg.wait_for_function('!!__game.S().h', timeout=8000); return True
+    except Exception:
+        return False
+
+
 def diff(a, b, s, f):
     return (b.get(s) or {}).get(f, 0) - (a.get(s) or {}).get(f, 0)
 
@@ -114,6 +121,21 @@ async def main():
             check(f'js/hist.js failed at the start: the answers ask for it again ({len(tries)} requests), the level plays on', len(tries) >= 2, [len(tries), late])
             errs.extend(e for e in own if 'hist.js' not in e)
             await c.close()
+            # ---- the switch reader when the browser refuses storage or the address (review of #204) ----
+            c, pg = await new_page(b, 390, 844, errs=(own2 := []))
+            await pg.add_init_script("for(const m of['getItem','setItem','removeItem'])Storage.prototype[m]=function(){throw new Error('storage off')}")
+            await pg.goto(P.BASE + '?hist=1&x=y'); await pg.wait_for_selector('.title .btn')
+            got = await pg.evaluate("location.search")
+            on = await history_on(pg)
+            check('storage refused: ?hist=1 still leaves the address and still switches the history on for this visit', got == '?x=y' and on, [got, on])
+            await c.close()
+            c, pg = await new_page(b, 390, 844, errs=(own3 := []))
+            await pg.add_init_script("localStorage.setItem('wi_hist','1');history.replaceState=function(){throw new Error('address off')}")
+            await pg.goto(P.BASE + '?hist=x'); await pg.wait_for_selector('.title .btn')
+            on = await history_on(pg)
+            check('the address refused: a stored switch still switches the history on', on)
+            await c.close()
+            errs.extend(e for e in own2 + own3 if 'pageerror' in e)
             # ---- without the switch ----
             c, pg = await new_page(b, 390, 844, errs=errs)
             await pg.goto(P.BASE); await pg.wait_for_selector('.title .btn')

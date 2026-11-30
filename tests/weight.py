@@ -159,6 +159,7 @@ async def budget(b):
             check(f'flag on, the island path\'s code fetched ahead with its art: {len(code)} requests (cap {CODE_CAP["requests"]}), {ck // KB} KB (cap {CODE_CAP["bytes"] // KB})', len(code) <= CODE_CAP['requests'] and ck <= CODE_CAP['bytes'], code)
         else:
             check(f'flag off, map first load: {n} requests (ceiling {CEIL_OFF["requests"]}), {kb // KB} KB (ceiling {CEIL_OFF["bytes"] // KB}): not heavier than the live game', n <= CEIL_OFF['requests'] and kb <= CEIL_OFF['bytes'] and not pre, (own[:5], pre))
+            check('flag off: the island path\'s code (js/islandpath.js, js/worldpath.js) is not fetched', not code, code)
     r = await N.measure(b, 'index.html#math', "()=>!!document.querySelector('.scr.mmap .isl')", True, throttle=False)
     n, kb = r['requests'], r['bytes']
     check(f'flag on, Fraction Bay\'s map first load: {n} requests (budget {BUDGET_MATH["requests"]}), {kb // KB} KB (budget {BUDGET_MATH["bytes"] // KB})', n <= BUDGET_MATH['requests'] and kb <= BUDGET_MATH['bytes'], r['top'][:5])

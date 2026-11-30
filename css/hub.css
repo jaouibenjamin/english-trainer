@@ -102,3 +102,6 @@ html.calm .hub__ban--soon.hub--shake,html.calm .hub__ban--soon::after{animation:
 .hub__card:focus-visible,.hub__sd:focus-visible,.hub__ban:focus-visible,.hub__go:focus-visible,.hub__tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.hub__streak,.hub__go,.hub__tab--home .hub__ti{animation:none}}
 html.calm .hub__streak,html.calm .hub__go,html.calm .hub__tab--home .hub__ti{animation:none}
+/* the daily review's card (js/hub.js, ?learn=1 only): in the focus card's place; the count is in its text (no badge) */
+.hub__ri{inline-size:40px;block-size:40px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#2A5AA8,#0B1E3F);border:2px solid #0B1E3F;color:#FFD23F;font-size:22px;font-weight:900;flex:none}
+.hub__card--none{background:linear-gradient(90deg,#E6EEF9,#C9D8EE);cursor:default}.hub__card--none .hub__ri{color:#5BE08F}
