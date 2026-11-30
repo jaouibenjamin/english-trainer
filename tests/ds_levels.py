@@ -147,6 +147,8 @@ async def main():
                     if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'prize-collection.png'))
                 else:
                     check('without the flag: no new-ball moment, and nothing of the prize art', m is None and not [x for x in hits if '/assets/al/' in x], (m, [x for x in hits if '/assets/al/' in x][:3]))
+                    rs = await pg.evaluate("(()=>{const c=document.querySelector('.result .rcrab');return {hero:document.querySelectorAll('.result .rhero').length,corner:!!c&&c.classList.contains('rcrab--corner'),crab:c?c.src:'',blur:getComputedStyle(document.querySelector('#bg .bgl.on')).filter}})()")
+                    check('without the flag: the result card as before (the old crab in the middle, no character, no blur)', rs['hero'] == 0 and not rs['corner'] and '/assets/sp/crab_' in rs['crab'] and rs['blur'] == 'none', rs)
                 check(f'the prizes {q}: no page error', not errs, errs[:3])
                 await c.close()
 
