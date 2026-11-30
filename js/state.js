@@ -16,13 +16,13 @@ const blankG=()=>({st:{},ball:0,ob:{},plays:0});
 export const blank=()=>({m:{st:{},plays:0},w:{},read:{},parts:[1,2,3,4,5],dir:'en-he',cnt:10,me:[],ct:3,ccnt:15,ctypes:['en-he','he-en','tobe'],pts:0,st:{},day:'',streak:0,u:null,lastC:'',g:blankG()});
 export let S=blank();
 function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}fix()}
-/* ---------- the learning history S.h: how and why, docs/features/hist.md "In js/state.js" ---------- */
-const HON=(()=>{let on=false;try{const u=new URLSearchParams(location.search);let d=0;   // ?learn=1 (the daily review) switches the history on too
+// S.h: docs/features/hist.md; ?learn=1 (the daily review, docs/features/review.md) switches it on too
+const HON=(()=>{let on=false;try{const u=new URLSearchParams(location.search);let d=0;
  for(const k of['hist','learn']){const q=u.get(k);if(q==='1')localStorage.setItem('wi_'+k,'1');else if(q==='0')localStorage.removeItem('wi_'+k);if(q!==null)u.delete(k),d=1}
  if(d){const r=u+'';history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash)}on=localStorage.getItem('wi_hist')==='1'||localStorage.getItem('wi_learn')==='1'}catch(e){}return on})();
 let H=null,hWait=null;const hPend=[];
 const isH=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
-function hLoad(){if(H||hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
+function hLoad(){if(hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
 function hReady(){
  if(gone)return;const before=sig(S);
  try{for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
@@ -43,11 +43,7 @@ function fix(){if('h'in S&&!isH(S.h))delete S.h;
  if(!S.g||typeof S.g!=='object')S.g=blankG();const g=S.g;if(!g.st||typeof g.st!=='object')g.st={};if(!g.ob||typeof g.ob!=='object')g.ob={};g.ball=+g.ball||0;g.plays=+g.plays||0;
  for(const k of['w','read','st'])if(!S[k]||typeof S[k]!=='object')S[k]={};S.pts=+S.pts||0;
  if(!S.m||typeof S.m!=='object')S.m={};if(!S.m.st||typeof S.m.st!=='object')S.m.st={};S.m.plays=+S.m.plays||0;capWrong(S.x)}   // m: the math world (Fraction Bay)
-/* wrong mock-exam answers kept at most ANS_MAX long: a longer record can pass the Sheet's 30,000 (PR #197) */
-const ANS_MAX=40;
-function capWrong(x){if(!x||typeof x!=='object'||!Array.isArray(x.tries))return;
- for(const t of x.tries)if(t&&Array.isArray(t.wrong)&&t.wrong.some(w=>Array.isArray(w)&&typeof w[1]==='string'&&w[1].length>ANS_MAX))
-  t.wrong=t.wrong.map(w=>Array.isArray(w)&&typeof w[1]==='string'&&w[1].length>ANS_MAX?[w[0],w[1].slice(0,ANS_MAX)]:w)}
+const capWrong=x=>{for(const t of Array.isArray(x&&x.tries)?x.tries:[])if(t&&Array.isArray(t.wrong))t.wrong=t.wrong.map(w=>Array.isArray(w)&&typeof w[1]=='string'&&w[1].length>40?[w[0],w[1].slice(0,40)]:w)};
 load();
 if(HON||S.h)hLoad();
 let gone=false;   // K1 (review of #73): this tab gave the device to another pupil; it writes nothing of its pupil any more

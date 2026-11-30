@@ -30,9 +30,9 @@ function pool(){
  const allow=new Set([...words,...skills,...[...XMAP.keys()].map(k=>'x:'+k)]);
  return{allow,fresh:shuffle([...words,...skills])}}
 function plan(day=today()){
- if(!learnOn()||typeof HI.pickReview!=='function')return[];
+ if(!learnOn())return[];
  if(!S.h&&typeof HI.migrateHist==='function')try{HI.migrateHist(S)}catch(e){}
- try{const{allow,fresh}=pool();return HI.pickReview(S.h,allow,fresh,day,RV.max,RV.fresh)}catch(e){return[]}}
+ try{const{allow,fresh}=pool();return typeof HI.pickReview==='function'?HI.pickReview(S.h,allow,fresh,day,RV.max,RV.fresh):[]}catch(e){return[]}}
 /* for the hub's card: how many questions today (0: none today, or already done today) */
 export function card(){if(!learnOn())return null;if(S.rv===today())return{n:0};return{n:plan().length}}
 

@@ -140,3 +140,14 @@ html.calm .w-st--current .w-st__art{animation:none;filter:drop-shadow(0 0 6px rg
 .w-walker__pic{inline-size:100%;block-size:100%;object-fit:contain;display:block;border-radius:12px;filter:drop-shadow(0 0 2px var(--wi-navy-900)) drop-shadow(0 2px 3px rgba(0,0,0,.45))}
 .w-walker--left .w-walker__pic{transform:scaleX(-1)}
 .w-walker--full .w-walker__pic{border-radius:0}   /* the full-body art has its own transparent edge */
+/* the island diorama (docs/PATH_WALK.md): the character's feet on its stone, its height a share of the picture's height
+   times the stone's scale (--wh, set by js/islandpath.js), as in the clips' key frames; it grows and shrinks from the feet */
+.w-walker--dio{inline-size:auto;block-size:calc(var(--wh,12)*1%);aspect-ratio:3/4;margin-block-start:0;transform:translate(-50%,-96.9%);transform-origin:50% 100%}
+.w-walker--dio::after{display:none}
+.w-walker--dio .w-walker__pic{filter:none}
+/* a walking leg's clip, laid exactly over the picture (same box, cover); shown once it plays, above the stones; a tap
+   on it skips to the end */
+.w-clip{position:absolute;inset:0;z-index:5;border-radius:inherit;inline-size:100%;block-size:100%;object-fit:cover;opacity:0;pointer-events:none}
+.w-clip.is-on{opacity:1;pointer-events:auto}
+/* while a leg's clip plays, the stones, their labels and the dotted line step aside (they would stick out over its edges) */
+.w-stage.is-clip .w-path,.w-stage.is-clip .w-line{visibility:hidden}
