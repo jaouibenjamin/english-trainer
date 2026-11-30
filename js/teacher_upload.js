@@ -5,15 +5,15 @@
    The calls (agreed with the backend engineer; the server is the gate for every rule, this page only spares her a
    round trip): my_scopes (where and what she may ask for), request-upload (the request and one signed upload URL per
    file), a PUT of each file's bytes to its URL, request-submit (the server checks a copy of each file), my_requests (her
-   list), request_cancel. Every value from the server is put in with textContent. Nothing she picks is kept on the
+   list), request_cancel. Every RPC is a POST with a JSON body ({} when it takes nothing), as js/teacher.js's own. Every value from the server is put in with textContent. Nothing she picks is kept on the
    device, and her files are read only to check their first bytes and to send them. */
-const SUBJ={english:'אנגלית',math:'חשבון',science:'מדעים',hebrew:'לשון'};
+const SUBJ={en:'אנגלית',math:'חשבון',he:'לשון',sci:'מדעים'};   // the level format's codes; phase 1 offers what my_scopes gives (en)
 const STATE={draft:'לא נשלחה עד הסוף',new:'נשלחה',seen:'נקראה',building:'בבנייה',check:'מוכנה לבדיקה שלך',released:'שוחררה',declined:'נדחתה',withdrawn:'בוטלה'};
 const MAX_FILES=5,MAX_BYTES=10*1024*1024,PAGES=200,NOTE=500;
 const KINDS=[['application/pdf',[0x25,0x50,0x44,0x46,0x2d]],['image/png',[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]],['image/jpeg',[0xff,0xd8,0xff]]];
 const ERR={input:'משהו בבקשה לא תקין. בדקו את השדות ונסו שוב.',forbidden:'אין לך הרשאה לבקש לכיתה או למקצוע האלה.',scope:'אין לך הרשאה לבקש לכיתה או למקצוע האלה.',
  day_cap:'הגעת ל־5 בקשות היום. אפשר לשלוח שוב מחר.',month_cap:'הגעת ל־20 בקשות החודש.',brake:'תיבת הבקשות מלאה כרגע. פנו למנהל המערכת.',
- type:'אפשר לשלוח רק PDF,‏ JPEG או PNG.',size:'קובץ גדול מ־10MB.',count:'אפשר לשלוח עד 5 קבצים.',state:'כבר אי אפשר לבטל את הבקשה הזו.',
+ week:'אי אפשר לבקש לשבוע הזה. בחרו שבוע אחר.',empty:'צריך לצרף קובץ או לכתוב אילו עמודים.',type:'אפשר לשלוח רק PDF,‏ JPEG או PNG.',size:'קובץ גדול מ־10MB.',count:'אפשר לשלוח עד 5 קבצים.',state:'כבר אי אפשר לבטל את הבקשה הזו.',
  net:'אין חיבור לאינטרנט. נסו שוב.',server:'משהו השתבש. נסו שוב.'};
 const FILE_ERR={type:'הקובץ אינו PDF,‏ JPEG או PNG',size:'הקובץ גדול מדי',missing:'הקובץ לא הגיע'};
 
@@ -27,6 +27,8 @@ export function weeks(now){const d=new Date(now);d.setHours(12,0,0,0);d.setDate(
  const out=[];for(let k=0;k<5;k++){const x=new Date(d);x.setDate(d.getDate()+7*k);out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'))}return out}
 const dm=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?(+m[3])+'.'+(+m[2]):''};
 const txt=x=>x==null?'':String(x);
+/* an RPC that returns rows: a POST, read as rows (null when there is no session, or it changed meanwhile) */
+const rows=async(auth,fn)=>{const r=await auth.write('/rest/v1/rpc/'+fn,{});if(!r)return null;return r.status===200&&Array.isArray(r.j)?{rows:r.j}:{error:r.status===0?'net':'server'}};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 
 export function mount(o){
@@ -92,7 +94,7 @@ export function mount(o){
   finally{if(e===epoch){busy=false;ready()}}});
 
  async function loadList(done){const e=epoch;lsaid.textContent='טוען…';   // done: what to say once it is drawn (a cancel)
-  const r=await auth.read('/rest/v1/rpc/my_requests');if(e!==epoch||!r)return;
+  const r=await rows(auth,'my_requests');if(e!==epoch||!r)return;
   if(r.error){lsaid.textContent='לא הצלחנו לטעון את הבקשות. נסו שוב.';return}
   lsaid.textContent=typeof done==='string'?done:r.rows.length?'':'עוד אין בקשות.';reqs.replaceChildren(...r.rows.map(row))}
  function row(q){const c=el('article','rq');
@@ -111,7 +113,7 @@ export function mount(o){
  again.addEventListener('click',()=>loadList());
 
  async function start(){const e=epoch;say('');
-  const r=await auth.read('/rest/v1/rpc/my_scopes');if(e!==epoch||!r)return;
+  const r=await rows(auth,'my_scopes');if(e!==epoch||!r)return;
   scopes=r.error?[]:r.rows.filter(s=>s&&(s.kind==='grade'||s.kind==='class')&&typeof s.id==='string'&&Array.isArray(s.subjects)&&s.subjects.some(x=>SUBJ[x]));
   if(!scopes.length)say(r.error?'לא הצלחנו לטעון. נסו שוב.':'עוד אין לך כיתה או מקצוע שאפשר לבקש עבורם. פנו למנהל המערכת.');
   fillScopes();ready();loadList()}

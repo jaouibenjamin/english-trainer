@@ -27,7 +27,8 @@ _spec = importlib.util.spec_from_file_location('teacher_suite', os.path.join(HER
 T = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(T)
 SB, KEY, PAGE, EVIL = T.SB, T.KEY, T.PAGE, T.EVIL
 CORS = dict(T.CORS, **{'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS'})
-SCOPES = [dict(kind='class', id='c-51', label='ה׳1', subjects=['english', 'math']), dict(kind='grade', id='g-5', label='ה׳', subjects=['science', 'hebrew', 'nope'])]
+C51, G5 = '51515151-5151-4515-8515-515151515151', '55555555-5555-4555-8555-555555555555'
+SCOPES = [dict(kind='class', id=C51, label='ה׳1', subjects=['en', 'math']), dict(kind='grade', id=G5, label='ה׳', subjects=['sci', 'he', 'nope'])]
 PDF = b'%PDF-1.4\n%fake but with the right first bytes\n'
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 40
 NOT_PDF = b'hello, I am text\n'
@@ -35,7 +36,7 @@ NOT_PDF = b'hello, I am text\n'
 
 def standin(log, st):
     base = T.standin(log, st)
-    reqs = st.setdefault('reqs', [dict(id='r-old', created_at='2026-11-29T08:00:00Z', scope_label=EVIL, subject='english', week='2026-11-29', pages=EVIL, files=2,
+    reqs = st.setdefault('reqs', [dict(id='r-old', created_at='2026-11-29T08:00:00Z', scope_label=EVIL, subject='en', week='2026-11-29', pages=EVIL, files=2,
                                        status='check', message='<b>הכול</b> מוכן', can_cancel=False)])
 
     async def route(r):
@@ -56,6 +57,8 @@ def standin(log, st):
         if st.get('hold') and u.path == st['hold'][0]:
             await asyncio.sleep(st['hold'][1])
         body = json.loads(req.post_data or 'null')
+        if u.path.startswith('/rest/v1/rpc/') and (req.method != 'POST' or body is None):   # agreed: every RPC a POST with a JSON body
+            return await r.fulfill(status=405, headers=CORS, json={'message': 'POST with a body'})
         if u.path == '/rest/v1/rpc/my_scopes':
             return await r.fulfill(status=200, headers=CORS, json=st.get('scopes', SCOPES))
         if u.path == '/rest/v1/rpc/my_requests':
@@ -126,7 +129,7 @@ async def run(b, w, h, tag):
     await pg.select_option('#req-scope', '1')
     subj2 = await pg.evaluate("[...document.querySelectorAll('#req-subj option')].map(o=>o.value)")
     wk = await pg.evaluate("[...document.querySelectorAll('#req-week option')].map(o=>o.value)")
-    check(f'[{tag}] her scopes, and each one\'s subjects (an unknown subject is not offered)', opts == ['ה׳1', 'ה׳'] and subj == ['english', 'math'] and subj2 == ['science', 'hebrew'], [opts, subj, subj2])
+    check(f'[{tag}] her scopes, and each one\'s subjects (an unknown subject is not offered)', opts == ['ה׳1', 'ה׳'] and subj == ['en', 'math'] and subj2 == ['sci', 'he'], [opts, subj, subj2])
     sundays = await pg.evaluate("(w=>w.every(s=>new Date(s+'T12:00:00').getDay()===0))(%s)" % json.dumps(wk))
     check(f'[{tag}] five weeks to choose from, each a Sunday, this week first', len(wk) == 5 and sundays, wk)
     await pg.select_option('#req-scope', '0')
@@ -159,7 +162,7 @@ async def run(b, w, h, tag):
     await pg.wait_for_function("document.querySelector('#req .reqform .said').textContent.includes('הבקשה נשלחה')", timeout=8000)
     up = st['uploads'][0]
     check(f'[{tag}] the request: her scope, subject, week, pages, note and each file\'s n, type (by its bytes) and size',
-          up['scope'] == {'kind': 'class', 'id': 'c-51'} and up['subject'] == 'english' and up['week'] == wk[0] and up['pages'] == 'Fantastic 5, pages 12 to 14' and up['note'] == 'a note'
+          up['scope'] == {'kind': 'class', 'id': C51} and up['subject'] == 'en' and up['week'] == wk[0] and up['pages'] == 'Fantastic 5, pages 12 to 14' and up['note'] == 'a note'
           and up['files'] == [dict(n=1, type='application/pdf', bytes=len(PDF)), dict(n=2, type='image/png', bytes=len(PNG))], up)
     puts = st.get('puts', [])
     check(f'[{tag}] each file\'s bytes go as they are to its own signed URL on the project (apikey, no session token), then submit',
