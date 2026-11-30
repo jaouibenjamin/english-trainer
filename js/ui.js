@@ -4,8 +4,16 @@ import {esc,reduced} from './state.js';
 export const $=(s,r=document)=>r.querySelector(s);
 export const view=document.getElementById('view');
 export const stage=document.getElementById('stage');
-export const SP=n=>`assets/sp/${n}.webp`;
-export const BG=n=>`assets/bg/${n}.jpg`;
+/* With the new look (html.ds, js/dsflag.js) the levels are at night (docs/UI_AUDIT.md part 2): each level's beach, the
+   new Pitzi in place of the old crab, and the slingshot's balloons and fork come from the new art (the trophy and the
+   chest stay for now: the map shows them, and its first load has no room for the larger pictures, tests/weight.py), by
+   the same names, so every level and the result card get them from here (the canvas draws them too). Without the flag,
+   the same addresses as before */
+const dsNow=()=>document.documentElement.classList.contains('ds');
+const NIGHT_BG={bridge:'level-bridge.hf_20261130_050758_c9d30d01-af28-4223-8c2b-c33847ba5d7f.webp',listen:'level-listen.hf_20261130_050801_e7830c17-555f-4e72-ba7e-19749bb77ebd.webp',read:'level-read.hf_20261130_050757_2aa50db0-deb5-4772-a140-08139f2e1a2e.webp',sling1:'level-sling1.hf_20261130_050758_dae3db78-9c2c-4b1e-8cec-5b32bedfc0e6.webp',sling2:'level-sling2.hf_20261130_050757_a231d279-0ef3-4685-9dc7-52dfa9e89abe.webp',sling3:'level-sling3.hf_20261130_050758_f7611e61-b0dd-4dc6-8351-af589df30eb8.webp',sling4:'level-sling4.hf_20261130_050757_4454aa9b-b847-4087-bcbd-e539b14c1784.webp',sling5:'level-sling5.hf_20261130_050758_7639e628-521a-4d80-bed4-e57c9d677629.webp'};
+const NIGHT_SP={crab_wave:'pitzi/wave.hf_20261124_204450_c2effc24-9597-44ee-9eb7-204c981203c3.webp',crab_happy:'pitzi/happy.hf_20261124_204533_ee012db4-af11-4b9d-8a51-33affdfa40f3.webp',crab_oops:'pitzi/oops.hf_20261124_204534_d2135263-e87c-4915-b5d2-2a1d5d9497e2.webp',crab_listen:'pitzi/listen.hf_20261124_210014_1f234b5a-9ec8-4fcc-b2e2-772bb152ee73.webp',crab_star:'pitzi/star.hf_20261124_204534_0bba02d5-095c-4463-82a0-a38d364fea44.webp',crab_walk:'pitzi/walk.hf_20261124_204533_6b05352f-cf3d-487b-b4dd-8f493652b3dd.webp',balloon_0:'level/balloon-aqua.hf_20261130_051033_e7038a8c-9c02-4e5d-b738-ea8bb0de5c00.webp',balloon_1:'level/balloon-gold.hf_20261130_051035_cdddfc80-1ffa-4b44-a289-3b64f27056b8.webp',balloon_2:'level/balloon-magenta.hf_20261130_051033_7f200f25-b51f-4bae-b570-a2ced1a98ede.webp',balloon_3:'level/balloon-azure.hf_20261130_051035_8321f088-cdc7-4f2c-a49a-d36947b0d59b.webp',fork:'level/slingshot.hf_20261130_051033_c152620f-e560-4490-9e4e-908e521fae61.webp'};
+export const SP=n=>dsNow()&&NIGHT_SP[n]?'assets/al/'+NIGHT_SP[n]:`assets/sp/${n}.webp`;
+export const BG=n=>dsNow()&&NIGHT_BG[n]?'assets/al/bg/'+NIGHT_BG[n]:`assets/bg/${n}.jpg`;
 export const BGW=752,BGH=1344,BRIDGE_H=1800;   // the bridge art is taller: its sky continues above the sign on every phone
 
 /* the old pictures the new look draws over, with their own size: a stand-in of that size (an empty SVG), used only with the
@@ -20,7 +28,7 @@ export const standIn=n=>NAT[n]?'data:image/svg+xml,'+encodeURIComponent(`<svg xm
 const cache=new Map();
 export function img(src){let p=cache.get(src);if(!p){p=new Promise(res=>{const i=new Image();i.decoding='async';i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});cache.set(src,p)}return p}
 export const preload=list=>Promise.all(list.map(img));
-export const CORE=['pill','pill_green','pill_coral','pill_blue','pill_cream','sign','label','ribbon','scroll','star','star_off','lock','crab_wave','crab_happy','crab_oops','crab_walk','crab_listen','crab_star','bubble_0','bubble_1','bubble_2','bubble_3','plank_0','plank_1','plank_2','plank_3','plank_4','lamp','trophy','chest','fork','conch','bottle','ic_gear','ic_note','ic_speaker','ic_book','ic_bridge','ic_check','ic_x','ic_arrow','ic_door','ic_signpost','compass'].map(SP);
+export const CORE=['pill','pill_green','pill_coral','pill_blue','pill_cream','sign','label','ribbon','scroll','star','star_off','lock','crab_wave','crab_happy','crab_oops','crab_walk','crab_listen','crab_star','bubble_0','bubble_1','bubble_2','bubble_3','plank_0','plank_1','plank_2','plank_3','plank_4','lamp','trophy','chest','fork','conch','bottle','ic_gear','ic_note','ic_speaker','ic_book','ic_bridge','ic_check','ic_x','ic_arrow','ic_door','ic_signpost','compass'].filter(n=>!(dsNow()&&/^(bubble_\d|plank_\d|scroll)$/.test(n))).map(SP);   // with the new look the bubbles, planks and scroll are drawn in CSS (css/ds-levels.css): not fetched
 
 /* ---------- background layers (cross-fade) ---------- */
 const layers=[...document.querySelectorAll('#bg .bgl')],backdrop=document.getElementById('backdrop');let cur=0,curBg='';

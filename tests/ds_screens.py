@@ -10,7 +10,7 @@ In Chrome, on this checkout's own server, every other address refused:
     at 360x740, 360x800, 390x844, 412x915 and 430x932 every ball is on the screen, none over another, each 44 px or more;
     choosing an earned ball still works;
   - without the flag the collection is the old light paper, as before;
-  - the slingshot at dusk (row 5; Fraction Bay's and the English one): a dusk tint over the beach (CSS, no new art), the
+  - the slingshot at night (row 5; Fraction Bay's and the English one): the night beach (docs/UI_AUDIT.md part 2), the
     question sign a glossy gold-edged plate, the tip a gold-edged plate; while aiming, the dots are cream with a dark ring
     (they stay readable on the darker sky); without the flag the daytime beach and the dark dots, as before;
   - the English map (row 2): the islands' labels as slanted plates, the current one in gold; with the hub too (?hub=1)
@@ -79,7 +79,7 @@ async def main():
                 clash = [(i, j) for i in range(len(m['b'])) for j in range(i + 1, len(m['b'])) if m['b'][i]['l'] < m['b'][j]['r'] - 1 and m['b'][j]['l'] < m['b'][i]['r'] - 1 and m['b'][i]['t'] < m['b'][j]['b'] - 1 and m['b'][j]['t'] < m['b'][i]['b'] - 1]
                 check(f'{w}x{h}: every ball on the screen, none over another, each 44 px or more', inside and big and not clash, (inside, big, clash))
                 await c.close()
-            # ---- the slingshot at dusk
+            # ---- the slingshot at night (it was a dusk tint until the night pictures of docs/UI_AUDIT.md part 2)
             ARCS = "window.__arcs=[];const A=CanvasRenderingContext2D.prototype.arc;CanvasRenderingContext2D.prototype.arc=function(x,y,r,...z){if(r<=4.5)__arcs.push(String(this.fillStyle).toLowerCase());return A.call(this,x,y,r,...z)}"
             for q, ds in (('?ds=1', True), ('?ds=0', False)):
                 for lv in ('mplay/1/sling', 'play/1/sling'):
@@ -89,13 +89,13 @@ async def main():
                     await c2.add_init_script(ARCS)
                     pg2 = await c2.new_page(); e2 = []; pg2.on('pageerror', lambda e: e2.append(str(e)))
                     await pg2.goto(PAGE + q + '#' + lv); await pg2.wait_for_selector('.lv.sling .sign.prompt', timeout=10000); await pg2.wait_for_timeout(1500)
-                    m = await pg2.evaluate("(()=>{const a=getComputedStyle(document.querySelector('#bg'),'::after'),s=getComputedStyle(document.querySelector('.lv.sling .sign.prompt'));return {tint:a.backgroundImage,op:a.opacity,sign:s.borderTopColor}})()")
+                    m = await pg2.evaluate("(()=>{const a=getComputedStyle(document.querySelector('#bg .bgl.on')),s=getComputedStyle(document.querySelector('.lv.sling .sign.prompt'));return {tint:a.backgroundImage,sign:s.borderTopColor}})()")
                     await pg2.mouse.move(195, 700); await pg2.mouse.down(); await pg2.mouse.move(220, 795, steps=8); await pg2.wait_for_timeout(250)
                     dots = await pg2.evaluate("[...new Set(__arcs)]"); await pg2.mouse.up()
                     if ds:
-                        check(f'{lv} at dusk: the tint over the beach, the sign a gold-edged plate, the aim dots cream', 'linear-gradient' in m['tint'] and m['op'] == '1' and m['sign'] == 'rgb(255, 210, 63)' and '#fff4de' in dots and not e2, (m, dots, e2[:2]))
+                        check(f'{lv} at night: the night beach (assets/al/bg/level-sling*, docs/UI_AUDIT.md part 2), the sign a gold-edged plate, the aim dots cream', '/assets/al/bg/level-sling' in m['tint'] and m['sign'] == 'rgb(255, 210, 63)' and '#fff4de' in dots and not e2, (m, dots, e2[:2]))
                     else:
-                        check(f'{lv} without the flag: the daytime beach and the dark aim dots, as before', 'linear-gradient' not in m['tint'] and '#fff4de' not in dots and dots and not e2, (m, dots, e2[:2]))
+                        check(f'{lv} without the flag: the daytime beach and the dark aim dots, as before', '/assets/bg/sling' in m['tint'] and '#fff4de' not in dots and dots and not e2, (m, dots, e2[:2]))
                     await c2.close()
             # ---- the English map
             MAP = """(()=>{const v=e=>e&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0,r=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
