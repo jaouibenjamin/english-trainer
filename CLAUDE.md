@@ -10,12 +10,24 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
 
 - **Lead (main session, Fable):** owns the plan, splits the work, reviews every change, talks to the owner (Benji).
 - **Subagents** in `.claude/agents/`:
-  - `engineer`: code, backend, tests, security and privacy review. Runs before anything ships.
+  - `engineer` (Sonnet): code, backend, tests, and a privacy/reliability/cost self-check.
+  - `security-reviewer` (Opus): the security code review. Only at the sensitive level (below).
   - `kids-ui-designer`: screens, copy and flow for 10 to 11 year olds, Hebrew RTL, accessibility.
   - `motion-designer`: animation, illustration, sound and voice direction.
   - `learning-designer`: owns the learning experience (what is practised, how items come back over days, what counts as learned, what rewards are given for). Reviews every screen or level a child learns on before it ships. Decisions in `docs/LEARNING.md`.
 - **The lead verifies before answering the owner (owner's rule, 2026-11-29).** A status, a forecast, a date or "what is left" goes to the owner only after the lead has checked it at the source: the repository and open PRs for what exists, and a direct question to the engineer or designer who owns the work for what is done but not pushed and for how long the rest takes. "Nothing was pushed" is not "nothing was done". If something could not be verified, the answer says so in plain words and separates what is known from what is assumed. A fixed slot (the daily ship) is never presented as an estimate of when the work is ready.
-- The lead does not ship a change the engineer has not reviewed. The engineer's review always includes a security code review, not only tests (see `.claude/agents/engineer.md`), and the `security` GitHub workflow (secret scan) must be green.
+- The lead ships nothing a subagent has not tested and reviewed at the change's level (next section). The security code review is the `security-reviewer`'s job, required at the sensitive level, not the engineer's. The `security` GitHub workflow (secret scan) runs on every push and must be green at every level.
+
+## Token rules (owner's, 2026-11-30)
+
+- **Lead (Fable) plans, briefs and decides.** It does not read files over 20 KB, run tests, or review small diffs itself; subagents do and return a summary of a few lines.
+- **Files over 20 KB: search, then read a range, never the whole file.** Code: `js/main.js`, `js/api.js`, `js/signin.js`, `js/state.js`, `css/game.css`, `css/ds-game.css`. Tests: `tests/play.py`, `tests/world.py`, `tests/db.py`, `tests/signin.py`, `tests/api_check.mjs`, `supabase/functions/tests/auth.test.ts`. Docs: `docs/PHASE4.md`, `docs/LEARNING_BRIEF.md`, `docs/TEACHER_REVIEW.md`, `docs/DESIGN.md`, `docs/ART_LEDGER.md`, `assets/CREDITS.md`, `assets/**/sources.tsv`. `docs/BACKEND.md` is an index: open one file of `docs/backend/`.
+- **Never read** `vendor/`, `.glb`, audio or video (denied in `.claude/settings.json`). Images only when the task is about that art.
+- **Change levels:**
+  - small (copy, CSS, word lists): one Sonnet agent, quick tests only.
+  - medium (new screen or game): engineer, quick tests, screenshots of the changed screens only.
+  - sensitive (`backend/`, `supabase/`, `js/api.js`, `js/state.js`, auth, anything that renders names): the full process, with the `security-reviewer`'s review written in the PR.
+- **Heavy tests:** `.github/workflows/tests.yml` runs the full suite on every push to `game`. Until two runs of it are green, test in-session as today (the Tests section). After two green runs: in-session `--quick` only, the full suite in Actions, and agents read only its pass/fail line and the screenshots of the changed screens.
 
 ## Hard rules (owner's, do not relax)
 
@@ -32,19 +44,18 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
 - Static site on GitHub Pages. Vanilla JS ES modules, no build step, relative URLs. Hebrew RTL with LTR English runs.
 - Portrait first (390x844, 360x740). Laptops show the portrait board centred.
 - Minimum devices (owner, 2026-11-29): current Android phones (Chrome) and iPhone 14 and up; test sizes 360x740, 360x800, 390x844, 412x915, 430x932.
-- Backend: Google Apps Script + Google Sheet (`backend/Code.gs`), URL in `config.js`. Actions register, login, save, board, teacher, reset. Salted SHA-256 PIN, lockouts, roster tab. The whole pupil state is stored as one JSON blob per pupil (`pack()` / `merge()` in `js/state.js`). Being replaced, see `docs/PLAN.md`.
+- Backend: Google Apps Script + Google Sheet (`backend/Code.gs`), URL in `config.js`. Pupil state is one JSON blob per pupil (`pack()` / `merge()` in `js/state.js`). Being replaced by Supabase: `docs/PLAN.md`, `docs/BACKEND.md`.
 - Pages:
   - `index.html` + `js/main.js`: the island game (English), Fraction Bay (math, `js/math.js`, `mdata.js`, `msling.js`, `mui.js`), and the mock exam (`js/mock.js`, `js/xdata.js`).
-  - `run.html` + `js/run.js`: Beach Run, a three.js runner (vendored in `vendor/`). Looks: anime (default) and `?style=lowpoly`. The runner models are Higgsfield GLBs served from the repo (`assets/3d/`, built by `tests/assets_local.py` from `assets/sources.tsv`); the procedural crab Pitzi is the fallback.
+  - `run.html` + `js/run.js`: Beach Run, a three.js runner (vendored in `vendor/`). Models are GLBs in `assets/3d/` (built by `tests/assets_local.py`); the procedural crab Pitzi is the fallback.
   - `trainer.html`: the older quiz trainer.
-  - `worksheet.html` + `js/worksheet.js`: a printable worksheet of an island, light paper. Behind a device switch (`?sheet=1` once, `?sheet=0` to remove); off by default.
+  - `worksheet.html` + `js/worksheet.js`: a printable island worksheet, behind a device switch (`?sheet=1`), off by default.
 - Voice: recorded clips (Higgsfield; English via seed_audio, Hebrew narration via ElevenLabs, preset voice Kaia). Never browser speech for content.
 
 ## Branches and deploy
 
 - Work on `game`. `main` is what Pages serves.
-- Ship: merge `game` into `main`, and keep the real `/exec` URL in `config.js` on `main`. Then wait about a minute for Pages.
-- After each ship, set `PREV_SHIP` in `tests/cache_mix.py` to the new `main` commit: the next ship is checked against what the class then has in its browser cache (old and new files mixed).
+- Ship: merge `game` into `main`, keep the real `/exec` URL in `config.js` on `main`, wait about a minute for Pages. Then set `PREV_SHIP` in `tests/cache_mix.py` to the new `main` commit (the next ship is checked against the class's cached old files mixed with new).
 - Commit messages end with the session's attribution lines.
 
 ## Tests (run before every ship)
@@ -58,9 +69,7 @@ python3 tests/all.py --list     # what is run, with each suite's one-line descri
 New suites are picked up automatically: a file in `tests/` with a `# suite:` (or `// suite:`) line near its top is a
 suite (see `tests/all.py`). Do not add test commands to this file; describe a suite in its own docstring.
 
-Every suite starts its own servers on free ports and stops if it cannot; it never uses a server that is already running (`python3 tests/ports_check.py` proves it). So two runs on one machine do not mix.
-
-Playwright with Chrome. Look at the screenshots (`--shots DIR`), don't only trust green.
+Every suite starts its own servers on free ports and never uses one already running (`tests/ports_check.py`). Playwright with Chrome. Look at the screenshots (`--shots DIR`), don't only trust green.
 
 ## Owner
 

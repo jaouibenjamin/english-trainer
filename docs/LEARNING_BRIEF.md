@@ -23,7 +23,7 @@ From: Benji (owner). Prepared from a read-only review of `main` on 2026-11-29. N
 
 ## 2. Global constraints (apply to every gap)
 
-1. **Read `CLAUDE.md`, `docs/PLAN.md` and `docs/LESSONS.md` first.** Work on branch `game`. Ship = merge into `main`, then update `PREV_SHIP` in `tests/cache_mix.py`. The engineer reviews every change, security included, and the `security` workflow must be green.
+1. **Read `CLAUDE.md`, `docs/PLAN.md` and `docs/LESSONS.md` first.** Work on branch `game`. Ship = merge into `main`, then update `PREV_SHIP` in `tests/cache_mix.py`. The change level in CLAUDE.md decides the review (the security review is required at the sensitive level), and the `security` workflow must be green.
 2. **Two backends are live at once.** The class is on the **Sheet** (`config.js` `API_URL`; `backend/Code.gs` stores the whole `pack()` blob in one cell and **replaces** it on every save). **Supabase** (`mode:'supabase'`) is a trial only, for devices opened with `?new=1`; there is no `everyone:true`. All learning logic must therefore live **client-side in the saved record**. Server rules (points, teacher views) are optional extras for Supabase mode, added as **new** migrations (`0015_…`). Never edit a migration that already ran (LESSONS 16).
 3. **Size budget.** The Sheet refuses a blob over **30,000 chars** (`Code.gs`, `e:'big'`). Supabase `save_progress` refuses over **40,000 chars**. `S.x.seen` alone can hold 400 keys. Every new field must be compact (arrays, not objects with long names) and pruned. Add a test that builds the worst-case record and asserts `JSON.stringify(pack()).length < 24000`, which leaves headroom.
 4. **No progress lost (backward-compatible migration).**
