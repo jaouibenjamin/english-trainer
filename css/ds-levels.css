@@ -1,0 +1,63 @@
+/* The levels at night (docs/UI_AUDIT.md part 2, the designer's direction): one layer over every level type, English
+   (sling, listen, read, bridge) and Fraction Bay's. Loaded by js/main.js only with the new look (?ds=1), when a pupil
+   reaches an island or a level; without the flag it is never fetched and every level is drawn as before. The night
+   pictures themselves come from js/ui.js (BG, SP); this file is the shared HUD and the pieces drawn in CSS. */
+
+/* the stage: the night picture, navy above a shorter one (the bridge: its cliffs at the bottom edge) */
+html.ds #stage:is([data-scr=play],[data-scr=mplay],[data-scr=result]) :is(#bg,#bg .bgl){background-color:#0B1E3F}
+html.ds #stage:is([data-scr=play],[data-scr=result]) #bg .bgl[data-pos=bridge]{background-color:#000D24}   /* the bridge picture's own top colour: no seam where it ends (review of #220) */
+
+/* ---- the HUD, in the shared header's family: the round back at the inline start (the right), the round hint at the
+   inline end, the stars as the hub's chip, the progress as take 4's dots. The small words under the buttons go (each
+   button keeps its name for a screen reader) ---- */
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud{align-items:center;height:48px}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud .mb{min-width:48px}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud .mb small,html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hst small{display:none}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud .mb .rb{width:48px;height:48px;border-radius:50%;border:2px solid var(--wi-text);background:radial-gradient(circle at 35% 30%,#1C3F7A,#0B1E3F 75%);box-shadow:0 3px 0 var(--wi-scrim)}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hud .mb[data-a=hint] .rb{border-color:var(--wi-gold)}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hst{height:48px;justify-content:center}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .hst .stars{margin-top:0;height:36px;border:1px solid var(--wi-line);background:rgba(11,30,63,.85)}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .pips i{width:10px;height:10px;border-width:2px}
+html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv .pips i.c{width:14px;height:14px}
+
+/* ---- listen: glass orbs in place of the white bubbles (the picture stays a background-image, overridden here, so it
+   is never fetched) ---- */
+html.ds #stage[data-scr=play] .lv .bub{background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.7) 0 3%,rgba(255,255,255,.18) 7%,transparent 13%),radial-gradient(circle at 50% 55%,#11506A,#0B2A4A 70%)!important;
+ border-radius:50%;border:2px solid var(--wi-aqua);box-shadow:0 0 18px rgba(46,230,197,.45),inset 0 -6px 14px rgba(0,0,0,.35);color:#fff}
+html.ds #stage[data-scr=play] .lv .bub span{-webkit-text-stroke:1px var(--wi-navy-900);paint-order:stroke fill;text-shadow:0 2px 0 var(--wi-navy-900)}
+html.ds #stage[data-scr=play] .lv .bub em{background:var(--wi-navy-900);color:var(--wi-text);border:1px solid var(--wi-line)}
+html.ds #stage[data-scr=play] .lv .bub.bad::before{background:rgba(229,48,74,.22);box-shadow:inset 0 0 0 3px var(--wi-fix,#E5304A)}
+html.ds #stage[data-scr=play] .lv .bub.ok{box-shadow:0 0 0 4px var(--wi-gold),0 0 26px rgba(255,210,63,.8)}
+
+/* ---- the bridge: the hub's slanted white tiles in place of the wooden planks (the plank pictures overridden, never
+   fetched), a placed one too; the words upright on the slanted tile ---- */
+html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f){background:none!important;color:var(--wi-navy-900);isolation:isolate}
+html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f)::after{content:"";position:absolute;inset:3px 2px;z-index:-1;transform:skewX(-12deg);border-radius:5px;
+ background:linear-gradient(#FFFFFF,#D9E6F7);box-shadow:inset 0 0 0 2px var(--wi-navy-900),0 3px 0 var(--wi-navy-900)}
+html.ds #stage[data-scr=play] .lv .slot.f::after{background:linear-gradient(#FFE58A,#FFC21F)}
+html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f) .capi{stroke:var(--wi-navy-900)}html.ds #stage[data-scr=play] .lv :is(.pl,.slot.f) .punct small{color:var(--wi-navy-900)}   /* the drawn "I" and the full stop's label in the tiles' navy, like every word */
+html.ds #stage[data-scr=play] .lv .slot:not(.f){border-color:rgba(255,255,255,.55);background:rgba(11,30,63,.45)}
+
+/* ---- read: the story on the shared dark glass panel with a gold edge, in place of the parchment ---- */
+html.ds #stage[data-scr=play] .lv .scrollp{background:rgba(17,41,90,.88)!important;border:2px solid var(--wi-gold);border-radius:var(--wi-r-lg);box-shadow:0 4px 0 var(--wi-scrim);
+ padding:var(--wi-s4) var(--wi-s4) var(--wi-s4);color:var(--wi-text)}
+html.ds #stage[data-scr=play] .lv .scrollp :is(h3,.text){color:var(--wi-text)}
+html.ds #stage[data-scr=play] .lv .scrollp .sn.hl{background:rgba(255,210,63,.35)}
+
+/* ---- a ball (a prize) won: the same picture grows in from the middle over gold rays, "כדור חדש!" in a gold plate,
+   then it flies up and away (js/main.js ballWin). Still with reduced motion or calm mode ---- */
+html.ds .bwin{position:absolute;inset:0;z-index:20;display:grid;place-items:center;align-content:center;gap:var(--wi-s3);background:rgba(5,14,34,.72);cursor:pointer;animation:bwin-in .25s ease-out}
+html.ds .bwin__rays{position:absolute;left:50%;top:42%;inline-size:420px;block-size:420px;margin:-210px 0 0 -210px;border-radius:50%;pointer-events:none;
+ background:repeating-conic-gradient(from 0deg,rgba(255,210,63,.42) 0 10deg,transparent 10deg 24deg);-webkit-mask-image:radial-gradient(circle,#000 25%,transparent 68%);mask-image:radial-gradient(circle,#000 25%,transparent 68%);animation:bwin-spin 8s linear infinite}
+html.ds .bwin__ball{position:relative;inline-size:180px;block-size:180px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));animation:bwin-grow .6s cubic-bezier(.3,1.4,.5,1) both}
+html.ds .bwin__plate{position:relative;margin:0;display:flex;flex-direction:column;align-items:center;padding:var(--wi-s2) var(--wi-s4);border:2px solid var(--wi-navy-900);border-radius:var(--wi-r-md);background:linear-gradient(#FFE58A,#FFC21F);color:var(--wi-navy-900);box-shadow:0 4px 0 var(--wi-scrim);font-family:var(--wi-font-ui)}
+html.ds .bwin__plate b{font-size:var(--wi-fs-xl);font-weight:900}
+html.ds .bwin--out{animation:bwin-out .5s ease-in forwards}
+html.ds .bwin--out .bwin__ball{animation:bwin-fly .5s ease-in forwards}
+@keyframes bwin-in{from{opacity:0}}
+@keyframes bwin-grow{from{transform:scale(.2);opacity:0}}
+@keyframes bwin-spin{to{transform:rotate(360deg)}}
+@keyframes bwin-fly{to{transform:translateY(-60vh) scale(.3);opacity:0}}
+@keyframes bwin-out{to{opacity:0}}
+html.ds.calm .bwin,html.ds.calm .bwin *{animation:none!important}
+@media (prefers-reduced-motion:reduce){html.ds .bwin,html.ds .bwin *{animation:none!important}}

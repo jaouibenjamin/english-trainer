@@ -128,6 +128,16 @@ export async function draw(view,c){
   const t=el('span','hub__ct');t.append(el('b',null,'המיקוד להיום'));const s2=el('small');s2.append(ltr(F.count),document.createTextNode(' מילים לחזק'));t.appendChild(s2);
   k.append(el('span','hub__tag','היום'),img(PIC.en,'hub__ci'),t);card.appendChild(k)}
  fit();
+ /* with ?learn=1 (js/review.js, loaded only then and not waited for): the daily review's card takes the focus card's place
+    once it answers, when there are questions today or today's review is done; with too little to review the focus card
+    stays. The number of questions is in the card's text, never a badge */
+ let L=false;try{L=localStorage.getItem('wi_learn')==='1'}catch(e){}
+ if(L&&!card.querySelector('.hub__card--pick'))import('./review.js').then(m=>{const rv=typeof m.card==='function'?m.card():null;
+  if(!rv||!(rv.n>0||rv.done)||!c.live()||!sec.isConnected||card.querySelector('.hub__card--pick'))return;
+  const on=rv.n>0,k=on?btn('hub__card hub__card--rv','review',`החזרה של היום: ${rv.n} שאלות, 5 דקות`):el('div','hub__card hub__card--rv hub__card--none');
+  const t=el('span','hub__ct'),s2=el('small');t.append(el('b',null,on?'החזרה של היום':'אין חזרה היום'));
+  if(on)s2.append(ltr(rv.n),document.createTextNode(' שאלות · 5 דקות'));else s2.textContent='הכול זכור! אפשר לשחק חופשי';t.appendChild(s2);
+  k.append(el('span','hub__tag','היום'),el('span','hub__ri',on?'↻':'✓'),t);card.replaceChildren(k);fit()}).catch(()=>{});
  if(fig.dataset.loop)later(fig,sec);
 }
 
