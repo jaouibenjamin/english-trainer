@@ -8,6 +8,7 @@ import {T,starsFor} from './data.js';
 import {SND} from './audio.js';
 import {view,stage,BG,preload,CORE,setBg,bgMap,ico,spr,rb,btn,stars,num,toast,toastAt,confetti,clearFx,hud,hudReset,HINT_NOTE,SLIP_NOTE} from './ui.js';
 import {fr,expr,eqn,mtext,pizza} from './mui.js';
+import * as UI from './ui.js';   // exports newer than the last ship (heroOnResult), read through the namespace (tests/cache_mix.py)
 import * as msling from './msling.js';
 
 /* ---------- progress ---------- */
@@ -95,6 +96,7 @@ function result(i,type,r,ctx){ctx.setLevel(null);clearFx();hush();
     <div class="row">${btn('nav',ico('retry')+' שוב','cream sm',`data-to="mplay/${i.id}/${type}" data-force="1"`)}${btn('nav','לשלבים','cream sm',`data-to="misland/${i.id}"`)}</div></div>
   </div></section>`;
  if(r.stars>=2){confetti();SND.win()}
+ if(typeof UI.heroOnResult==='function')UI.heroOnResult(view,ctx&&ctx.live||undefined);
  [0,1,2].forEach(n=>{if(n<r.stars)setTimeout(()=>SND.star(n),350+n*330)});
  if(opened.length)setTimeout(()=>SND.unlock(),1500)}
 
