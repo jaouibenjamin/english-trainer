@@ -86,6 +86,13 @@ All in `RV` at the top of `js/review.js`, except the session's length (`REVIEW_M
 - Exam items in the review are the mock's choice questions (pictures, sentences, numbers); the other kinds (word
   order, reading, typing) wait. A word's question has no example sentence yet (the content has none).
 - The end screen shows the star (the mock had the hero; the pupil's own character can come with the motion designer).
+- No start screen: the hub's card opens the first question at once (one tap fewer for a child; the spec had a title
+  and "מתחילים"). Review of #217, S5.
+- The hub draws its focus card first and swaps in the review's card when `js/review.js` answers; with too little to
+  review (fewer than 3 questions) the focus card stays; after today's review the card says "אין חזרה היום".
+- A question that cannot be made (content gone since it was answered) is left out and not counted.
+- A fraction wrong again on its return shows the worked steps ("כך פותרים:").
+- `?hist=0` does not switch the history off while `?learn=1` is on (the review needs it); `?learn=0` first.
 
 ## Open questions (answered by the defaults above; kept for the owner)
 1. **Points:** none in the review for now (docs/LEARNING.md: points change last, only with the owner's yes), or the

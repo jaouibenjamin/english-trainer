@@ -47,8 +47,9 @@
 .rv .fb .t i{font-style:normal;inline-size:28px;block-size:28px;border-radius:50%;display:grid;place-items:center;background:var(--rv-fix);color:#0B1E3F;font-size:16px;flex:none}
 .rv .fb .pair{font-size:18px;font-weight:800}.rv .fb .pair bdi{font-family:var(--rv-en);color:var(--rv-gold)}
 .rv .fb .tip{font-size:16px;color:var(--rv-dim);font-weight:600;unicode-bidi:plaintext}
+.rv .fb .steps{display:flex;flex-direction:column;gap:4px;font-size:16px}.rv .fb .steps b{color:#fff}
 .rv .fb .back{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700}.rv .fb .back i{font-style:normal;color:var(--rv-gold);font-size:18px}
-.rv .ok{align-self:center;padding:6px 18px;border-radius:999px;background:rgba(91,224,143,.15);border:2px solid var(--rv-good);color:var(--rv-good);font-weight:900;font-size:22px}
+.rv .rv-ok{align-self:center;padding:6px 18px;border-radius:999px;background:rgba(91,224,143,.15);border:2px solid var(--rv-good);color:var(--rv-good);font-weight:900;font-size:22px}
 .rv .end{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;block-size:100%}
 .rv .end .pic{inline-size:110px;block-size:110px;margin-top:6px;filter:drop-shadow(0 0 18px rgba(255,210,63,.6))}
 .rv .end .t{font-size:24px}

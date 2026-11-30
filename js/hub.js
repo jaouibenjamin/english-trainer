@@ -122,20 +122,22 @@ export async function draw(view,c){
  hero(fig,info,ghosts);
  if(info&&info.av){const s=info.art&&info.art.replace('/al/av/','/al/avhero/');if(s){const f=img(s,'hub__ti hub__ti--face');f.addEventListener('error',()=>{if(f.src.includes('/al/avhero/'))f.src=info.art},{once:true});tc.querySelector('.hub__ti').replaceWith(f)}}
  /* no character yet: the card invites a choice (the designer, 29.11: nobody is kept from learning, "ממשיכים" stays);
-    otherwise today's focus (the map's "המיקוד להיום"), when there is one; with ?learn=1 the daily review's card in its place
-    (js/review.js, loaded only then): the number of questions in the card's text, never a badge */
- let rv=null;try{if(localStorage.getItem('wi_learn')==='1'){const m=await import('./review.js');if(typeof m.card==='function')rv=m.card()}}catch(e){}
- if(!c.live()||!sec.isConnected)return;
+    otherwise today's focus (the map's "המיקוד להיום"), when there is one */
  if(info&&info.key&&!info.av){const k=btn('hub__card hub__card--pick','avatar');k.append(el('span','hub__tag','חדש'),img(PIC.pitzi,'hub__ci'),el('b',null,'✦ בוחרים דמות'));card.appendChild(k)}
  else if(info&&info.focus&&info.focus.island){const F=info.focus,k=btn('hub__card','island/'+F.island,`המיקוד להיום: ${F.count} מילים לחזק`);
   const t=el('span','hub__ct');t.append(el('b',null,'המיקוד להיום'));const s2=el('small');s2.append(ltr(F.count),document.createTextNode(' מילים לחזק'));t.appendChild(s2);
   k.append(el('span','hub__tag','היום'),img(PIC.en,'hub__ci'),t);card.appendChild(k)}
- if(rv&&card.querySelector('.hub__card:not(.hub__card--pick)'))card.querySelector('.hub__card:not(.hub__card--pick)').remove();
- if(rv&&!card.querySelector('.hub__card--pick')){const on=rv.n>0,k=on?btn('hub__card hub__card--rv','review',`החזרה של היום: ${rv.n} שאלות, 5 דקות`):el('div','hub__card hub__card--rv hub__card--none');
+ fit();
+ /* with ?learn=1 (js/review.js, loaded only then and not waited for): the daily review's card takes the focus card's place
+    once it answers, when there are questions today or today's review is done; with too little to review the focus card
+    stays. The number of questions is in the card's text, never a badge */
+ let L=false;try{L=localStorage.getItem('wi_learn')==='1'}catch(e){}
+ if(L&&!card.querySelector('.hub__card--pick'))import('./review.js').then(m=>{const rv=typeof m.card==='function'?m.card():null;
+  if(!rv||!(rv.n>0||rv.done)||!c.live()||!sec.isConnected||card.querySelector('.hub__card--pick'))return;
+  const on=rv.n>0,k=on?btn('hub__card hub__card--rv','review',`החזרה של היום: ${rv.n} שאלות, 5 דקות`):el('div','hub__card hub__card--rv hub__card--none');
   const t=el('span','hub__ct'),s2=el('small');t.append(el('b',null,on?'החזרה של היום':'אין חזרה היום'));
   if(on)s2.append(ltr(rv.n),document.createTextNode(' שאלות · 5 דקות'));else s2.textContent='הכול זכור! אפשר לשחק חופשי';t.appendChild(s2);
-  k.append(el('span','hub__tag','היום'),el('span','hub__ri',on?'↻':'✓'),t);card.appendChild(k)}
- fit();
+  k.append(el('span','hub__tag','היום'),el('span','hub__ri',on?'↻':'✓'),t);card.replaceChildren(k);fit()}).catch(()=>{});
  if(fig.dataset.loop)later(fig,sec);
 }
 

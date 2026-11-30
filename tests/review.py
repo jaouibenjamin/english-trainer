@@ -24,23 +24,23 @@ WORDS = ['goal', 'a lot of', 'also', 'far', 'kick', 'piano', 'song', 'play']
 REC = {'w': {w: 2 for w in WORDS}, 'st': {w: [3, 1] for w in WORDS}, 'pts': 50, 'm': {'st': {'1-pizza': 3}, 'plays': 1}}
 # the record's history, made in the page so its days are today's (and played today already: no first-of-the-day bonus): every word, two skills and two exam items due
 SEED = """try{if(!sessionStorage.getItem('s')){sessionStorage.setItem('s','1');const r=JSON.parse(%s),t=new Date(),d=Math.round((Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())-Date.UTC(2026,0,1))/864e5);
- r.day=t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate();r.h={v:1,i:{},mx:{}};for(const w of Object.keys(r.w))r.h.i['w:'+w]=[1,d-1,0,1,1,2,1];r.h.i['m:m2i']=[0,d-1,0,0,-1,1,1];r.h.i['m:i2m']=[1,d-1,0,1,1,2,0];
- r.h.i['x:pic:guitar']=[0,d-2,0,0,-1,1,1];r.h.i['x:be:0']=[1,d-1,0,1,1,1,0];localStorage.setItem('aam-unit1-v1',JSON.stringify(r))}}catch(e){}"""
+ r.day=t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate();if(r.h===null)delete r.h;else{r.h={v:1,i:{},mx:{}};for(const w of Object.keys(r.w))r.h.i['w:'+w]=[1,d-1,0,1,1,2,1];r.h.i['m:m2i']=[0,d-1,0,0,-1,1,1];r.h.i['m:i2m']=[1,d-1,0,1,1,2,0];
+ r.h.i['x:pic:guitar']=[0,d-2,0,0,-1,1,1];r.h.i['x:be:0']=[1,d-1,0,1,1,1,0];}localStorage.setItem('aam-unit1-v1',JSON.stringify(r))}}catch(e){}"""
 NS = "(()=>{const h=__game.S().h,o={};for(const [k,e] of Object.entries(h&&h.i||{}))o[k]=e[5];return o})()"
 CARD = "[...document.querySelectorAll('.hub__card')].map(e=>({t:e.textContent,rv:e.classList.contains('hub__card--rv'),none:e.classList.contains('hub__card--none'),kids:e.children.length}))"
 
 
-async def device(b, w, h, errs, learn=True):
-    """a fresh device: the record, a chosen character, then the hub"""
+async def device(b, w, h, errs, learn=True, rec=REC, card=True):
+    """a fresh device: the record, a chosen character (the picker as tests/world.py drives it), then the hub"""
     c, pg = await new_page(b, w, h, errs=errs)
     got = []
     pg.on('request', lambda r: got.append(r.url.split('?')[0].rsplit('/', 1)[-1]))
-    await pg.add_init_script(SEED % json.dumps(json.dumps(REC)))
+    await pg.add_init_script(SEED % json.dumps(json.dumps(rec)))
     await pg.goto(P.BASE + '?ds=1&hub=1' + ('&learn=1' if learn else '') + '#avatar'); await pg.wait_for_selector('.wpick__grid')
-    await pg.click('.wpick__av[data-id=girl-braids]'); await pg.click('.wpick__ok'); await pg.wait_for_selector('.wpick__spin')
-    await pg.click('.wpick__ok'); await pg.wait_for_timeout(500)
+    await pg.click('.wpick__av[data-id=girl-braids]'); await pg.click('.wpick__ok'); await pg.wait_for_function("location.hash!=='#avatar'", timeout=10000)
+    await pg.wait_for_timeout(500)
     await pg.evaluate("location.hash=''"); await pg.wait_for_selector('.hub__tab', timeout=15000)
-    if learn: await pg.wait_for_selector('.hub__card--rv', timeout=10000)
+    if learn and card: await pg.wait_for_selector('.hub__card--rv', timeout=10000)
     await pg.wait_for_timeout(1200)
     return c, pg, got
 
@@ -58,7 +58,10 @@ async def play(pg, tag, wrong):
         if tag and j < 4: await shot(pg, f'{tag}_q{j}')
         await pg.click(f'.rv .opt[data-i="{idx}"]'); await pg.wait_for_timeout(300)
         if tag and bad and not cur['back']: await shot(pg, f'{tag}_wrong{j}')
-        log.append({'k': cur['k'], 'back': cur['back'], 'bad': bad, 'pts': await pg.evaluate('__game.S().pts') - pts})
+        log.append({'k': cur['k'], 'back': cur['back'], 'bad': bad, 'pts': await pg.evaluate('__game.S().pts') - pts, 'steps': await pg.locator('.rv .fb .steps').count()})
+        if j == 2:   # review of #217, B2: an answered mark is as wide as one still to come (no badge style on it)
+            w = await pg.evaluate("[...document.querySelectorAll('.rv .dots i')].map(i=>Math.round(i.getBoundingClientRect().width))")
+            check(f'{tag or "session"}: answered progress marks are as wide as the others, all 10 on the screen', len(set(w)) == 1 and await pg.evaluate("[...document.querySelectorAll('.rv .dots i')].every(i=>{const r=i.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"), w)
         if await pg.locator('.rv [data-rv=next]').count():
             await pg.click('.rv [data-rv=next]')
         await pg.wait_for_timeout(1000)
@@ -119,12 +122,22 @@ async def main():
                 await pg.evaluate("location.hash='review'"); await pg.wait_for_timeout(1500)
                 check(f'[{tag}] once a day: #review goes back to the hub', await pg.locator('.rv').count() == 0)
                 await c.close()
+            # ---- too little to review: the focus card stays (review of #217, S1) ----
+            little = {'w': {'goal': 0}, 'st': {'goal': [2, 2]}, 'pts': 10}
+            c, pg, got = await device(b, 390, 844, errs, rec=dict(little, h=None), card=False)
+            await pg.wait_for_timeout(2500)
+            cards = await pg.evaluate(CARD)
+            check('too little to review (one word): no review card; today\'s focus stays on the hub', cards and not any(x['rv'] for x in cards) and any('המיקוד להיום' in x['t'] for x in cards), cards)
+            await c.close()
             # ---- every answer wrong ----
             c, pg, got = await device(b, 390, 844, errs)
             await pg.click('.hub__card--rv'); await pg.wait_for_selector('.rv .opt', timeout=10000)
             log = await play(pg, None, lambda j, back: True)
             ok = await pg.locator('.rv .end').count() == 1
             big = await pg.evaluate("(document.querySelector('.rv .end .big')||{}).textContent")
+            ms = [x for x in log if x['k'].startswith('m:')]
+            check('every answer wrong: a fraction wrong again on its return shows the worked steps, not on its first answer',
+                  ms and all(x['steps'] == (1 if x['back'] else 0) for x in ms), ms)
             check('every answer wrong: each question comes back once, the session still ends on the end screen ("0 / 10"), no points',
                   ok and big == '0 / 10' and len(log) == 20 and all(x['pts'] == 0 for x in log), [ok, big, len(log)])
             await c.close()
