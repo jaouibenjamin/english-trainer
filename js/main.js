@@ -414,6 +414,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
+ if(/^m?(island|play)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
  if(API&&!S.u&&n!=='teacher')n='login';
  if(!API&&(n==='login'||n==='board'))n='map';
  if(API&&S.u&&n==='login')n='map';

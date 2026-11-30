@@ -225,15 +225,10 @@ html.ds .settings .panel.label{border-width:14px;border-image-width:14px}
 @media (max-height:700px){html.ds .settings.more.signed .panel.label{border-width:9px;border-image-width:9px}html.ds .settings.more.signed .setrow{min-height:44px}html.ds .settings.more.signed,html.ds .settings.more.signed .fill{gap:8px}}
 
 /* ======== Rollout step 3: the level screens (#play/N/type: sling, listen, read, bridge) and the result card ========
-   The painted scenes stay (the slingshot, the bubbles' beach and the bridge cliffs are part of each picture and the
-   levels place things on them), under a night tint. The game pieces (balloons, bubbles, the scroll, bottle notes,
+   The painted scenes are the night versions of the same pictures (js/ui.js BG, docs/UI_AUDIT.md part 2): no tint. The game pieces (balloons, bubbles, the scroll, bottle notes,
    planks) keep their own painted backing and dark ink. Only the chrome around them changes: HUD, sign, tips,
    feedback lines, buttons and the result card. The result card is shared with Fraction Bay. */
 html.ds #stage:is([data-scr=play],[data-scr=result]){background:var(--wi-navy-900);box-shadow:0 0 0 1px var(--wi-navy-700)}
-html.ds #stage:is([data-scr=play],[data-scr=result]) #bg::after{content:"";position:absolute;inset:0;background:#2a4a8c;mix-blend-mode:multiply;opacity:.58;pointer-events:none}
-/* the sling level draws its aiming dots (#4F4A50) on the sky: no evening tint there, so they read as they do today
-   (measured median 2.7:1 untinted, 2.2:1 at .2) */
-html.ds #stage:is([data-scr=play],[data-scr=mplay]):has(.lv.sling) #bg::after{opacity:0}
 html.ds:has(#stage[data-scr=play]),html.ds:has(#stage[data-scr=result]),html.ds:has(#stage[data-scr=play]) body,html.ds:has(#stage[data-scr=result]) body{background:var(--wi-scrim)}
 html.ds:has(#stage[data-scr=play]) #backdrop,html.ds:has(#stage[data-scr=result]) #backdrop{display:none}
 html.ds #stage:is([data-scr=play],[data-scr=result]) :focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
@@ -346,7 +341,6 @@ html.ds #stage[data-scr=mplay]{background:var(--wi-navy-900);box-shadow:0 0 0 1p
 html.ds #stage[data-scr=math] #bg .bgl{background-image:url(../assets/al/bg/sea-details.hf_20261125_075052_17486f52-96ee-4372-9033-9dd45cfa5736.webp)!important;background-size:cover;background-position:center;background-color:var(--wi-navy-900)}
 html.ds #stage[data-scr=misland] #bg .bgl{background-image:url(../assets/al/bg/math.hf_20261124_204751_6e57a9de-39a3-4daf-9575-b6c82d806521.webp)!important;background-size:cover;background-position:center;background-color:var(--wi-navy-900);opacity:.3}
 html.ds #stage[data-scr=misland] #bg .bgl:not(.on){opacity:0}
-html.ds #stage[data-scr=mplay] #bg::after{content:"";position:absolute;inset:0;background:#2a4a8c;mix-blend-mode:multiply;opacity:.58;pointer-events:none}
 html.ds:has(#stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay])),html.ds:has(#stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay])) body{background:var(--wi-scrim)}
 html.ds:has(#stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay])) #backdrop{display:none}
 html.ds #stage:is([data-scr=math],[data-scr=misland],[data-scr=mplay]) :focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
@@ -415,11 +409,9 @@ html.ds #view .loader .loader__more{min-block-size:1.3em;line-height:1.3;color:v
 html.ds.calm #view .loader img{animation:none}
 @media (prefers-reduced-motion:reduce){html.ds #view .loader img{animation:none}}
 
-/* ---- the slingshot at dusk (docs/UI_AUDIT.md step 3, row 5): the same beach at sunset, a CSS tint and no new art. The
+/* ---- the slingshot at night (docs/UI_AUDIT.md step 3, row 5; the night beach of js/ui.js BG since part 2). The
    aim dots turn cream with a dark ring under it (js/sling.js, js/msling.js), so they keep reading on the darker sky.
    The question sign as a glossy gold-edged plate, the tips as gold-edged plates. Behind ?ds=1 only. ---- */
-html.ds #stage:is([data-scr=play],[data-scr=mplay]):has(.lv.sling) #bg::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:1;mix-blend-mode:multiply;
- background:linear-gradient(180deg,rgba(40,28,96,.66) 0%,rgba(96,52,124,.5) 34%,rgba(214,104,96,.32) 66%,rgba(255,160,88,.2) 100%)}
 html.ds:has(#stage[data-scr=mplay]),html.ds:has(#stage[data-scr=mplay]) body{background:var(--wi-scrim)}
 html.ds #stage:is([data-scr=play],[data-scr=mplay]) .lv.sling .sign.prompt{border:2px solid var(--wi-gold);border-image:none;border-radius:var(--wi-r-lg);
  background:linear-gradient(180deg,rgba(32,64,122,.96),rgba(11,30,63,.96) 55%);box-shadow:0 4px 0 var(--wi-scrim),inset 0 1px 0 rgba(255,255,255,.22)}
