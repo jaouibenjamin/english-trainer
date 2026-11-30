@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="he" dir="rtl" class="ds">
+<head>
+<meta charset="utf-8">
+<!-- MOCK ONLY (owner's notes on hub.html, 2026-11-29): the character on its own stage, the destinations in a dock below it
+     (no overlap), tabs from the right: לוח, דמויות, בית, אוסף, הגדרות, with illustrated icons (docs/mock/hub2/). Not linked from the game. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>שרטוט: הבית, מניפה מחוברת לסרגל</title>
+<link rel="stylesheet" href="../../css/ds.css">
+<link rel="stylesheet" href="mock-frames.css">
+<style>
+.h2{position:relative;overflow:hidden;background:#050E22}
+.stage{position:absolute;inset:0 0 auto 0;block-size:60%;overflow:hidden}.stage .blur{position:absolute;inset:-20px;inline-size:calc(100% + 40px);block-size:calc(100% + 40px);object-fit:cover;filter:blur(14px) brightness(.7)}
+.stage video{position:absolute;top:4%;left:50%;block-size:104%;inline-size:auto;transform:translateX(-50%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.stage::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(5,14,34,.55),transparent 18%,transparent 68%,#050E22 100%)}
+.name{position:absolute;z-index:2;bottom:22px;inset-inline-start:12px;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:rgba(5,14,34,.75);border:1px solid rgba(46,230,197,.5);font-weight:800;font-size:14px}
+.name img{inline-size:28px;block-size:28px}
+.strip{position:absolute;z-index:3;inset:0 0 auto 0;display:flex;align-items:center;gap:6px;padding:8px 10px}
+.lvl{min-block-size:36px;padding:0 10px;display:inline-flex;align-items:center;border-radius:12px;background:#FFD23F;color:#0B1E3F;font-weight:800;font-size:var(--wi-fs-sm)}
+.en{flex:1;display:flex;align-items:center;gap:6px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line)}
+.en img{inline-size:22px}.bar3{flex:1;block-size:10px;border-radius:5px;background:var(--wi-navy-700);overflow:hidden}.bar3 i{display:block;inline-size:30%;block-size:100%;background:#2EE6C5}
+.chipx{display:inline-flex;align-items:center;gap:4px;min-block-size:36px;padding:0 10px;border-radius:999px;background:rgba(11,30,63,.8);border:1px solid var(--wi-line);font:700 var(--wi-fs-sm) var(--wi-font-en)}
+.chipx img{inline-size:22px}
+.dock{position:absolute;inset-inline:0;top:57%;bottom:86px;display:flex;flex-direction:column;gap:10px;padding:0 12px}
+.go{flex:none;min-block-size:54px;border-radius:18px;border:0;background:#FFD23F;color:#0B1E3F;font:800 18px var(--wi-font-ui);box-shadow:inset 0 -4px 0 #E8B91F,0 4px 0 #050E22,0 0 22px rgba(255,210,63,.35);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:inset 0 -4px 0 #E8B91F,0 4px 0 #050E22,0 0 36px rgba(255,210,63,.6)}}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px}
+.card{position:relative;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:18px;background:linear-gradient(160deg,rgba(17,41,90,.95),rgba(8,22,48,.95));border:1.5px solid rgba(92,138,198,.55);overflow:hidden;color:var(--wi-text);text-align:start;font:inherit}
+.card img{inline-size:56px;block-size:56px;object-fit:contain;flex:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.card span{flex:1;min-inline-size:0}
+.card b{display:block;font-size:16px}.card small{display:block;font-size:12px;color:var(--wi-text-dim)}
+.card .pb{display:block;block-size:6px;border-radius:3px;background:#0B1E3F;margin-top:4px;overflow:hidden}.card .pb i{display:block;block-size:100%;background:#2EE6C5}
+.card.cur{border-color:#FFD23F;box-shadow:0 0 0 1px #FFD23F,0 0 18px rgba(255,210,63,.35)}
+.tab5{position:absolute;z-index:3;inset-inline:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-around;padding:0 4px 8px;background:#050E22;border-top:1px solid var(--wi-line)}
+.tab5 .t{flex:1;display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:700;color:var(--wi-text-dim)}
+.tab5 .t img{inline-size:46px;block-size:46px;margin-top:-12px}
+.tab5 .t.on{color:#FFD23F}
+.tab5 .t.on img{inline-size:64px;block-size:64px;margin-top:-28px;animation:bob 2.2s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(255,210,63,.55))}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-3deg)}}
+@media (prefers-reduced-motion:reduce){.go,.tab5 .t.on img{animation:none}}
+</style>
+<style>
+.h3{position:relative;overflow:hidden;background:#050E22}
+.h3 .bd{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:50% 40%}
+.h3 .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(5,14,34,.6),transparent 14%,transparent 62%,rgba(5,14,34,.85) 82%,#050E22),radial-gradient(40% 30% at 50% 48%,rgba(46,230,197,.18),transparent 70%)}
+.rail{position:absolute;z-index:2;top:16%;display:flex;flex-direction:column;gap:14px}
+.rail.r{inset-inline-start:8px}.rail.l{inset-inline-end:8px}
+.med{display:flex;flex-direction:column;align-items:center;gap:2px;inline-size:76px;background:none;border:0;padding:0;color:var(--wi-text);font:inherit}
+.med .c{position:relative;inline-size:68px;block-size:68px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#1C3F7A,#0B1E3F 70%);border:2.5px solid rgba(92,138,198,.8);box-shadow:0 4px 0 #050E22,0 0 14px rgba(46,230,197,.25)}
+.med .c img{inline-size:58px;block-size:58px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.med b{font-size:13px;line-height:1.1;padding:1px 8px;border-radius:999px;background:rgba(5,14,34,.82)}
+.med small{font-size:10px;color:var(--wi-text-dim);background:rgba(5,14,34,.82);padding:0 6px;border-radius:999px}
+.med.cur .c{border-color:#FFD23F;box-shadow:0 4px 0 #050E22,0 0 18px rgba(255,210,63,.6);animation:glowp 2.2s ease-in-out infinite}
+.med.cur b{background:#FFD23F;color:#0B1E3F}
+.med .ring{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#2EE6C5 0 50%,rgba(255,255,255,.12) 50% 100%);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%)}
+@keyframes glowp{50%{box-shadow:0 4px 0 #050E22,0 0 28px rgba(255,210,63,.9)}}
+.h3 .go3{position:absolute;z-index:3;inset-inline:22px;bottom:92px;min-block-size:56px;border-radius:18px;border:0;background:#FFD23F;color:#0B1E3F;font:800 18px var(--wi-font-ui);box-shadow:inset 0 -4px 0 #E8B91F,0 4px 0 #050E22,0 0 22px rgba(255,210,63,.4);animation:pulse 2.4s ease-in-out infinite}
+.h3 .tab5{background:linear-gradient(rgba(5,14,34,.0),rgba(5,14,34,.92) 30%);border-top:0}
+@media (prefers-reduced-motion:reduce){.med.cur .c,.h3 .go3{animation:none}}
+</style>
+<style>
+.h4{position:relative;overflow:hidden;background:#050E22;--sk:-12deg}
+.h4 .bd{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:50% 34%}
+.h4 .ghost{position:absolute;top:7%;block-size:34%;opacity:.28;mix-blend-mode:screen;filter:saturate(.6) blur(.4px);-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent)}
+.h4 .ghost.a{left:-14%}.h4 .ghost.b{right:-14%}
+.h4 .streak{position:absolute;inset:-20%;pointer-events:none;background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(46,230,197,.10) 46px 50px,transparent 50px 120px),repeating-linear-gradient(115deg,transparent 0 90px,rgba(255,210,63,.10) 90px 93px,transparent 93px 210px);animation:streak 6s linear infinite}
+@keyframes streak{to{transform:translate(-120px,60px)}}
+.h4 .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(5,14,34,.65),transparent 13%,transparent 55%,rgba(5,14,34,.7) 72%,rgba(5,14,34,.95))}
+.ol{font-family:var(--wi-font-ui);font-weight:900;color:#fff;-webkit-text-stroke:1.5px #0B1E3F;paint-order:stroke fill;text-shadow:0 2px 0 #0B1E3F,0 0 10px rgba(0,0,0,.5)}
+.mission{position:absolute;z-index:3;top:58px;inset-inline-start:10px;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:10px;background:linear-gradient(90deg,#FFF7DA,#FFE08A);border:2px solid #0B1E3F;box-shadow:0 3px 0 #0B1E3F;color:#0B1E3F;transform:skewX(var(--sk))}
+.mission>*{transform:skewX(calc(var(--sk) * -1))}
+.mission img{inline-size:40px;block-size:40px;border-radius:8px;object-fit:cover;object-position:50% 20%}
+.mission b{display:block;font-size:14px;font-weight:900}.mission small{font-size:11px;font-weight:700}
+.mission .tag{position:absolute;top:-12px;inset-inline-start:8px;font-size:10px;font-weight:800;background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px}
+.side{position:absolute;z-index:3;top:120px;inset-inline-end:6px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.side button{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;min-inline-size:56px;min-block-size:56px;font:inherit;position:relative}
+.side img{inline-size:46px;block-size:46px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.side span{font-size:12px}
+.dot{position:absolute;top:-4px;inset-inline-end:2px;min-inline-size:20px;block-size:20px;padding:0 5px;border-radius:10px;background:#E5304A;color:#fff;font:800 12px/20px var(--wi-font-en);border:2px solid #fff;text-align:center}
+.big{position:absolute;z-index:3;inset-inline:6px;bottom:96px;block-size:120px;display:flex;gap:4px}
+.ban{position:relative;flex:1;overflow:hidden;border:0;padding:0;border-radius:6px;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%);background:linear-gradient(150deg,#16407D,#0B1E3F);box-shadow:inset 0 0 0 3px #fff}
+.ban.en{background:linear-gradient(150deg,#1A6B7A,#0B1E3F)}
+.ban .art{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:78% 30%}
+.ban.ma .art{object-position:8% 30%}.ban.en .pr{inset-block-start:auto;inset-block-end:46px;inset-inline-end:12%}.ban.ma .ol{inset-inline-end:auto;inset-inline-start:10%}.ban.ma .pr{inset-inline-end:auto;inset-inline-start:12%;inset-block-start:auto;inset-block-end:46px}
+.ban .isl{position:absolute;inset-block-end:-10px;inset-inline-start:2px;inline-size:92px}
+.ban .kid{position:absolute;inset-block-end:0;inset-inline-end:8%;block-size:112%;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.ban .ol{position:absolute;inset-block-end:8px;inset-inline-end:14%;font-size:30px;transform:rotate(-4deg)}
+.ban .pr{position:absolute;inset-block-start:8px;inset-inline-end:16%;font:800 12px var(--wi-font-en);color:#0B1E3F;background:#FFD23F;border-radius:999px;padding:1px 8px}
+.goc{position:absolute;z-index:4;left:50%;bottom:176px;transform:translateX(-50%);inline-size:82px;block-size:82px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFD23F 45%,#E8A91F);box-shadow:0 4px 0 #0B1E3F,0 0 26px rgba(255,210,63,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1E3F;font:900 15px var(--wi-font-ui);animation:pulse4 2s ease-in-out infinite}
+.goc i{font-style:normal;font-size:26px;line-height:1}
+@keyframes pulse4{50%{transform:translateX(-50%) scale(1.06);box-shadow:0 4px 0 #0B1E3F,0 0 40px rgba(255,210,63,1)}}
+.tabs4{position:absolute;z-index:3;inset-inline:4px;bottom:8px;block-size:82px;display:flex;align-items:flex-end;gap:3px}
+.tb{position:relative;flex:1;block-size:62px;border:0;padding:0;background:linear-gradient(#FFFFFF,#D9E6F7);transform:skewX(var(--sk));border-radius:5px;box-shadow:0 3px 0 #0B1E3F,inset 0 0 0 2px #0B1E3F;overflow:visible}
+.tb>*{transform:skewX(calc(var(--sk) * -1))}
+.tb img{position:absolute;inset-inline:0;margin:auto;bottom:22px;inline-size:52px;block-size:52px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.tb img.face{inline-size:46px;block-size:46px;border-radius:8px;object-fit:cover;object-position:50% 18%;bottom:20px;border:2px solid #0B1E3F}
+.tb .ol{position:absolute;inset-inline:0;bottom:3px;font-size:14px;text-align:center}
+.tb.home{flex:1.35;block-size:78px;background:linear-gradient(#FFE58A,#FFC21F);box-shadow:0 3px 0 #0B1E3F,inset 0 0 0 3px #0B1E3F,0 0 18px rgba(255,210,63,.6)}
+.tb.home img{inline-size:66px;block-size:66px;bottom:24px;animation:bob 2.2s ease-in-out infinite}
+.tb.home .ol{font-size:17px}
+@media (prefers-reduced-motion:reduce){.h4 .streak,.goc,.tb.home img{animation:none}}
+</style>
+<style>
+/* take 5: four subjects. Row 1 (English, Math) as take 4 but raised; row 2 (Science, Language) compact and locked. */
+.h4 .big{bottom:172px;block-size:116px}
+.big2{position:absolute;z-index:3;inset-inline:10px;bottom:98px;block-size:70px;display:flex;gap:4px}
+.h4 .goc{bottom:246px}
+.ban.sc{background:linear-gradient(150deg,#1D3F7A,#0B1E3F)}.ban.la{background:linear-gradient(150deg,#3B2A78,#0B1E3F)}
+.ban.sc .art{object-position:100% 26%}.ban.la .art{object-position:0% 26%}
+.ban.soon .art{filter:saturate(.75) brightness(.86)}
+.ban.soon::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 45%,transparent 60%);transform:translateX(-120%);animation:sheen 4.5s ease-in-out infinite}
+@keyframes sheen{60%,100%{transform:translateX(120%)}}
+.big2 .ol{font-size:22px;inset-block-end:6px}
+.ban.sc .ol{inset-inline-end:16%}.ban.la .ol{inset-inline-end:auto;inset-inline-start:16%}
+.chip{position:absolute;inset-block-start:6px;font:800 11px var(--wi-font-ui);color:#0B1E3F;background:linear-gradient(#FFE58A,#FFD23F);border:2px solid #0B1E3F;border-radius:999px;padding:0 8px 0 6px;display:flex;align-items:center;gap:3px;box-shadow:0 2px 0 #0B1E3F}
+.chip::before{content:"";inline-size:9px;block-size:10px;background:#0B1E3F;border-radius:2px 2px 3px 3px;-webkit-mask:radial-gradient(circle at 50% 30%,transparent 2px,#000 2.5px);mask:radial-gradient(circle at 50% 30%,transparent 2px,#000 2.5px)}
+.ban.sc .chip{inset-inline-end:18%}.ban.la .chip{inset-inline-start:18%}
+@media (prefers-reduced-motion:reduce){.ban.soon::after{animation:none}}
+</style>
+<style>
+/* take 6: one row, a fan. English and Math wide in the middle; Science and Language as narrow slanted slices at the edges */
+.fan{position:absolute;z-index:3;inset-inline:4px;bottom:98px;block-size:122px;display:flex;align-items:flex-end;gap:2px}
+.fan .ban{block-size:100%}
+.fan .en,.fan .ma{flex:1}
+.fan .soon{flex:0 0 23%;block-size:98px;clip-path:polygon(28% 0,100% 0,72% 100%,0 100%)}
+.fan .ban.en,.fan .ban.ma{clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)}
+.fan .ban.en{margin-inline-start:-6%}.fan .ban.ma{margin-inline-end:-6%}
+.fan .sc .art{object-position:100% 20%}.fan .la .art{object-position:0% 20%}
+.fan .soon .ol{font-size:14px;inset-block-end:6px;inset-inline:0;text-align:center;transform:none;padding-inline:14% 26%}
+.fan .la .ol{padding-inline:26% 14%}
+.fan .soon .chip{inset-block-start:8px;inset-inline:auto;left:50%;transform:translateX(-50%);font-size:0;padding:3px 5px;gap:0}
+.fan .soon .chip::before{inline-size:10px;block-size:11px}
+.fan.tilt .sc{transform:rotate(6deg) translateY(4px);transform-origin:0% 100%}
+.fan.tilt .la{transform:rotate(-6deg) translateY(4px);transform-origin:100% 100%}
+.h4 .goc{bottom:178px}
+.fan .ban.en .pr{inset-inline-end:18%}.fan .ban.ma .pr{inset-inline-start:18%}
+.fan .ban.en .ol{inset-inline-end:16%}.fan .ban.ma .ol{inset-inline-start:14%}
+</style>
+<style>
+/* take 9: the straight fan joined to the tab bar, no gap */
+.fan.joined{bottom:68px;z-index:2}
+.fan.joined .ban{box-shadow:inset 0 0 0 3px #fff}
+.fan.joined .ban .ol{inset-block-end:34px}.fan.joined .ban.en .pr,.fan.joined .ban.ma .pr{inset-block-end:76px}.fan.joined .soon .ol{inset-block-end:30px}
+.tabs4{z-index:4}
+.h4 .goc{bottom:178px}
+.joined~.goc,.tucked~.goc{bottom:160px}
+.pocket{position:absolute;z-index:3;inset-inline:0;bottom:0;block-size:84px;background:linear-gradient(#11295A,#050E22);border-top:3px solid #FFD23F;box-shadow:0 -2px 0 #0B1E3F,0 -10px 22px rgba(255,210,63,.35);border-radius:14px 14px 0 0}
+.fan.tucked{bottom:60px;z-index:2;block-size:134px}
+.fan.tucked .soon{block-size:108px}
+.fan.tucked .ban .ol{inset-block-end:30px}.fan.tucked .ban.en .pr,.fan.tucked .ban.ma .pr{inset-block-end:70px}
+.fan.tucked .soon .ol{inset-block-end:30px}
+</style>
+</head>
+<body class="wi-root">
+<p class="note">שרטוט 9 (בני, 2026-11-30): המניפה הישרה מחוברת לסרגל בלי רווח. מחוברת: הכרטיסים יושבים על הטאבים, "בית" ננעץ ביניהם. בכיס: הכרטיסים נכנסים מאחורי הסרגל עם שפה זהובה.</p>
+<div class="wall">
+<section class="frame" style="--w:390px;--h:844px"><p class="cap">מחוברת לסרגל · 390×844</p><div class="scr h4">
+<video class="bd" src="../../assets/al/hero/girl-braids-loop.hf_20261129_111912_b5a0bcdb-48e7-4f12-8682-3fdf6a9ab0e1.mp4" poster="../../assets/al/hero/girl-braids.hf_20261129_110430_21186e33-9231-469c-8384-32694b827026.webp" autoplay muted loop playsinline></video>
+<img class="ghost a" src="../../assets/al/hero/fox.hf_20261129_111348_bed02153-8225-47f7-a35d-ce68728be89d.webp" alt=""><img class="ghost b" src="../../assets/al/hero/boy-blond.hf_20261129_111349_2bcbdbf3-08b6-4d32-a94a-c8eb0e5c86bf.webp" alt="">
+<div class="streak"></div><div class="shade"></div>
+<div class="strip"><span class="lvl">רמה 2</span><span class="en"><img src="../../assets/al/ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp" alt=""><span class="bar3"><i></i></span></span><span class="chipx"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">42</span></div>
+<div class="mission"><span class="tag">היום</span><img src="../../assets/al/map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp" alt=""><span><b>משימת היום</b><small>2 מתוך 3</small></span></div>
+<div class="fan joined">
+<button class="ban sc soon" type="button" aria-disabled="true"><img class="art" src="../../assets/al/hub/ban-science.hf_20261129_215633_0870adce-6f57-4f37-9003-ed24d2a2fdaa.webp" alt=""><span class="chip">בקרוב</span><span class="ol">מדעים</span></button>
+<button class="ban en" type="button"><img class="art" src="hub2/ban-en.webp" alt=""><span class="pr">4/8</span><span class="ol">אנגלית</span></button>
+<button class="ban ma" type="button"><img class="art" src="hub2/ban-math.webp" alt=""><span class="pr">שברים</span><span class="ol">חשבון</span></button>
+<button class="ban la soon" type="button" aria-disabled="true"><img class="art" src="../../assets/al/hub/ban-language.hf_20261129_215632_e997badf-a3c9-4cf3-b847-14349ae3c1e4.webp" alt=""><span class="chip">בקרוב</span><span class="ol">שפה</span></button>
+</div>
+<button class="goc" type="button"><i>▶</i>ממשיכים</button>
+<nav class="tabs4">
+<button class="tb" type="button"><img src="hub2/tab-board.webp" alt=""><span class="ol">לוח</span><span class="dot">3</span></button>
+<button class="tb" type="button"><img class="face" src="../../assets/al/avhero/girl-ponytail.hf_20261126_094856_de233fce-7705-4778-a070-78ff841da4d7.webp" alt=""><span class="ol">דמויות</span></button>
+<button class="tb home" type="button"><img src="hub2/tab-home.webp" alt=""><span class="ol">בית</span></button>
+<button class="tb" type="button"><img src="hub2/tab-collection.webp" alt=""><span class="ol">אוסף</span></button>
+<button class="tb" type="button"><img src="hub2/tab-settings.webp" alt=""><span class="ol">הגדרות</span></button>
+</nav>
+</div></section>
+<section class="frame" style="--w:390px;--h:844px"><p class="cap">בכיס · 390×844</p><div class="scr h4">
+<video class="bd" src="../../assets/al/hero/girl-braids-loop.hf_20261129_111912_b5a0bcdb-48e7-4f12-8682-3fdf6a9ab0e1.mp4" poster="../../assets/al/hero/girl-braids.hf_20261129_110430_21186e33-9231-469c-8384-32694b827026.webp" autoplay muted loop playsinline></video>
+<img class="ghost a" src="../../assets/al/hero/fox.hf_20261129_111348_bed02153-8225-47f7-a35d-ce68728be89d.webp" alt=""><img class="ghost b" src="../../assets/al/hero/boy-blond.hf_20261129_111349_2bcbdbf3-08b6-4d32-a94a-c8eb0e5c86bf.webp" alt="">
+<div class="streak"></div><div class="shade"></div>
+<div class="strip"><span class="lvl">רמה 2</span><span class="en"><img src="../../assets/al/ui/bolt.hf_20261124_204753_81064ec7-491c-4adf-a877-ca6732370d26.webp" alt=""><span class="bar3"><i></i></span></span><span class="chipx"><img src="../../assets/al/ui/star.hf_20261124_204752_16b19e69-f69a-402a-afa5-c5d057da9e7b.webp" alt="">42</span></div>
+<div class="mission"><span class="tag">היום</span><img src="../../assets/al/map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-74965b1b6486.webp" alt=""><span><b>משימת היום</b><small>2 מתוך 3</small></span></div>
+<div class="pocket"></div>
+<div class="fan tucked">
+<button class="ban sc soon" type="button" aria-disabled="true"><img class="art" src="../../assets/al/hub/ban-science.hf_20261129_215633_0870adce-6f57-4f37-9003-ed24d2a2fdaa.webp" alt=""><span class="chip">בקרוב</span><span class="ol">מדעים</span></button>
+<button class="ban en" type="button"><img class="art" src="hub2/ban-en.webp" alt=""><span class="pr">4/8</span><span class="ol">אנגלית</span></button>
+<button class="ban ma" type="button"><img class="art" src="hub2/ban-math.webp" alt=""><span class="pr">שברים</span><span class="ol">חשבון</span></button>
+<button class="ban la soon" type="button" aria-disabled="true"><img class="art" src="../../assets/al/hub/ban-language.hf_20261129_215632_e997badf-a3c9-4cf3-b847-14349ae3c1e4.webp" alt=""><span class="chip">בקרוב</span><span class="ol">שפה</span></button>
+</div>
+<button class="goc" type="button"><i>▶</i>ממשיכים</button>
+<nav class="tabs4">
+<button class="tb" type="button"><img src="hub2/tab-board.webp" alt=""><span class="ol">לוח</span><span class="dot">3</span></button>
+<button class="tb" type="button"><img class="face" src="../../assets/al/avhero/girl-ponytail.hf_20261126_094856_de233fce-7705-4778-a070-78ff841da4d7.webp" alt=""><span class="ol">דמויות</span></button>
+<button class="tb home" type="button"><img src="hub2/tab-home.webp" alt=""><span class="ol">בית</span></button>
+<button class="tb" type="button"><img src="hub2/tab-collection.webp" alt=""><span class="ol">אוסף</span></button>
+<button class="tb" type="button"><img src="hub2/tab-settings.webp" alt=""><span class="ol">הגדרות</span></button>
+</nav>
+</div></section>
+</div>
+</body>
+</html>
