@@ -1116,6 +1116,13 @@ def test_insights(db):
     v, err = db.rpc(T, 'teacher_remove_pupil', dict(p_pupil=P['gone']))
     check('teacher 3 removes a pupil', err is None, err)
     check('the removed pupil is gone from her insights', all(r['pupil_id'] != P['gone'] for r in ins(T)[0]))
+    # its answers were written straight into the tables (no ledger): take the whole class away, so the later checks of
+    # the ledgers against pupil_totals (test_load) see only pupils made through the API
+    ids = ', '.join(f"'{p}'" for p in P.values())
+    db.admin(f"""delete from public.pupils where id in ({ids});
+                 delete from public.classes where id in ('{C3}', '{LB}') or id in (select limbo_id from private.limbo where class_id = '{C3}');
+                 delete from auth.users where id = '{T3}';""")
+    eq('the insights class is gone again', db.one(f"select count(*) from public.pupils where id in ({ids})"), '0')
 
 
 def main():
