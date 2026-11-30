@@ -34,8 +34,11 @@ KB = 1024
 BUDGET_ON = {'requests': 64, 'bytes': 860 * KB, 'usable_s': 21.0}
 # the next screen's art, fetched on purpose from the map once the map is in (the island path's backdrop and its stones,
 # client engineer 1's #74): not part of what the map needs, so counted apart with a small cap of its own
-PATH_ART = re.compile(r'assets/al/(bg/english\.|ui/stone-)')
-PATH_CAP = {'requests': 4, 'bytes': 160 * KB}   # 160, not 110: bg/english kept at its full 752 px (sharp on 2x/3x phones, 125 KB), decided by the lead
+PATH_ART = re.compile(r'assets/al/(bg/english\.|ui/stone-|path/island-english\.)')
+PATH_CAP = {'requests': 3, 'bytes': 160 * KB}   # the island diorama (docs/PATH_WALK.md, 142 KB at 540 x 965) replaced bg/english on the path
+# the path's own code (js/islandpath.js), fetched with its art so the island opens on its path at once: code, counted apart
+PATH_CODE = re.compile(r'js/(islandpath|worldpath)\.js')
+CODE_CAP = {'requests': 2, 'bytes': 24 * KB}
 # with the flag off: the live class's numbers on game (aaeb727, 25.11.2026): 88 requests, 1,913 KB. The ceiling has about
 # 2% of room on purpose (1,950 KB), so an ordinary fix in a shared file does not fail it; it is raised on purpose, with a
 # note here, by each live change that adds weight. Requests: not one more.
@@ -144,13 +147,16 @@ async def budget(b):
     """what the map needs: every request but the deliberate next-screen prefetch (PATH_ART), which has its own cap"""
     for ds in (True, False):
         r = await N.measure(b, 'index.html#map', "()=>!!document.querySelector('.scr.map .isl')", ds, throttle=False)
-        own = [x for x in r['all'] if not PATH_ART.search(x['file'])]
+        own = [x for x in r['all'] if not PATH_ART.search(x['file']) and not PATH_CODE.search(x['file'])]
         pre = [x for x in r['all'] if PATH_ART.search(x['file'])]
+        code = [x for x in r['all'] if PATH_CODE.search(x['file'])]
         n, kb = len(own), sum(x['bytes'] for x in own)
         if ds:
             check(f'flag on, the map\'s own first load: {n} requests (budget {BUDGET_ON["requests"]}), {kb // KB} KB (budget {BUDGET_ON["bytes"] // KB})', n <= BUDGET_ON['requests'] and kb <= BUDGET_ON['bytes'], own[:5])
             pk = sum(x['bytes'] for x in pre)
             check(f'flag on, the next screen\'s art fetched ahead from the map: {len(pre)} requests (cap {PATH_CAP["requests"]}), {pk // KB} KB (cap {PATH_CAP["bytes"] // KB})', len(pre) <= PATH_CAP['requests'] and pk <= PATH_CAP['bytes'], pre)
+            ck = sum(x['bytes'] for x in code)
+            check(f'flag on, the island path\'s code fetched ahead with its art: {len(code)} requests (cap {CODE_CAP["requests"]}), {ck // KB} KB (cap {CODE_CAP["bytes"] // KB})', len(code) <= CODE_CAP['requests'] and ck <= CODE_CAP['bytes'], code)
         else:
             check(f'flag off, map first load: {n} requests (ceiling {CEIL_OFF["requests"]}), {kb // KB} KB (ceiling {CEIL_OFF["bytes"] // KB}): not heavier than the live game', n <= CEIL_OFF['requests'] and kb <= CEIL_OFF['bytes'] and not pre, (own[:5], pre))
     r = await N.measure(b, 'index.html#math', "()=>!!document.querySelector('.scr.mmap .isl')", True, throttle=False)

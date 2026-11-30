@@ -80,3 +80,19 @@ diorama too, at the same stone points.
 - The Fraction Bay island's props are fraction-themed (a fraction wheel, an abacus, glowing cubes and pyramids);
   nothing has digits.
 - Clip and still sizes at ship size: dioramas 142 and 146 KB, clips about 8 MB in total for all 30.
+
+## As built (client engineer 2, 2026-11-29)
+
+- English islands only for now. Fraction Bay has no path screen yet (its islands are js/math.js screens), so its 12
+  clips and its diorama wait for one; the art list already names the diorama (`path/island-math`).
+- On the diorama the level stones are drawn at the stone points above, not at `PATHS` (those are the old backdrop's,
+  and do not match the diorama's platforms). An island with n levels uses the first n points, so English island 6 has
+  stones 1 and 2. The labels alternate sides, because the stones climb close together, and a label that would cross
+  the screen's edge wraps narrower.
+- The path's code moved to `js/islandpath.js`, which the map does not load (the flag-on map's weight budget). The map
+  fetches it after its own pictures, together with the diorama and the stone pictures, so the island opens on its path
+  at once. The clips' paths live in that module, not in `js/world_art.js`, which the map does load.
+- A leg's clip plays only for a move of exactly one stone since the last visit. A longer move, a character without
+  clips, data saving, a 2g or 3g link, a clip that has not started within 1.5 s or that fails all give the hop. Calm
+  or reduced motion: neither, the character is simply on its stone. While the clip plays, the stones, their labels and
+  the dotted line step aside; a tap on the clip skips to its end, and leaving the screen tears the video down.
