@@ -12,7 +12,9 @@ import * as UI from './ui.js';
 import * as sling from './sling.js';
 import * as C from './content.js';
 
-export async function cplay(id,x){x.loader();let L=null;
+export async function cplay(id,x){x.loader();
+ if(document.documentElement.classList.contains('ds')&&!document.querySelector('link[href="css/ds-levels.css"]')){const k=document.createElement('link');k.rel='stylesheet';k.href='css/ds-levels.css';document.head.appendChild(k)}   // the levels at night, as js/main.js does for an island's levels
+ let L=null;
  try{const m=(await C.released()).find(r=>r.id===id);L=m&&await C.level(m)}catch(e){}
  if(!x.live())return;if(!L||!C.playable(L))return x.go('');
  x.setV({name:'play'});stage.dataset.scr='play';setBg('sling1','bottom');hudReset();   // a level like any other: the levels' look (css/ds-levels.css) and fit

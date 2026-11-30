@@ -111,6 +111,14 @@ async def main():
                   not got and await pg.locator('.scr.hub').count() == 1 and await pg.locator('.hub__card--week').count() == 0 and not errs, (got, errs[:2]))
             await c.close()
 
+            # ---- the card keeps the screen's side gutter, at the narrowest phone too (review of #239: it reached 355 of 360)
+            for w, h in ((360, 740), (390, 844)):
+                c, pg, errs = await page(b, '?ds=1&hub=1&content=1', [], w, h)
+                await until(pg, "!!document.querySelector('.hub__card--week')"); await pg.wait_for_timeout(300)
+                r = await pg.evaluate("(()=>{const r=document.querySelector('.hub__card--week').getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)]})()")
+                check(f'at {w}: the week card stays 16 px or more from both edges', r[0] >= 16 and r[1] <= w - 16, r)
+                await c.close()
+
             # ---- with the switch: the card, the level, the result, the history, the cache
             hits = []
             c, pg, errs = await page(b, '?ds=1&hub=1&content=1', hits)

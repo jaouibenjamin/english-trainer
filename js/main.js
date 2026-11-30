@@ -72,7 +72,7 @@ function hub(){setBg('title','bottom');const my=navId,tot=totalStars();
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5);
  import('./hub.js').then(m=>{HUBM=m;if(my!==navId)return;if(typeof m.draw!=='function')throw 0;
   return m.draw(view,{go,live:()=>my===navId,stars:tot,max:MAX_STARS,en:tot+'/'+MAX_STARS,board:!!(API&&S.u),
-   cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,content:SET.content===true,who:API&&S.u&&!(ST.NEW??false)?{n:String(S.u.n||''),pts:Math.max(0,Math.floor(+S.pts||0))}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
+   cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,who:API&&S.u&&!(ST.NEW??false)?{n:String(S.u.n||''),pts:Math.max(0,Math.floor(+S.pts||0))}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
   .catch(()=>{if(my!==navId)return;hubFail=true;title()})}
 function title(){if(hubOn())return hub();setBg('title','bottom');
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5),md=M.daysToExam(),m=bgMap('bottom');
@@ -435,7 +435,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  if(stage.classList.contains('wdock'))stage.classList.remove('wdock');   // the new world's dock class (js/avatar.js), only when it is there: without the flag #stage is not touched
  document.getElementById('toast').classList.remove('on');if(level){level.destroy();level=null}if(SI){SI.destroy();SI=null}clearFx();hush();
  let h=location.hash.slice(1),[n,a,b]=h.split('/');
- if(/^(m?(island|play)|cplay)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
+ if(/^m?(island|play)$/.test(n)&&dsOn()&&!document.querySelector('link[href="css/ds-levels.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='css/ds-levels.css';document.head.appendChild(l)}   // the levels at night (css/ds-levels.css), with the new look only, from the island on
  if(API&&!S.u&&n!=='teacher')n='login';
  if(!API&&(n==='login'||n==='board'))n='map';
  if(API&&S.u&&n==='login')n='map';
@@ -443,7 +443,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  switch(V.name){case'map':map();break;case'island':island(a);break;case'play':play(a,b);break;case'collection':collection();break;case'settings':settings();break;
   case'math':M.map();mathWarm();break;case'misland':M.island(a,go);worldMath(a);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'mock':X.hub();break;case'mockrun':{const my=navId;X.run({go,live:()=>my===navId,setLevel:l=>{level=l}});break}case'mockprac':{const my=navId;X.prac(a,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
-  case'cplay':{if(SET.content!==true)return go('');const my=navId;import('./cplay.js').then(m=>m.cplay(a,{live:()=>my===navId,go,loader,setV:v=>{V=v},setLevel:l=>{level=l}})).catch(()=>{if(my===navId)go('')});break}
+  case'cplay':{if(SET.content!==true)return go('');const my=navId;import('./cplay.js').then(m=>m.cplay(a,{live:()=>my===navId,go,loader,setV:v=>{V=v},setLevel:l=>{level=l}})).catch(()=>{if(my===navId)go('')});break}   // a released level (js/cplay.js)
   case'help':help();break;case'card':if(!cardOn())return go('settings');setBg('paper','center');cardScreen(top);break;
   /* extra practice games (js/extra.js): only on a device that was given the switch, only for an open island */
   case'extra':{const i=isl(a),G=extraGame(b);if(!extraOn()||!i||!isOpen(i)||!G)return go('map');const my=navId;setBg('paper','center');loader();
@@ -482,8 +482,8 @@ function dsSkipOld(){dsSettle(stage);dsSkip(stage);
  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){dsSettle(n);dsSkip(n)}}).observe(stage,{childList:true,subtree:true})}
 
 /* ---------- boot ---------- */
-/* device switches: the printable worksheet (worksheet.html) with ?sheet=1, released levels (js/cplay.js) with ?content=1; =0 removes */
-try{const q=new URLSearchParams(location.search);for(const k of['sheet','content']){const v=q.get(k);if(v==='1'||v==='0'){SET[k]=v==='1';saveSet()}}}catch(e){}
+/* the printable worksheet (worksheet.html) is behind a switch a device gets with ?sheet=1 and loses with ?sheet=0 */
+try{const v=new URLSearchParams(location.search).get('sheet');if(v==='1'||v==='0'){SET.sheet=v==='1';saveSet()}}catch(e){}
 (async function boot(){loader();
  const pulled=pull();let late=true;   // asked for while the pictures load, so the first screen is usually drawn once, already up to date
  /* with the design flag the screens are drawn with the new look's own art (css/ds*.css): the old look's pictures are

@@ -7,6 +7,7 @@
    The shape and its rules are agreed with the backend engineer (content/schema/level.v1.json, tools/level_check.py);
    this file checks the same rules again and drops a level that fails them, so a broken level is never shown.
    Text from a level is only ever set with textContent (and drawn on the slingshot's canvas). */
+import {SET,saveSet} from './state.js';
 const ID=/^lvl_[a-z0-9_]{3,30}$/,IID=/^[a-z0-9_]{1,20}$/,WEEK=/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
 /* the patterns of content/schema/level.v1.json as they are (Hebrew with its vowel marks, maqaf, geresh and gershayim) */
 const EN=/^[A-Za-z0-9 '\-.,?!]+$/,SENT=/^[A-Za-z0-9 '\-.,?!":;]+$/,SRC=/^[A-Za-z0-9\u05D0-\u05EA .\-/]+$/;
@@ -64,3 +65,14 @@ export const words=L=>L.items.map(it=>({en:it.en,he:it.he}));
 
 /* this week's level: the newest released one (phase 0: one grade, one subject) */
 export async function thisWeek(){const L=await released();return L.length?L.slice().sort((a,b)=>a.week<b.week?1:a.week>b.week?-1:b.ver-a.ver)[0]:null}
+
+/* the device switch (?content=1 once, ?content=0 to remove it), read here and not in js/main.js: the map's first load
+   carries nothing of this feature (tests/weight.py). True when the switch is on */
+export function on(){try{const v=new URLSearchParams(location.search).get('content');if(v==='1'||v==='0'){SET.content=v==='1';saveSet()}}catch(e){}return SET.content===true}
+
+/* the hub's card "המילים של השבוע" (js/hub.js passes its own helpers): on its own row under today's card, with the
+   screen's side gutter; the level's title as text only, never in an attribute (the card is named by its own text) */
+export async function card(h){if(!on())return;const w=await thisWeek();if(!w||!h.live())return;
+ const row=h.el('div','hub__cardrow hub__cardrow--week'),k=h.btn('hub__card hub__card--week','cplay/'+w.id),t=h.el('span','hub__ct');
+ row.style.paddingInline='22px';   // 16 px of gutter past the card's slant
+ t.append(h.el('b',null,'המילים של השבוע'),h.el('small',null,w.title));k.append(h.el('span','hub__tag','השבוע'),h.pic(),t);row.appendChild(k);h.top.appendChild(row);h.fit()}
