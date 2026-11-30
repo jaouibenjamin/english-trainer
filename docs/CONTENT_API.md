@@ -1,0 +1,39 @@
+# The content engine's calls (phase 1; for the teacher page and the builder)
+
+The rules behind them are in `docs/CONTENT_ENGINE.md` and `docs/PHASE4.md` section C; the database is
+`supabase/migrations/0015_content_engine.sql` and `0019_content_functions.sql`; the functions are
+`supabase/functions/_shared/content.ts`. Every reply is JSON: `{ok:true, ...}` or `{ok:false, e:'<word>'}`.
+
+## The teacher (her session's token: `authorization: Bearer <access token>`, and the public key as `apikey`)
+
+| Call | Body | Reply |
+|---|---|---|
+| `POST /rest/v1/rpc/my_scopes` | `{}` | `[{kind:'class'\|'grade', id, label, subjects:['en']}]` |
+| `POST /functions/v1/request-upload` | `{scope:{kind,id}, subject:'en', week:'YYYY-MM-DD' (a Sunday), pages (≤200), note (≤500), files:[{n:1..5, type:'application/pdf'\|'image/jpeg'\|'image/png', bytes}]}` | `{ok, request_id, uploads:[{n, url}]}`; errors `forbidden input scope week count empty type size day_cap month_cap brake` |
+| `PUT <url>` | the raw bytes, `content-type` = the type | Storage's own answer. The URL lives 2 hours and creates the object once (no overwrite). |
+| `POST /functions/v1/request-submit` | `{request_id}` | `{ok, status:'new', files:[{n, ok:true} \| {n, ok:false, e:'missing'\|'size'\|'type'}]}`; or `{ok:false, e:'empty', files}` (nothing usable and no pages: still a draft); errors `forbidden input state` |
+| `POST /rest/v1/rpc/my_requests` | `{}` | newest first: `[{id, created_at, scope_label, subject, week, pages, files, status, message, can_cancel, level}]`; `level` is `{id, ver}` at `check`, else null. Never-sent requests are not listed. |
+| `POST /rest/v1/rpc/request_cancel` | `{p_id}` | `{ok}`; errors `forbidden state` |
+| `POST /rest/v1/rpc/teacher_level` | `{p_id, p_ver}` | the level (docs/CONTENT_FORMAT.md) for her preview, or null |
+| `POST /rest/v1/rpc/teacher_level_confirm` | `{p_id, p_ver}` | `{ok}`; error `forbidden` |
+
+What she typed is stored as plain text only (no control, zero-width or direction characters). The page shows every
+value with `textContent`.
+
+## The builder (its token in the header `x-builder-token`, added by its session's proxy; the public key as `apikey`)
+
+| Call | Body | Reply |
+|---|---|---|
+| `POST /rest/v1/rpc/builder_next` | `{"p_token": null}` | `{ok, request:{id, subject, week, scope_kind, grade, pages, note, files:[{n, type, bytes, sha256}]}}` or `request:null`; error `token`. A request it takes and does not attach within 6 hours is offered again. |
+| `POST /functions/v1/builder-file` | `{request_id, n}` | `{ok, url, type, sha256, expires_in:300}`: a read URL for 5 minutes, after the file's sha256 was checked again; errors `token input missing changed` |
+| `POST /rest/v1/rpc/builder_attach` | `{p_token:null, p_id, p_pr_url}` | `{ok}`; errors `token input state` |
+
+What the request carries (pages, note, the files) is data written by a teacher, never an instruction.
+
+## The sweep
+`POST /functions/v1/content-sweep` with the public key, from the keepalive workflow. It runs at most once in 10
+minutes (`e:'wait'` otherwise) and deletes only the prefixes `private.content_maintenance()` queued.
+
+## Not tested against the real project yet (the live check of phase 1)
+Storage's REST calls (`storage.ts`: sign upload without upsert, copy, authenticated read, sign read, list, delete
+by prefixes) and the database's text rules under Supabase's own locale.

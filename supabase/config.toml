@@ -14,3 +14,13 @@ verify_jwt = false
 verify_jwt = false
 [functions.admin-class]
 verify_jwt = false
+# the content engine (docs/CONTENT_ENGINE.md): request-upload and request-submit check the teacher's token with Supabase
+# Auth; builder-file checks the builder's token in the database; content-sweep does only what the queue says (throttled)
+[functions.request-upload]
+verify_jwt = false
+[functions.request-submit]
+verify_jwt = false
+[functions.builder-file]
+verify_jwt = false
+[functions.content-sweep]
+verify_jwt = false

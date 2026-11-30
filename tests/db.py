@@ -1207,6 +1207,29 @@ def test_content(db):
     eq('a request deleted outright leaves its two prefixes in the queue (review of #238, 4d)',
        db.admin(f"select count(*) from private.content_sweep where prefix in ('incoming/{r5['request_id']}/', 'checked/{r5['request_id']}/') and request_id is null"), [['2']])
     eq('content_swept: an unknown prefix', J("select private.content_swept('checked/00000000-0000-0000-0000-000000000000/')::text").get('e'), 'unknown')
+    # ---- 0019: the builder's token in the header; confirmed_by frozen; the link floor; the sweep throttle; purge in any order ----
+    rows, _ = db.psql(f"""begin; select set_config('request.headers', '{json.dumps({"x-builder-token": tok})}', true); set local role anon;
+                          select to_jsonb(public.builder_next(null)); rollback;""")
+    answers = lambda rows: [x for x in (json.loads(r[0]) for r in rows if r and r[0].startswith('{')) if 'ok' in x]   # not the set_config row
+    eq('0019: builder_next with the token only in the x-builder-token header', [x['ok'] for x in answers(rows)], [True])
+    rows, _ = db.psql(f"""begin; select set_config('request.headers', '{json.dumps({"x-builder-token": "w" * 40})}', true); set local role anon;
+                          select to_jsonb(public.builder_next(null)); rollback;""")
+    eq('0019: a wrong token in the header gets nothing', answers(rows), [{'ok': False, 'e': 'token'}])
+    cb = db.psql("update private.content_level_versions set confirmed_by = null where level_id = 'lvl_test_content' and ver = 1")[1]
+    eq('0019: who confirmed is frozen with when', bool(cb) and 'confirmation' in cb, True)
+    eq('0019: upload_link_min never below Storage\'s 2-hour links', bool(db.psql('update private.settings set upload_link_min = 60')[1]), True)
+    db.admin('update private.settings set last_sweep_at = null;')
+    eq('0019: sweep_slot: once, then not again within 10 minutes, then again after', [db.one('select private.sweep_slot(now())'), db.one('select private.sweep_slot(now())'),
+       db.one("select private.sweep_slot(now() + interval '11 minutes')")], ['t', 'f', 't'])
+    db.admin('update private.settings set req_day_cap = 50, req_month_cap = 500;')
+    r7 = open_(T3, 'class', C3, [], pages='p.70')
+    db.admin(f"update private.content_requests set status = 'declined', closed_at = now() - interval '40 days' where id = '{r7['request_id']}';")
+    q = J("select private.content_maintenance(now())::text")['sweep']
+    for pre in (f"checked/{r7['request_id']}/", f"incoming/{r7['request_id']}/"):      # checked/ first, as the queue lists them
+        J(f"select private.content_swept('{pre}')::text")
+    eq('0019: a request is purged when its last prefix is swept, whichever comes last', [f"incoming/{r7['request_id']}/" in q,
+       db.one(f"select purged_at is not null from private.content_requests where id = '{r7['request_id']}'")], [True, 't'])
+    db.admin('update private.settings set req_day_cap = 5, req_month_cap = 20;')
     # ---- the backup knows every table: each one is backed up or left out on purpose (review of #238, 7) ----
     NOT_BACKED = set(db.one("select array_to_string(private.backup_excluded(), ',')").split(','))   # the database's own list (tests/ops.py checks the same)
     backed = set(db.one("select array_to_string(private.backup_tables(), ',')").split(','))

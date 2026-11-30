@@ -32,6 +32,17 @@ jobs:
           curl -fsS --retry 3 -X POST "$SUPABASE_URL/rest/v1/rpc/ping" -H "apikey: $SUPABASE_ANON_KEY" \
                -H "authorization: Bearer $SUPABASE_ANON_KEY" -H 'content-type: application/json' -d '{}' -o /dev/null
           echo "ping ok"
+      - name: Content inbox sweep (docs/CONTENT_ENGINE.md; public key; the function does only what its queue says)
+        run: |
+          if [ -z "$SUPABASE_URL$SUPABASE_ANON_KEY" ]; then echo "not set up yet: nothing contacted"; exit 0; fi
+          out=$(curl -sS --retry 3 -X POST "$SUPABASE_URL/functions/v1/content-sweep" -H "apikey: $SUPABASE_ANON_KEY" \
+                -H 'content-type: application/json' -d '{}' -w ' %{http_code}')
+          code=${out##* }; body=${out% *}
+          # 404: the function is not deployed yet (before slice B); "wait": swept in the last 10 minutes
+          case "$code:$body" in
+            200:*'"ok":true'*|200:*'"e":"wait"'*|404:*) echo "sweep: $code $(printf %s "$body" | tr -cd '[:alnum:]{}:,"_ ' | cut -c1-200)";;
+            *) echo "sweep failed: $code"; exit 1;;
+          esac
       - name: Encrypted backup export
         run: python3 tools/backup_fetch.py backup
       - name: Keep the export for 7 days (ciphertext only; only the owner's private key opens it)

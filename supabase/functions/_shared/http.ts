@@ -71,7 +71,7 @@ export function errorWords(err: unknown): string {
   return [e.name, e.step, e.status, e.code].map(safe).filter(Boolean).join(" ") || "unknown";
 }
 
-export function handler(fn: (d: Deps, body: Body, ctx: Ctx) => Promise<Reply>, deps: () => Promise<Deps> | Deps, origins?: string) {
+export function handler<D extends Deps>(fn: (d: D, body: Body, ctx: Ctx) => Promise<Reply>, deps: () => Promise<D> | D, origins?: string) {
   const allowed = (origins ?? DEFAULT_ORIGINS).split(",").map((s) => s.trim()).filter(Boolean);
   return async (req: Request): Promise<Response> => {
     const headers = { ...cors(req, allowed), "content-type": "application/json; charset=utf-8" };
@@ -90,7 +90,8 @@ export function handler(fn: (d: Deps, body: Body, ctx: Ctx) => Promise<Reply>, d
     const auth = req.headers.get("authorization") ?? "";
     const token = /^Bearer\s+\S+$/i.test(auth) ? auth.replace(/^Bearer\s+/i, "") : undefined;
     try {
-      return json(200, await fn(await deps(), body as Body, { ip: clientIp(req), token }));
+      const builder = req.headers.get("x-builder-token") ?? undefined;
+      return json(200, await fn(await deps(), body as Body, { ip: clientIp(req), token, builder }));
     } catch (err) {
       console.error("function error:", errorWords(err)); // the kind of error, and for Auth its step, status and word: never a text or the input
       return json(500, { ok: false, e: "server" });
