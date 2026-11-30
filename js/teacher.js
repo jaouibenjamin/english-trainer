@@ -29,6 +29,18 @@ let ins=false;
 try{const q=new URLSearchParams(location.search).get('ins');if(q==='1')localStorage.setItem('wi_ins','1');else if(q==='0')localStorage.removeItem('wi_ins');ins=localStorage.getItem('wi_ins')==='1'}catch(e){}
 const INS={more:'כדאי לחזק',fine:'בדרך הנכונה',unknown:'עוד אין מספיק תרגול כדי לדעת',stronger:'מתחזק/ת',lesson:'כדאי לחזור על זה בכיתה',
  none:'עוד אין תרגול באנגלית בתקופה הזאת.',nomore:'אין כרגע מי שכדאי לחזק בנושא הזה.',err:'לא הצלחנו לטעון. נסו שוב.',pupils:'לפי תלמיד/ה',stronger_list:'מתחזקים:'};
+/* a request for a new level and her requests (js/teacher_upload.js), behind a second switch on top of ?tsb=1: ?tup=1 gives
+   it to this device, ?tup=0 takes it away. Without it the page is as before: the module is never fetched. */
+let tup=false;
+try{const q=new URLSearchParams(location.search).get('tup');if(q==='1')localStorage.setItem('wi_tup','1');else if(q==='0')localStorage.removeItem('wi_tup');tup=localStorage.getItem('wi_tup')==='1'}catch(e){}
+let REQ=null;
+function requests(){if(!tsb||!tup||!auth||!auth.signedIn()||REQ)return;const g=epoch;
+ import('./teacher_upload.js').then(m=>{if(g!==epoch||!auth.signedIn()||REQ||typeof m.mount!=='function')return;
+  REQ=m.mount({auth,host:$('main'),now:()=>Date.now(),
+   /* a file's bytes to its signed upload URL on the project (the token is in the URL; apikey as every call to the project) */
+   put:(u,file,type)=>{let url;try{url=new URL(u,P.url)}catch(e){return Promise.resolve(false)}
+    if(url.origin!==new URL(P.url).origin)return Promise.resolve(false);   // only to the project, never anywhere a reply could point
+    return FETCH.call(window,url.href,{method:'PUT',headers:{apikey:P.key,'content-type':type},body:file}).then(r=>r.ok,()=>false)}})}).catch(()=>{})}
 const STATUS=r=>[r.locked_today>0?`ננעל היום ${r.locked_today} פעמים`:'',r.code_status==='waiting'?'מחכה לקוד חדש':'',r.recovery_status==='closed'?'השחזור סגור':r.recovery_status==='locked'?'השחזור נעול לזמן קצר':'',r.flags_week>0?'לבדיקה':''].filter(Boolean).join(' · ');
 const num=x=>Number.isFinite(+x)?String(Math.round(+x)):'0';
 const txt=x=>x==null?'':String(x);                          // a missing name is empty, never "null"
@@ -234,7 +246,7 @@ function show(state,user,why){
  msg.textContent=SAY[state]||SAY.out;
  who.textContent=state==='in'&&user?user.email:'';
  note.textContent=why&&SAY.e[why]||'';
- if(state!=='in'){loading++;epoch++;setBusy(false);hideCode();const a=$('#ask');if(a&&a.open)a.close();clearScreen()}}
+ if(state!=='in'){if(REQ){REQ.clear();REQ=null}loading++;epoch++;setBusy(false);hideCode();const a=$('#ask');if(a&&a.open)a.close();clearScreen()}}
 /* in a frame, or opened by another page that keeps a handle on it: the page refuses to run */
 const framed=(()=>{try{return window.top!==window.self||!!window.opener}catch(e){return true}})();
 /* the one address on the sign-in's redirect list is …/teacher.html; Pages also serves …/teacher */
@@ -266,4 +278,4 @@ else{
  window.addEventListener('pageshow',e=>{if(e.persisted&&!auth.signedIn())show('out')});   // the back button shows nothing of her
  const back=new URLSearchParams(location.search).has('code');
  show(back?'going':'out');                                  // back from Google: no button until the exchange has answered
- auth.finish().then(r=>{show(r.state,r.user,r.e);if(r.state==='in')load()})}
+ auth.finish().then(r=>{show(r.state,r.user,r.e);if(r.state==='in'){load();requests()}})}
