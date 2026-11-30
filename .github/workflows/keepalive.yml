@@ -42,3 +42,18 @@ jobs:
           path: backup/
           retention-days: 7
           if-no-files-found: error
+      # after the backup, and whatever the backup did: a sweep that fails never costs the day's export
+      - name: Content inbox sweep (docs/CONTENT_ENGINE.md; public key; the function does only what its queue says)
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -z "$SUPABASE_URL$SUPABASE_ANON_KEY" ]; then echo "not set up yet: nothing contacted"; exit 0; fi
+          # the ping's check again: this step also runs after a failed ping, and the key goes only to a Supabase project
+          if ! [[ "$SUPABASE_URL" =~ ^https://[a-z0-9-]+\.supabase\.co$ ]]; then echo "SUPABASE_URL is not https://<project>.supabase.co"; exit 1; fi
+          out=$(curl -sS --max-time 170 -X POST "$SUPABASE_URL/functions/v1/content-sweep" -H "apikey: $SUPABASE_ANON_KEY" \
+                -H 'content-type: application/json' -d '{}' -w ' %{http_code}')
+          code=${out##* }; body=${out% *}
+          # no retry: a second call within 10 minutes only answers "wait". 404: the function is not deployed yet (before slice B); "wait": swept in the last 10 minutes
+          case "$code:$body" in
+            200:*'"ok":true'*|200:*'"e":"wait"'*|404:*) echo "sweep: $code $(printf %s "$body" | tr -cd '[:alnum:]{}:,"_ ' | cut -c1-200)";;
+            *) echo "sweep failed: $code"; exit 1;;
+          esac

@@ -114,3 +114,15 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **What happened:** the content inbox counted a teacher's requests per day only when not `cancelled`, and she could cancel her own draft: open, cancel, open again, without end. The bucket's brake added the sizes the teacher *declared*, while the signed upload URL does not bind a size. Both caps were one call away from meaning nothing, and the free plan's 1 GB bucket could be filled.
 - **Rule:** a cap counts what the caller cannot undo (every request opened, whatever became of it) and what the server measured (Storage's own object sizes), never a status the caller can change or a number the caller sent. A size the caller declared is compared with the size measured, and a mismatch is refused.
 - **How to test it:** for every cap, the test first does what the caller can do to lower the count (cancel, delete, declare less) and then checks the cap still stops the next call.
+
+## 21. A migration's suites picked by guess (#238 broke tests/ops.py on game)
+
+- **What happened:** #238 added a table and ran the database suites its author thought it touched (`db`, `functions`, `migrations_check`, `setup_check`), not `ops`, which checks every table is backed up or left out on purpose. The new sweep queue was in neither list, and `game` went red until #243.
+- **Rule:** a change under `supabase/` runs every suite that starts the local database: `grep -l "db/pg\|import pg" tests/*.py` (today `db`, `functions`, `migrations_check`, `ops`, `setup_check`).
+
+## 22. An error read as absence, then a delete (review of #244, S1)
+
+- **What happened:** the content inbox's Storage `read()` answered `null` for any failed call (a 503, a 429), and `request-submit` took `null` for "the file is not there" and deleted the copy. A Storage hiccup during a retried submit would have deleted her good, already recorded file, and nobody would have been told.
+- **Rule:** "not there" comes only from the answer that says so (404, or Storage's `not_found`); every other failure throws and the whole call is retried. A delete follows only a positive finding (the bytes were read and judged bad), never a failure to look.
+- **How to test it:** for every read whose "not found" leads to a delete or a purge, a stand-in answers 503 and 429: the call fails, and nothing is deleted.
+

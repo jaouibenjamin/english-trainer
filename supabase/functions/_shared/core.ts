@@ -39,6 +39,8 @@ export interface Deps {
 export interface Ctx {
   ip: string;
   token?: string;
+  /** the builder's token (header x-builder-token, added by the builder session's proxy); only builder-file reads it */
+  builder?: string;
 }
 // deno-lint-ignore no-explicit-any
 export type Body = Record<string, any>;

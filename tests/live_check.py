@@ -169,7 +169,7 @@ def run(api, a):
         gql_leak = ok2xx(gql[0]) and 'pupil_secrets' in json.dumps(gql[1] or {})
         report(9, 'PASS' if not any(ok2xx(t[0]) for t in leaks[:4]) and not gql_leak else 'FAIL', f'statuses {[t[0] for t in leaks]}')
         # 12
-        exp = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + base64.urlsafe_b64encode(json.dumps({'sub': uid, 'role': 'authenticated', 'exp': 1}).encode()).decode().rstrip('=') + '.x'
+        exp = base64.urlsafe_b64encode(json.dumps({'alg': 'HS256', 'typ': 'JWT'}, separators=(',', ':')).encode()).decode().rstrip('=') + '.' + base64.urlsafe_b64encode(json.dumps({'sub': uid, 'role': 'authenticated', 'exp': 1}).encode()).decode().rstrip('=') + '.x'
         tr = [api.fn('teacher-reset', {'pupil_id': uid}, token=tok), api.fn('teacher-reset', {'pupil_id': uid}, token=exp),
               api.fn('teacher-reset', {'pupil_id': uid}, token=api.anon)]
         report(12, 'PASS' if all(t[1] and t[1].get('e') == 'forbidden' for t in tr) else 'FAIL', f'{[t[1] and t[1].get("e") for t in tr]}')
