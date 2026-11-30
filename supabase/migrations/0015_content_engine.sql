@@ -20,6 +20,7 @@ alter table private.settings
   add column inbox_brake_mb    int  not null default 600 check (inbox_brake_mb between 1 and 1000), -- the bucket: 1 GB on the free plan
   add column inbox_keep_days   int  not null default 30  check (inbox_keep_days between 1 and 365), -- files, after the request is closed
   add column inbox_max_days    int  not null default 60  check (inbox_max_days between 1 and 365),  -- files, at most, from the upload
+  add column builder_lease_h   int  not null default 6   check (builder_lease_h between 1 and 72),  -- a request 'seen' this long ago is offered again
   add column draft_hours       int  not null default 24  check (draft_hours between 1 and 168),     -- a draft never submitted
   add column builder_token_hash text check (builder_token_hash is null or builder_token_hash ~ '^[0-9a-f]{64}$');
 
@@ -46,7 +47,9 @@ create table private.content_requests (
   pr_url      text check (pr_url is null or pr_url ~ '^https://github\.com/[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}/pull/[0-9]{1,7}$'),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
-  closed_at   timestamptz                                      -- released, declined, withdrawn or cancelled
+  closed_at   timestamptz,                                     -- released, declined, withdrawn or cancelled
+  incoming_swept boolean not null default false,              -- the Storage API confirmed incoming/<id>/ is empty
+  purged_at   timestamptz                                      -- every file gone (confirmed), pages and note blanked
 );
 create index content_requests_by on private.content_requests (created_by, created_at);
 create index content_requests_status on private.content_requests (status, created_at);
@@ -73,9 +76,29 @@ create table private.content_request_events (
 );
 create index content_request_events_req on private.content_request_events (request_id, at);
 
+-- What the Storage API must still delete, by prefix (review of #238, 4): a row is removed only when content-sweep
+-- confirms the prefix is empty, so a failed sweep is tried again the next night. A request deleted outright (its class
+-- deleted by hand) leaves its two prefixes here.
+create table private.content_sweep (
+  prefix     text primary key check (prefix ~ '^(incoming|checked)/[0-9a-f-]{36}/$'),
+  request_id uuid,
+  queued_at  timestamptz not null default now()
+);
 alter table private.content_requests enable row level security;
 alter table private.content_request_files enable row level security;
 alter table private.content_request_events enable row level security;
+alter table private.content_sweep enable row level security;
+
+create function private.request_tombstone() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.purged_at is null then
+    insert into private.content_sweep (prefix, request_id) values ('incoming/' || old.id || '/', null), ('checked/' || old.id || '/', null)
+      on conflict (prefix) do update set request_id = null;
+  end if;
+  return old;
+end $$;
+create trigger content_requests_tombstone before delete on private.content_requests
+  for each row execute function private.request_tombstone();
 
 create function private.request_event(p_req uuid, p_status text, p_by uuid, p_msg text) returns void
 language sql security definer set search_path = '' as $$
@@ -124,7 +147,8 @@ begin
   if jsonb_array_length(p_files) > s.req_files_max then return jsonb_build_object('ok', false, 'e', 'count'); end if;
   if jsonb_array_length(p_files) = 0 and btrim(coalesce(p_pages, '')) = '' then return jsonb_build_object('ok', false, 'e', 'empty'); end if;
   for f in select * from jsonb_array_elements(p_files) loop
-    if jsonb_typeof(f) <> 'object' or jsonb_typeof(f->'n') <> 'number' or jsonb_typeof(f->'bytes') <> 'number' then
+    if jsonb_typeof(f) <> 'object' or jsonb_typeof(f->'n') <> 'number' or jsonb_typeof(f->'bytes') <> 'number'
+       or (f->>'bytes') !~ '^[0-9]{1,9}$' or (f->>'n') !~ '^[0-9]{1,2}$' then
       return jsonb_build_object('ok', false, 'e', 'input'); end if;
     if (f->>'type') is null or (f->>'type') not in ('application/pdf', 'image/jpeg', 'image/png') then
       return jsonb_build_object('ok', false, 'e', 'type'); end if;
@@ -136,13 +160,18 @@ begin
                 or (x->>'n')::int not between 1 and jsonb_array_length(p_files)) then
     return jsonb_build_object('ok', false, 'e', 'input');
   end if;
-  -- one teacher at a time through the caps (two tabs submitting at once cannot both pass the last slot)
-  perform pg_advisory_xact_lock(hashtextextended('req/' || p_user::text, 42));
-  if (select count(*) from private.content_requests r where r.created_by = p_user and r.created_at >= p_now - interval '1 day'
-      and r.status <> 'cancelled') >= s.req_day_cap then return jsonb_build_object('ok', false, 'e', 'day_cap'); end if;
-  if (select count(*) from private.content_requests r where r.created_by = p_user and r.created_at >= p_now - interval '30 days'
-      and r.status <> 'cancelled') >= s.req_month_cap then return jsonb_build_object('ok', false, 'e', 'month_cap'); end if;
-  select coalesce(sum(x.bytes), 0) into v_used from private.content_request_files x where x.deleted_at is null;
+  -- one request at a time through the caps and the brake, for everyone (the brake is the whole bucket's)
+  perform pg_advisory_xact_lock(hashtextextended('content/open', 42));
+  -- every request counts, whatever became of it: a cancelled draft got upload URLs too (review of #238, 1)
+  if (select count(*) from private.content_requests r where r.created_by = p_user and r.created_at >= p_now - interval '1 day')
+     >= s.req_day_cap then return jsonb_build_object('ok', false, 'e', 'day_cap'); end if;
+  if (select count(*) from private.content_requests r where r.created_by = p_user and r.created_at >= p_now - interval '30 days')
+     >= s.req_month_cap then return jsonb_build_object('ok', false, 'e', 'month_cap'); end if;
+  -- the brake: what the bucket really holds (the sizes Storage measured), plus what open drafts may still upload
+  select coalesce((select sum((o.metadata->>'size')::bigint) from storage.objects o where o.bucket_id = 'inbox'
+                    and (o.metadata->>'size') ~ '^[0-9]{1,12}$'), 0)
+       + coalesce((select sum(x.bytes) from private.content_request_files x join private.content_requests r on r.id = x.request_id
+                    where r.status = 'draft' and x.deleted_at is null), 0) into v_used;
   if v_used + (select coalesce(sum((x->>'bytes')::bigint), 0) from jsonb_array_elements(p_files) x) > s.inbox_brake_mb::bigint * 1048576 then
     return jsonb_build_object('ok', false, 'e', 'brake');
   end if;
@@ -167,16 +196,20 @@ begin
   if r.id is null then return jsonb_build_object('ok', false, 'e', 'forbidden'); end if;
   if r.status <> 'draft' then return jsonb_build_object('ok', false, 'e', 'state'); end if;
   if p_checked is null or jsonb_typeof(p_checked) <> 'array' then return jsonb_build_object('ok', false, 'e', 'input'); end if;
+  -- p_checked: [{n, ok, sha256, bytes}], bytes = the size of the checked copy. A file whose real size is not the size
+  -- declared at request_open is refused (the brake counted the declared one; review of #238, 1).
   for c in select * from jsonb_array_elements(p_checked) loop
-    if (c->>'ok')::boolean and (c->>'sha256') ~ '^[0-9a-f]{64}$' then
+    if jsonb_typeof(c) <> 'object' or (c->>'n') !~ '^[0-9]{1,2}$' then continue; end if;
+    if jsonb_typeof(c->'ok') = 'boolean' and (c->>'ok')::boolean and (c->>'sha256') ~ '^[0-9a-f]{64}$'
+       and (c->>'bytes') ~ '^[0-9]{1,9}$' then
       update private.content_request_files set checked = true, sha256 = c->>'sha256', path = 'checked/' || p_id || '/' || n
-       where request_id = p_id and n = (c->>'n')::int and deleted_at is null;
-    else
-      update private.content_request_files set deleted_at = now() where request_id = p_id and n = (c->>'n')::int;
+       where request_id = p_id and n = (c->>'n')::int and deleted_at is null and bytes = (c->>'bytes')::int;
     end if;
   end loop;
-  -- a file the function did not report is not trusted
+  -- a file that failed, was not reported, or changed size is not part of the request (its object, if any, goes with the
+  -- sweep of incoming/<id>/ below, which runs whatever the function managed to delete)
   update private.content_request_files set deleted_at = now() where request_id = p_id and not checked and deleted_at is null;
+  insert into private.content_sweep (prefix, request_id) values ('incoming/' || p_id || '/', p_id) on conflict (prefix) do nothing;
   if not exists (select 1 from private.content_request_files where request_id = p_id and checked and deleted_at is null) and r.pages = '' then
     return jsonb_build_object('ok', false, 'e', 'empty');
   end if;
@@ -184,7 +217,7 @@ begin
   return jsonb_build_object('ok', true, 'status', 'new');
 end $$;
 
--- Her requests, newest first; drafts are not shown (a draft never submitted is deleted by content_maintenance).
+-- Her requests, newest first. Never-sent ones (drafts, and drafts cancelled) are not shown.
 create function public.my_requests() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -194,7 +227,9 @@ language sql stable security definer set search_path = '' as $$
            'status', r.status, 'message', r.message, 'can_cancel', r.status in ('new', 'seen'))
          order by r.created_at desc), '[]'::jsonb)
   from private.content_requests r join public.classes c on c.id = r.class_id left join private.grades g on g.id = c.grade_id
-  where r.created_by = auth.uid() and r.status <> 'draft' $$;
+  where r.created_by = auth.uid() and r.status <> 'draft'
+    and (r.status <> 'cancelled' or exists (select 1 from private.content_request_events e where e.request_id = r.id and e.status = 'new')) $$;
+    -- a draft she (or the night) cancelled before sending is not hers to see: it was never sent
 
 create function public.request_cancel(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -211,9 +246,9 @@ end $$;
 -- environment, added by the proxy). It reads the next request and attaches a pull request, nothing else. ----------
 create function private.builder_ok(p_token text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select p_token is not null and char_length(p_token) between 32 and 128 and s.builder_token_hash is not null
+  select coalesce((select p_token is not null and char_length(p_token) between 32 and 128 and s.builder_token_hash is not null
      and encode(extensions.digest(convert_to(p_token, 'UTF8'), 'sha256'), 'hex') = s.builder_token_hash
-  from private.settings s $$;
+  from private.settings s), false) $$;   -- no settings row: false, never null (review of #238, 2)
 
 -- The oldest request waiting ('new'), marked 'seen'; or {ok:true, request:null}. Files: path, type and sha256 only
 -- (builder-file makes the 5-minute read URL after checking the sha256).
@@ -221,8 +256,11 @@ create function public.builder_next(p_token text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare r private.content_requests;
 begin
-  if not private.builder_ok(p_token) then return jsonb_build_object('ok', false, 'e', 'token'); end if;
-  select * into r from private.content_requests where status = 'new' order by created_at limit 1 for update skip locked;
+  if not coalesce(private.builder_ok(p_token), false) then return jsonb_build_object('ok', false, 'e', 'token'); end if;
+  -- a request taken more than builder_lease_h ago and not attached (the builder stopped) is offered again
+  select * into r from private.content_requests
+   where status = 'new' or (status = 'seen' and updated_at < now() - make_interval(hours => (select builder_lease_h from private.settings)))
+   order by created_at limit 1 for update skip locked;
   if r.id is null then return jsonb_build_object('ok', true, 'request', null); end if;
   perform private.request_event(r.id, 'seen', null, null);
   return jsonb_build_object('ok', true, 'request', jsonb_build_object(
@@ -236,7 +274,7 @@ create function public.builder_attach(p_token text, p_id uuid, p_pr_url text) re
 language plpgsql security definer set search_path = '' as $$
 declare r private.content_requests;
 begin
-  if not private.builder_ok(p_token) then return jsonb_build_object('ok', false, 'e', 'token'); end if;
+  if not coalesce(private.builder_ok(p_token), false) then return jsonb_build_object('ok', false, 'e', 'token'); end if;
   if p_pr_url is null or p_pr_url !~ '^https://github\.com/[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}/pull/[0-9]{1,7}$' then
     return jsonb_build_object('ok', false, 'e', 'input'); end if;
   select * into r from private.content_requests where id = p_id for update;
@@ -324,10 +362,12 @@ create table private.content_level_versions (
   level_id     text not null references private.content_levels on delete cascade,
   ver          int  not null check (ver between 1 and 9999),
   body         jsonb not null check (app.level_problem(body) is null),
-  grade        int  not null,
-  subject      text not null,
-  week         date not null,
-  title        text not null,
+  -- what my_levels serves is read from the body, so it can never differ from it (review of #238, 3)
+  grade        int  generated always as ((body->>'grade')::int) stored,
+  subject      text generated always as (body->>'subject') stored,
+  week         date generated always as (make_date(substr(body->>'week', 1, 4)::int, substr(body->>'week', 6, 2)::int,
+                                                   substr(body->>'week', 9, 2)::int)) stored,
+  title        text generated always as (body->>'title') stored,
   confirmed_by uuid,                                           -- the teacher who confirmed her words
   confirmed_at timestamptz,
   released     boolean not null default false,                 -- once true, the body never changes (trigger below)
@@ -355,20 +395,29 @@ alter table private.content_levels enable row level security;
 alter table private.content_level_versions enable row level security;
 alter table private.content_releases enable row level security;
 
--- A released version never changes and is never deleted (a fix is a new version; answers stay valid).
+-- A version's body never changes (a fix is a new version, so what the teacher confirmed is what is released); a
+-- released version is never un-released or deleted, and nobody truncates the table (review of #238, 3 and 9).
 create function private.version_frozen() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'TRUNCATE' then raise exception 'level versions are never truncated'; end if;
   if tg_op = 'DELETE' then
     if old.released then raise exception 'a released version is never deleted (%.v%)', old.level_id, old.ver; end if;
     return old;
   end if;
-  if old.released and (new.body is distinct from old.body or new.level_id <> old.level_id or new.ver <> old.ver or not new.released) then
-    raise exception 'a released version never changes (%.v%)', old.level_id, old.ver;
+  if new.body is distinct from old.body or new.level_id <> old.level_id or new.ver <> old.ver then
+    raise exception 'a version never changes (%.v%)', old.level_id, old.ver;
   end if;
+  if old.released and not new.released then raise exception 'a released version stays released (%.v%)', old.level_id, old.ver; end if;
+  if old.confirmed_at is not null and new.confirmed_at is distinct from old.confirmed_at then
+    raise exception 'a confirmation is not changed (%.v%)', old.level_id, old.ver; end if;
   return new;
 end $$;
 create trigger content_level_versions_frozen before update or delete on private.content_level_versions
   for each row execute function private.version_frozen();
+create trigger content_level_versions_no_truncate before truncate on private.content_level_versions
+  for each statement execute function private.version_frozen();
+create trigger content_releases_no_truncate before truncate on private.content_releases
+  for each statement execute function private.version_frozen();
 
 -- A new version (the owner's tools/level.py, with the server key, after tools/level_check.py). Also writes its rows in
 -- public.levels and public.items (game 'tw', a teacher's words), so the answers' ledger counts them as any level's.
@@ -378,12 +427,13 @@ declare v_problem text := app.level_problem(p_body); v_id text; v_ver int;
 begin
   if v_problem is not null then return jsonb_build_object('ok', false, 'e', v_problem); end if;
   v_id := p_body->>'id'; v_ver := (p_body->>'ver')::int;
+  if p_request is not null and not exists (select 1 from private.content_requests where id = p_request and status in ('seen', 'building', 'check', 'released')) then
+    return jsonb_build_object('ok', false, 'e', 'state'); end if;   -- a cancelled, declined or withdrawn request is not reopened
   if exists (select 1 from private.content_level_versions where level_id = v_id and ver = v_ver) then
     return jsonb_build_object('ok', false, 'e', 'exists'); end if;
   insert into private.content_levels (id, request_id) values (v_id, p_request)
     on conflict (id) do update set request_id = coalesce(private.content_levels.request_id, excluded.request_id);
-  insert into private.content_level_versions (level_id, ver, body, grade, subject, week, title)
-  values (v_id, v_ver, p_body, (p_body->>'grade')::int, p_body->>'subject', (p_body->>'week')::date, p_body->>'title');
+  insert into private.content_level_versions (level_id, ver, body) values (v_id, v_ver, p_body);
   insert into public.levels (game, level_key, size) values ('tw', v_id, jsonb_array_length(p_body->'items'))
     on conflict (game, level_key) do update set size = excluded.size;
   insert into public.items (game, item_key, skill)
@@ -466,37 +516,75 @@ language sql stable security definer set search_path = '' as $$
   join private.content_level_versions v on v.level_id = m.level_id and v.ver = m.ver
   where app.pupil_id() is not null $$;
 
+-- any version released to the pupil's class or grade and open (not only the newest: a pupil in the middle of v1 when
+-- v2 comes out finishes v1; review of #238, 5)
 create function public.level_items(p_id text, p_ver int) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select v.body from private.settings s, lateral app.released_for_me((now() at time zone s.tz)::date) m
-  join private.content_level_versions v on v.level_id = m.level_id and v.ver = m.ver
-  where app.pupil_id() is not null and m.level_id = p_id and m.ver = p_ver $$;
+  select v.body from private.content_level_versions v, private.settings s, public.classes c
+  where app.pupil_id() is not null and c.id = app.class_id() and v.level_id = p_id and v.ver = p_ver
+    and exists (select 1 from private.content_releases x where x.level_id = v.level_id and x.ver = v.ver and x.withdrawn_at is null
+                  and x.opens_on <= (now() at time zone s.tz)::date
+                  and ((x.scope_kind = 'class' and x.class_id = c.id) or (x.scope_kind = 'grade' and x.grade_id = c.grade_id))) $$;
 
--- ---------- nightly: drafts never submitted, and the inbox's retention. Returns the object paths to delete; the
--- Edge Function content-sweep deletes them through the Storage API (never by deleting rows of storage.objects). ----------
+-- ---------- nightly: drafts never submitted, and the inbox's retention (review of #238, 4 and 12) ----------
+-- content_maintenance() queues the prefixes to empty and returns the whole queue; the Edge Function content-sweep
+-- lists and deletes the objects under each prefix through the Storage API (never by deleting rows of
+-- storage.objects), then calls content_swept() for each prefix it found empty. Nothing is marked gone before that,
+-- so a failed sweep is tried again the next night. A purged request keeps its status and dates; its pages and note
+-- are blanked. A cancelled request is purged after a day; a draft never submitted is cancelled after draft_hours.
 create function private.content_maintenance(p_now timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare s private.settings; v_paths jsonb; v_drafts int;
+declare s private.settings; v_drafts int;
 begin
   select * into s from private.settings;
-  with gone as (
-    update private.content_request_files f set deleted_at = p_now
-      from private.content_requests r
-     where r.id = f.request_id and f.deleted_at is null
-       and ((r.status = 'draft' and r.created_at < p_now - make_interval(hours => s.draft_hours))
-            or (r.closed_at is not null and r.closed_at < p_now - make_interval(days => s.inbox_keep_days))
-            or r.created_at < p_now - make_interval(days => s.inbox_max_days))
-    returning f.path)
-  select coalesce(jsonb_agg(path), '[]'::jsonb) into v_paths from gone;
   with d as (update private.content_requests set status = 'cancelled', closed_at = p_now, updated_at = p_now
-              where status = 'draft' and created_at < p_now - make_interval(hours => s.draft_hours) returning 1)
+              where status = 'draft' and created_at < p_now - make_interval(hours => s.draft_hours) returning id)
   select count(*) into v_drafts from d;
-  return jsonb_build_object('ok', true, 'delete_paths', v_paths, 'drafts_cancelled', v_drafts);
+  insert into private.content_sweep (prefix, request_id)
+  select pre || r.id || '/', r.id from private.content_requests r, unnest(array['incoming/', 'checked/']) pre
+   where r.purged_at is null
+     and ((r.status = 'cancelled' and r.closed_at < p_now - interval '1 day')
+          or (r.closed_at is not null and r.closed_at < p_now - make_interval(days => s.inbox_keep_days))
+          or r.created_at < p_now - make_interval(days => s.inbox_max_days))
+  on conflict (prefix) do nothing;
+  return jsonb_build_object('ok', true, 'drafts_cancelled', v_drafts,
+    'sweep', coalesce((select jsonb_agg(prefix order by queued_at, prefix) from private.content_sweep), '[]'::jsonb));
 end $$;
 
+-- content-sweep found nothing left under p_prefix: the queue forgets it; the files under it are marked gone; when the
+-- request's last prefix is done (and it was queued for its retention, not only for its incoming/ copies) it is purged.
+create function private.content_swept(p_prefix text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_req uuid;
+begin
+  delete from private.content_sweep where prefix = p_prefix returning request_id into v_req;
+  if not found then return jsonb_build_object('ok', false, 'e', 'unknown'); end if;
+  if v_req is null then return jsonb_build_object('ok', true); end if;
+  update private.content_request_files set deleted_at = coalesce(deleted_at, now())
+   where request_id = v_req and (path like p_prefix || '%' or p_prefix like 'checked/%');
+  if p_prefix like 'incoming/%' then update private.content_requests set incoming_swept = true where id = v_req; end if;
+  if p_prefix like 'checked/%' and not exists (select 1 from private.content_sweep where request_id = v_req) then
+    update private.content_requests set purged_at = now(), pages = '', note = '', incoming_swept = true where id = v_req;
+    update private.content_request_events set message = null where request_id = v_req;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- the backup (0005, 0010) takes the content tables too (review of #238, 7); the sweep queue is transient ----------
+create or replace function private.backup_tables() returns text[] language sql immutable set search_path = '' as $$
+  select array['private.schools', 'private.grades', 'public.classes', 'public.roster', 'public.teachers', 'public.pupils', 'private.limbo',
+    'private.removed_pupils', 'public.items', 'public.levels',
+    'public.answers', 'public.points', 'public.pupil_totals', 'public.progress', 'public.flags', 'public.level_best',
+    'public.answer_daily', 'private.pupil_carry', 'private.class_codes', 'private.pupil_secrets', 'private.reset_codes',
+    'private.pupil_devices', 'private.answer_batches', 'private.pupil_days', 'private.deletions', 'private.maintenance_log',
+    'private.content_requests', 'private.content_request_files', 'private.content_request_events',
+    'private.content_levels', 'private.content_level_versions', 'private.content_releases',
+    'private.settings'] $$;
+
 -- ---------- rights ----------
-revoke all on private.content_requests, private.content_request_files, private.content_request_events,
+revoke all on private.content_requests, private.content_request_files, private.content_request_events, private.content_sweep,
   private.content_levels, private.content_level_versions, private.content_releases from public, anon, authenticated;
+revoke truncate on private.content_level_versions, private.content_releases from service_role;   -- review of #238, 3
 revoke all on all functions in schema private from public, anon, authenticated;
 grant execute on all functions in schema private to service_role;
 revoke all on function public.my_scopes(), public.my_requests(), public.request_cancel(uuid), public.teacher_level(text, int),

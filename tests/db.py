@@ -107,7 +107,8 @@ VIEWS = ['class_board', 'teacher_view', 'teacher_items', 'backend_health']
 PRIVATE_TABLES = ['class_codes', 'pupil_secrets', 'reset_codes', 'pupil_devices', 'legacy_import', 'auth_attempts', 'auth_buckets',
                   'auth_lock_events', 'ip_salts', 'answer_batches', 'pupil_days', 'settings', 'deletions', 'maintenance_log', 'class_misses',
                   'teacher_resets', 'limbo', 'removed_pupils', 'schools', 'grades', 'pupil_carry',
-                  'content_requests', 'content_request_files', 'content_request_events', 'content_levels', 'content_level_versions', 'content_releases']
+                  'content_requests', 'content_request_files', 'content_request_events', 'content_levels', 'content_level_versions', 'content_releases',
+                  'content_sweep']
 PUPIL_KEYED = ['pupil_totals', 'progress', 'answers', 'points', 'flags', 'answer_daily', 'level_best']
 PUPIL_KEYED_PRIVATE = ['pupil_secrets', 'reset_codes', 'pupil_devices', 'legacy_import', 'answer_batches', 'pupil_days', 'removed_pupils', 'pupil_carry']
 
@@ -1047,19 +1048,28 @@ def test_content(db):
     db.admin('update private.settings set req_day_cap = 3;')
     open_(T3, 'class', C3, [], pages='p.5')
     eq('request_open: the day cap (3 here) stops the fourth', open_(T3, 'class', C3, [], pages='p.6').get('e'), 'day_cap')
-    db.admin('update private.settings set req_day_cap = 5, inbox_brake_mb = 1;')
-    eq('request_open: the inbox brake refuses what would pass it', open_(T4, 'class', C4, [dict(n=1, type='application/pdf', bytes=1048576)]).get('e'), 'brake')
-    db.admin('update private.settings set inbox_brake_mb = 600;')
+    last = db.one(f"select id from private.content_requests where created_by = '{T3}' and pages = 'p.5'")
+    eq('request_cancel of a draft, then open again: still the day cap (a cancelled request counts; review of #238, 1)',
+       [db.rpc(TE3, 'request_cancel', dict(p_id=last))[0], open_(T3, 'class', C3, [], pages='p.7').get('e')], [{'ok': True}, 'day_cap'])
+    db.admin(f"update private.settings set req_day_cap = 5, inbox_brake_mb = 1; insert into storage.objects (bucket_id, name, metadata) values ('inbox', 'checked/x/1', '{{\"size\": 600000}}');")
+    eq('request_open: the brake counts what the bucket really holds plus open drafts: 600 KB stored + 500 KB asked > 1 MB',
+       open_(T4, 'class', C4, [dict(n=1, type='application/pdf', bytes=500000)]).get('e'), 'brake')
+    db.admin("delete from storage.objects where name = 'checked/x/1'; update private.settings set inbox_brake_mb = 600;")
+    for what, files in (('a size that is not a whole number', [dict(n=1, type='image/png', bytes=1.5)]), ('a file number that is not a whole number', [dict(n=1.5, type='image/png', bytes=10)])):
+        eq(f'request_open refuses {what}, without an error (review of #238, 6)', open_(T4, 'class', C4, files).get('e'), 'input')
     # ---- submitting it ----
     rid = r1['request_id']
     sha = hashlib.sha256(b'x').hexdigest()
     sub = lambda user, req, checked: J(f"select private.request_submit('{user}', '{req}', {db.lit(checked)})::text")
     eq('request_submit: not hers', sub(T4, rid, []).get('e'), 'forbidden')
-    got = sub(T3, rid, [dict(n=1, ok=True, sha256=sha), dict(n=2, ok=False, e='type')])
+    got = sub(T3, rid, [dict(n=1, ok=True, sha256=sha, bytes=200000), dict(n=2, ok=False, e='type'), 'junk', dict(n='x', ok='yes')])
     files = db.admin(f"select n, path, checked, deleted_at is not null from private.content_request_files where request_id = '{rid}' order by n")
     check('request_submit: new; the good file moved to checked/ with its sha256, the bad one marked deleted',
           got == {'ok': True, 'status': 'new'} and files == [['1', f'checked/{rid}/1', 't', 'f'], ['2', f'incoming/{rid}/2', 'f', 't']], [got, files])
     eq('request_submit: only once', sub(T3, rid, []).get('e'), 'state')
+    r5 = open_(T4, 'class', C4, [dict(n=1, type='application/pdf', bytes=1000)], pages='')
+    eq('request_submit: a file bigger than declared is refused (the brake counted the declared size): the request stays a draft',
+       sub(T4, r5['request_id'], [dict(n=1, ok=True, sha256=sha, bytes=9000000)]).get('e'), 'empty')
     r2 = open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=10)], pages='')
     eq('request_submit: every file failed and no pages: refused, stays a draft', [sub(T4, r2['request_id'], [dict(n=1, ok=False)]).get('e'),
        db.one(f"select status from private.content_requests where id = '{r2['request_id']}'")], ['empty', 'draft'])
@@ -1078,6 +1088,8 @@ def test_content(db):
           and set(req) == {'id', 'subject', 'week', 'scope_kind', 'pages', 'note', 'grade', 'files'}
           and db.one(f"select status from private.content_requests where id = '{rid}'") == 'seen', nx)
     eq('builder_next: a pupil cannot call it', db.rpc(KD3, 'builder_next', dict(p_token=tok))[1] is not None, True)
+    rows, _ = db.psql(f"begin; delete from private.settings; set local role anon; select to_jsonb(public.builder_next('{'z' * 40}')); rollback;")
+    eq('builder_next: with no settings row, a wrong token still gets nothing (review of #238, 2)', [json.loads(r[0]) for r in rows if r and r[0].startswith('{')], [{'ok': False, 'e': 'token'}])
     att = lambda url, req=rid, t=tok: db.rpc(ANON, 'builder_attach', dict(p_token=t, p_id=req, p_pr_url=url))[0]
     eq('builder_attach: only a GitHub pull request address', att('https://evil.example/pull/1').get('e'), 'input')
     eq('builder_attach: a wrong token', att('https://github.com/o/r/pull/7', t='y' * 40).get('e'), 'token')
@@ -1130,23 +1142,51 @@ def test_content(db):
     eq('my_levels: a teacher (no pupil) gets none', ml(TE3), [])
     denied('anon: my_levels', db.rpc(ANON, 'my_levels'))
     eq('the request is released', db.one(f"select status from private.content_requests where id = '{rid}'"), 'released')
+    tt = db.psql("update private.content_level_versions set title = 'HACKED' where level_id = 'lvl_test_content'")[1]
+    tr = db.psql("begin; set local role service_role; truncate private.content_level_versions cascade; rollback;")[1]
+    check('a version\'s title, week and grade are its body\'s (they cannot be set); nobody truncates the versions (review of #238, 3)', bool(tt) and bool(tr), [tt, tr])
+    lv2 = dict(lv, ver=2, title='אי התחביבים: מילים 2')
+    J(f"select private.level_add({db.lit(lv2)})::text")
+    db.rpc(TE3, 'teacher_level_confirm', dict(p_id='lvl_test_content', p_ver=2))
+    r_v2 = rel_v = J(f"select private.level_release('lvl_test_content', 2, 'grade', '{G}', '{sunday}', null)::text")
+    check('a second version released: my_levels lists v2 (with its own title); a pupil still in the middle of v1 can still get v1 (review of #238, 5)',
+          (db.rpc(KD3, 'my_levels')[0]['levels'][0]['ver'], db.rpc(KD3, 'my_levels')[0]['levels'][0]['title']) == (2, lv2['title'])
+          and (rpcn(KD3, 'level_items', dict(p_id='lvl_test_content', p_ver=1))[0] or {}).get('ver') == 1, [r_v2, db.rpc(KD3, 'my_levels')[0]])
     frozen = db.psql("update private.content_level_versions set body = jsonb_set(body, '{title}', '\"x\"') where level_id = 'lvl_test_content'")[1]
     gone = db.psql("delete from private.content_level_versions where level_id = 'lvl_test_content'")[1]
     check('a released version never changes and is never deleted', bool(frozen) and 'never changes' in frozen and bool(gone) and 'never deleted' in gone, [frozen, gone])
-    for r in (r_grade['release'], r_future['release']):
+    for r in (r_grade['release'], r_future['release'], r_v2['release']):
         J(f"select private.level_withdraw({r}, null)::text")
     eq('level_withdraw: gone from my_levels; the request is withdrawn; answers keep their items', [ml(KD3), db.one(f"select status from private.content_requests where id = '{rid}'"),
        db.one("select count(*) from public.items where game = 'tw' and item_key like 'lvl_test_content/%'")], [[], 'withdrawn', '11'])
-    # ---- nightly: old drafts and the inbox's retention ----
+    eq('level_add: a withdrawn request is not reopened by a new version', J(f"select private.level_add({db.lit(dict(lv, ver=3))}, '{rid}')::text").get('e'), 'state')
+    # ---- nightly: old drafts and the inbox's retention; nothing is marked gone before the sweep confirms it ----
     r3 = open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=10)], pages='')   # opened, never submitted
     db.admin(f"update private.content_requests set created_at = now() - interval '25 hours' where id in ('{r2['request_id']}', '{r3['request_id']}');")
     db.admin(f"update private.content_requests set closed_at = now() - interval '31 days' where id = '{rid}';")
     mt = J("select private.content_maintenance(now())::text")
-    check('content_maintenance: a draft never submitted is cancelled; its files and a long-closed request\'s are returned for deletion',
-          mt['drafts_cancelled'] >= 2 and f"incoming/{r3['request_id']}/1" in mt['delete_paths'] and f'checked/{rid}/1' in mt['delete_paths']
-          and f"incoming/{r2['request_id']}/1" not in mt['delete_paths']     # refused at submit: already deleted then
-          and db.one(f"select status from private.content_requests where id = '{r3['request_id']}'") == 'cancelled', mt)
-    eq('content_maintenance: a second run finds nothing more to delete', J("select private.content_maintenance(now())::text")['delete_paths'], [])
+    check('content_maintenance: a draft never submitted is cancelled; the queue has the submitted request\'s incoming/ and the long-closed one\'s two prefixes',
+          mt['drafts_cancelled'] >= 2 and {f'incoming/{rid}/', f'checked/{rid}/'} <= set(mt['sweep'])
+          and db.one(f"select status from private.content_requests where id = '{r3['request_id']}'") == 'cancelled'
+          and db.one(f"select count(*) from private.content_request_files where request_id = '{rid}' and deleted_at is null") == '1', mt)
+    eq('content_maintenance again, before any sweep: the same prefixes again (a failed sweep is retried)', set(J("select private.content_maintenance(now())::text")['sweep']) >= set(mt['sweep']), True)
+    for pre in (f'incoming/{rid}/', f'checked/{rid}/'):
+        J(f"select private.content_swept('{pre}')::text")
+    eq('content_swept for both prefixes: its files are gone, the request purged, pages and note blanked, out of the queue',
+       db.admin(f"select (select count(*) from private.content_request_files where request_id = r.id and deleted_at is null), purged_at is not null, pages, note from private.content_requests r where id = '{rid}'")
+       + [[str(any(p.endswith(f'{rid}/') for p in J("select private.content_maintenance(now())::text")['sweep']))]], [['0', 't', '', ''], ['False']])
+    db.admin(f"update private.content_requests set closed_at = now() - interval '2 days' where id = '{r3['request_id']}';")
+    eq('a cancelled request is swept after a day', f"checked/{r3['request_id']}/" in J("select private.content_maintenance(now())::text")['sweep'], True)
+    db.admin(f"delete from private.content_requests where id = '{r5['request_id']}';")
+    eq('a request deleted outright leaves its two prefixes in the queue (review of #238, 4d)',
+       db.admin(f"select count(*) from private.content_sweep where prefix in ('incoming/{r5['request_id']}/', 'checked/{r5['request_id']}/') and request_id is null"), [['2']])
+    eq('content_swept: an unknown prefix', J("select private.content_swept('checked/00000000-0000-0000-0000-000000000000/')::text").get('e'), 'unknown')
+    # ---- the backup knows every table: each one is backed up or left out on purpose (review of #238, 7) ----
+    NOT_BACKED = {'private.legacy_import', 'private.auth_attempts', 'private.auth_buckets', 'private.auth_lock_events', 'private.ip_salts',
+                  'private.class_misses', 'private.teacher_resets', 'private.content_sweep'}
+    backed = set(db.one("select array_to_string(private.backup_tables(), ',')").split(','))
+    every = {r[0] for r in db.admin("select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'private') and c.relkind = 'r'")}
+    eq('every table is in private.backup_tables() or in the list of tables left out on purpose', sorted(every - backed - NOT_BACKED), [])
     eq('the private bucket: not public, 10 MB, PDF, JPEG and PNG only', db.admin("select public, file_size_limit, allowed_mime_types::text from storage.buckets where id = 'inbox'"),
        [['f', '10485760', '{application/pdf,image/jpeg,image/png}']])
 

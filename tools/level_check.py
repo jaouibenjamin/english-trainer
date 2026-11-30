@@ -38,9 +38,9 @@ def schema(name):
 def _validate(s, x, where, out):
     """the subset of JSON Schema 2020-12 our two schemas use; every keyword they use is handled, nothing else"""
     t = s.get('type')
-    if 'const' in s and x != s['const']:
+    if 'const' in s and (x != s['const'] or isinstance(x, bool) != isinstance(s['const'], bool)):   # true is not 1 (review of #238, 11)
         return out.append(('schema', where, f'must be {s["const"]!r}'))
-    if 'enum' in s and x not in s['enum']:
+    if 'enum' in s and (x not in s['enum'] or isinstance(x, bool)):
         return out.append(('schema', where, f'must be one of {s["enum"]}'))
     if t == 'object':
         if not isinstance(x, dict):
