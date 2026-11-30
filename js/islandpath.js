@@ -43,7 +43,7 @@ export function warm(kind){if(warmed[kind])return warmed[kind].done;const d=DIO[
  return w.done}
 /* the child went elsewhere (a level, another world) before the pictures were in: what is still loading is dropped, so
    it does not compete with the level's own pictures; the next visit to the map fetches it again */
-export function cool(kind){const w=warmed[kind];if(!w||w.ok)return;for(const im of w.imgs)if(!im.complete)im.removeAttribute('src');delete warmed[kind]}
+export function unwarm(kind){const w=warmed[kind];if(!w||w.ok)return;for(const im of w.imgs)if(!im.complete)im.removeAttribute('src');delete warmed[kind]}
 export const artOk=kind=>!!(warmed[kind]&&warmed[kind].ok);
 /* in, or arriving within ms (a link straight onto an island): else today's list stays for this visit */
 export function artReady(kind,ms){if(artOk(kind))return Promise.resolve(true);return Promise.race([warm(kind),new Promise(r=>setTimeout(()=>r(false),ms))])}

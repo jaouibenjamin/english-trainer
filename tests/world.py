@@ -898,8 +898,10 @@ async def island_path(b, errs):
         pr.on('pageerror', lambda e: perr.append(str(e)))
         await pr.add_init_script("Object.defineProperty(window,'API_URL',{get:()=>'',set(){},configurable:true})")   # local mode, as tests/play.py new_page
         await pr.add_init_script("if(!sessionStorage.t){sessionStorage.t=1;localStorage.setItem('aam-unit1-v1',%s);localStorage.setItem('wi_world',%s)}" % (json.dumps(json.dumps(one)), json.dumps(rec)) + walk0)
-        # attached, not visible: the clip may already be playing (it hides the sprite) by the time the wait starts
-        await pr.goto(P.BASE + '?ds=1#island/1'); await pr.wait_for_selector('.w-walker', state='attached', timeout=10000); await pr.wait_for_timeout(1500)
+        # through the map, as to_path(): straight onto the island the path waits only 300 ms for its pictures, and under
+        # load the list stays (no walker). Attached, not visible: the clip may already hide the sprite.
+        await pr.goto(P.BASE + '?ds=1#map'); await pr.wait_for_selector('.map .wd'); assert await pr.evaluate('window.__world.pathArt') is True
+        await pr.evaluate("location.hash='island/1'"); await pr.wait_for_selector('.w-walker', state='attached', timeout=10000); await pr.wait_for_timeout(1500)
         v = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip');return v?{on:v.classList.contains('is-on'),t:v.currentTime,muted:v.muted,inline:v.playsInline,hidden:document.querySelector('.w-walker').style.visibility}:null})()")
         if mode == 'oldcss':
             g = await pr.evaluate("(()=>{const v=document.querySelector('.w-clip'),s=v&&v.parentElement;if(!v)return null;const a=v.getBoundingClientRect(),b=s.getBoundingClientRect();return {css:[...document.styleSheets].some(x=>{try{return [...x.cssRules].some(r=>(r.selectorText||'').includes('.w-clip'))}catch(e){return false}}),pos:getComputedStyle(v).position,fit:getComputedStyle(v).objectFit,d:[a.left-b.left,a.top-b.top,a.width-b.width,a.height-b.height].map(Math.round)}})()")
