@@ -41,14 +41,19 @@ point of the session). Within a kind, the order above.
 ## The words (Hebrew copy, one neutral form; for the designer to polish)
 | Where | Text |
 |---|---|
-| Hub card, items due | **החזרה של היום** · 8 פריטים |
-| Hub card, nothing due | אין חזרות היום. אפשר לשחק חופשי! |
-| Title / subtitle | החזרה של היום / 5 דקות, כדי שהמילים יישארו בראש |
+| Hub card, items due | **החזרה של היום** · 8 שאלות · 5 דקות |
+| Hub card, nothing due | **אין חזרה היום** · הכול זכור! אפשר לשחק חופשי |
+| Title / subtitle | החזרה של היום / 5 דקות, כדי שמה שלמדתם יישאר בראש |
 | Right | זוכרים! |
-| Right, and the item is now mastered (box 3, two days) | המילה **goal** נלמדה, וזכרתם אותה גם אחרי כמה ימים 🌟 |
-| Wrong | לא נורא, נחזור על זה עוד מעט |
-| End | סיימתם את החזרה של היום! · 7 מתוך 10 זכרתם בפעם הראשונה · מחר יחכו לכם עוד 4 |
-| Buttons | מתחילים · הבא · חזרה למפה |
+| Right, and the item is now mastered (box 3, two days) | המילה **goal** כבר שלכם! זכרתם אותה גם אחרי כמה ימים 🌟 |
+| Wrong | לא נורא, נחזור על זה עוד מעט · (under the answer) המילה תחזור בעוד 3 שאלות |
+| End | סיימתם את החזרה של היום! · **8 / 10** · זכרתם בפעם הראשונה · מחר מחכות לכם עוד 4 שאלות |
+| Buttons | מתחילים · הבא · חזרה לבית (new look) / חזרה למפה (old look) |
+
+Polished by the designer on 2026-11-30 (mock: `docs/mock/review.html`): "פריטים" became "שאלות" (a child's word);
+the card says how long it takes; the subtitle covers fractions too ("מה שלמדתם", not only "המילים"); the mastery line
+says the word is theirs now; the end shows the number big as "8 / 10" with the line under it; the button goes back to
+the hub in the new look. One neutral plural form throughout, as in the spec.
 
 ## Where it is entered
 - **The hub** (new look): the card "המיקוד להיום" becomes the review's card, with the number of items. Tapping it opens
