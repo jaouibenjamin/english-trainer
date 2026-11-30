@@ -104,13 +104,11 @@ def release_where(x):
     return f"grade {safe(x['name'], 10)} ({x['year']})"
 
 
-def school_year(week):
-    """the year a school year starts in (it starts in the autumn): a week in March 2027 is of the 2026 school year"""
-    d = datetime.date.fromisoformat(str(week)[:10])
-    return d.year if d.month >= 8 else d.year - 1
+# the school year a week belongs to, as the database counts it (private.year_start: the day after settings.year_end)
+YEAR_OF = "extract(year from private.year_start(({w})::date::timestamp at time zone (select tz from private.settings)))::int"
 
 
-def grade_problem(level_grade, week, scope):
+def grade_problem(level_grade, level_year, week, scope):
     """why a level of this grade and week does not fit the scope (its grade label and school year), or None. A label it
     cannot read is a problem too: a check that cannot read its input refuses (review of #247, S1)."""
     n = grade_number(scope.get('grade'))
@@ -118,13 +116,13 @@ def grade_problem(level_grade, week, scope):
         return f"the scope's grade label {safe(scope.get('grade'), 20)!r} cannot be read as a grade number"
     if n != level_grade:
         return f"the level is for grade {level_grade}, the scope is grade {safe(scope.get('grade'), 10)}"
-    if scope.get('year') is not None and school_year(week) != scope['year']:
-        return f"the level's week {week} is in the {school_year(week)} school year, the scope's grade is of {scope['year']}"
+    if scope.get('year') is not None and level_year != scope['year']:
+        return f"the level's week {week} is in the {level_year} school year, the scope's grade is of {scope['year']}"
     return None
 
 
 def cmd_list(db, a):
-    r = db.one("""select jsonb_build_object(
+    r = db.one(f"""select jsonb_build_object(
       'requests', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'status', r.status, 'week', r.week, 'created', to_char(r.created_at, 'YYYY-MM-DD'),
                      'scope', case r.scope_kind when 'grade' then 'grade ' || coalesce(g.label, '?') else 'class ' || c.name end, 'grade', g.label,
                      'files', (select count(*) from private.content_request_files f where f.request_id = r.id and f.checked and f.deleted_at is null),
@@ -136,7 +134,7 @@ def cmd_list(db, a):
       'versions', (select coalesce(jsonb_agg(jsonb_build_object('id', v.level_id, 'ver', v.ver, 'grade', v.grade, 'week', v.week, 'title', v.title,
                      'confirmed', v.confirmed_at is not null, 'released', v.released, 'request', l.request_id) order by v.level_id, v.ver), '[]'::jsonb)
                    from private.content_level_versions v join private.content_levels l on l.id = v.level_id),
-      'releases', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'level', x.level_id, 'ver', x.ver, 'level_grade', v.grade, 'level_week', v.week, 'opens', x.opens_on,
+      'releases', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'level', x.level_id, 'ver', x.ver, 'level_grade', v.grade, 'level_week', v.week, 'level_year', {YEAR_OF.format(w='v.week')}, 'opens', x.opens_on,
                      'kind', x.scope_kind, 'name', coalesce(c.name, g2.label), 'grade', coalesce(g.label, g2.label), 'year', coalesce(g.school_year, g2.school_year))
                      order by x.opens_on desc, x.id), '[]'::jsonb)
                    from private.content_releases x join private.content_level_versions v on v.level_id = x.level_id and v.ver = x.ver
@@ -155,7 +153,7 @@ def cmd_list(db, a):
         print(f"  {v['id']} v{v['ver']}  grade {v['grade']}  week {v['week']}  {safe(v['title'], 40)}  {state}")
     print(f"Releases open ({len(r['releases'])}):")
     for x in r['releases']:
-        problem = grade_problem(x['level_grade'], x['level_week'], x)
+        problem = grade_problem(x['level_grade'], x['level_year'], x['level_week'], x)
         mark = f'  <- check: {problem}' if problem else ''
         where = release_where(x)
         print(f"  #{x['id']}  {x['level']} v{x['ver']} (grade {x['level_grade']})  ->  {where}  from {x['opens']}{mark}")
@@ -179,7 +177,7 @@ def cmd_add(db, a):
     print(f"{lv['id']} v{lv['ver']}: grade {lv['grade']}, week {lv['week']}, {len(lv['items'])} items, \"{safe(lv['title'], 40)}\"")
     if req:
         print(f"  for request {a.request} ({req['status']}): {safe(req['scope'], 30)}, week {req['week']}")
-        problem = grade_problem(lv['grade'], lv['week'], req)
+        problem = grade_problem(lv['grade'], db.one(f"select to_jsonb({YEAR_OF.format(w=repr(lv['week']))})"), lv['week'], req)
         if problem and not a.grade_differs:
             raise SystemExit(f'refused: {problem} (--grade-differs if that is meant)')
         if problem:
@@ -207,7 +205,8 @@ def cmd_release(db, a):
         raise SystemExit('not a level id (lvl_...)')
     kind, sid = ('class', a.class_id) if a.class_id else ('grade', a.grade_id)
     r = db.one(f"""select jsonb_build_object(
-        'version', (select jsonb_build_object('grade', v.grade, 'week', v.week, 'title', v.title, 'confirmed', v.confirmed_at is not null,
+        'version', (select jsonb_build_object('grade', v.grade, 'week', v.week, 'year', {YEAR_OF.format(w='v.week')}, 'title', v.title, 'confirmed', v.confirmed_at is not null,
+                                              'newest', (select max(w.ver) from private.content_level_versions w where w.level_id = v.level_id),
                                               'released', v.released, 'open', (select count(*) from private.content_releases x
                                                 where x.level_id = v.level_id and x.ver = v.ver and x.withdrawn_at is null),
                                               'request', (select r.status from private.content_levels l join private.content_requests r on r.id = l.request_id
@@ -221,13 +220,15 @@ def cmd_release(db, a):
     print(f"  to {scope_text(s)}, from {a.opens}")
     if not s or not s['exists']:
         raise SystemExit('refused: no such ' + kind)
-    problem = grade_problem(v['grade'], v['week'], s)
+    problem = grade_problem(v['grade'], v['year'], v['week'], s)
     if problem and not a.grade_differs:
         raise SystemExit(f'refused: {problem} (--grade-differs if that is meant)')
     if problem:
         print(f'  note: {problem} (--grade-differs)')
     if v['request'] in ('declined', 'cancelled'):
         raise SystemExit(f"refused: its request was {v['request']}")
+    if v['newest'] != a.ver and not a.not_newest:
+        raise SystemExit(f"refused: v{v['newest']} is newer (the teacher may have asked to fix v{a.ver}); --not-newest if that is meant")
     if not v['confirmed']:
         raise SystemExit('refused: the teacher has not confirmed this version yet')
     if not a.apply:
@@ -319,6 +320,7 @@ def main(argv=None):
     g.add_argument('--grade', dest='grade_id', type=uuid_arg)
     s.add_argument('--opens', type=day_arg, required=True)
     s.add_argument('--grade-differs', action='store_true')
+    s.add_argument('--not-newest', action='store_true')
     s.add_argument('--apply', action='store_true')
     s = sub.add_parser('withdraw')
     s.add_argument('release', type=int)

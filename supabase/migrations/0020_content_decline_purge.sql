@@ -106,6 +106,9 @@ begin
              order by e.at desc limit 1)));
 end $$;
 
+-- ---------- one level per request (the second review of #247, N1: a fix names one level) ----------
+create unique index content_levels_one_per_request on private.content_levels (request_id) where request_id is not null;
+
 -- ---------- a declined or cancelled request stays closed ----------
 create or replace function public.teacher_level(p_id text, p_ver int) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -115,14 +118,21 @@ language sql stable security definer set search_path = '' as $$
 
 create or replace function public.teacher_level_confirm(p_id text, p_ver int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_req uuid; v_status text;
+declare v_req uuid; v_status text; v_newest int;
 begin
-  select r.id, r.status into v_req, v_status from private.content_level_versions v join private.content_levels l on l.id = v.level_id
+  -- the request row locked, as teacher_level_fix does: a confirm and a fix of the same version never both pass
+  select r.id, r.status, (select max(w.ver) from private.content_level_versions w where w.level_id = v.level_id)
+    into v_req, v_status, v_newest
+    from private.content_level_versions v join private.content_levels l on l.id = v.level_id
     join private.content_requests r on r.id = l.request_id
-   where v.level_id = p_id and v.ver = p_ver and app.teaches(r.class_id);
+   where v.level_id = p_id and v.ver = p_ver and app.teaches(r.class_id)
+   for update of r;
   if v_req is null then return jsonb_build_object('ok', false, 'e', 'forbidden'); end if;
-  -- closed for good: declined or cancelled (a new version of a released request is still hers to confirm)
-  if v_status in ('declined', 'cancelled') then return jsonb_build_object('ok', false, 'e', 'state'); end if;
+  -- only the newest version, and only while it is hers to check: never after a fix was asked (the request is back
+  -- with the builder) or once the request is declined or cancelled (the second review of #247, S1). A new version of
+  -- a released request is still hers to confirm.
+  if v_status not in ('check', 'released', 'withdrawn') or p_ver <> v_newest then
+    return jsonb_build_object('ok', false, 'e', 'state'); end if;
   update private.content_level_versions set confirmed_by = auth.uid(), confirmed_at = now()
    where level_id = p_id and ver = p_ver and confirmed_at is null;
   return jsonb_build_object('ok', true);

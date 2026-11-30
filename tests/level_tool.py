@@ -240,6 +240,8 @@ try:
        one(f"select r.status || '|' || (select message from private.content_request_events where request_id = r.id and status = 'fix') from private.content_requests r where r.id = '{fx}'"),
        f'new|{note}')
     eq('a second fix while it is not at check: refused', fix(T, 1, 'again')[0], {'ok': False, 'e': 'state'})
+    eq('confirming the version she asked to fix (a page left open, another teacher of the class): refused (second review of #247, S1)',
+       db.rpc(T, 'teacher_level_confirm', dict(p_id='lvl_fix_test', p_ver=1))[0], {'ok': False, 'e': 'state'})
     tok = 'builder-token-made-up-' + 'x' * 20
     db.admin(f"update private.settings set builder_token_hash = encode(extensions.digest('{tok}', 'sha256'), 'hex')")
     db.admin(f"update private.content_requests set status = 'cancelled' where status = 'new' and id <> '{fx}'")
@@ -254,12 +256,20 @@ try:
        db.rpc(('anon', None), 'builder_next', dict(p_token=tok))[0]['request'].get('fix'), None)
     db.admin(f"update private.content_requests set status = 'check' where id = '{fx}'")
     eq('a fix on an older version: refused', fix(T, 1, 'x')[0], {'ok': False, 'e': 'state'})
+    eq('confirming an older version: refused', db.rpc(T, 'teacher_level_confirm', dict(p_id='lvl_fix_test', p_ver=1))[0], {'ok': False, 'e': 'state'})
     db.admin(f"insert into private.content_request_events (request_id, status, message) values ('{fx}', 'fix', 'see' || chr(27) || '[2J here')")
     r = tool(['list'], E)
     check('list: her fix note, as text only', r.returncode == 0 and 'her fix note: see?[2J here' in r.stdout and '\x1b' not in r.stdout, r.stdout[-600:])
     eq('she confirms v2', db.rpc(T, 'teacher_level_confirm', dict(p_id='lvl_fix_test', p_ver=2))[0], {'ok': True})
     eq('my_requests: confirmed, waiting for the release', mine()['level'], {'id': 'lvl_fix_test', 'ver': 2, 'confirmed': True})
     eq('a fix after she confirmed: refused', fix(T, 2, 'x')[0], {'ok': False, 'e': 'state'})
+    db.admin("update private.content_level_versions set confirmed_at = now() where level_id = 'lvl_fix_test' and ver = 1")
+    r = tool(['release', 'lvl_fix_test', '1', '--class', c5, '--opens', '2026-11-30'], E)
+    check('releasing v1 while v2 exists: refused unless --not-newest', r.returncode != 0 and 'v2 is newer' in r.stderr, r.stderr)
+    r = tool(['add', level_file('lvl_other_t.v1.json', id='lvl_other_t'), '--request', fx, '--apply'], E)
+    check('a second level for the same request: refused by the database (one level per request)', r.returncode != 0
+          and 'content_levels_one_per_request' in r.stderr, r.stderr)
+    eq('a fix on a declined request: refused', db.rpc(T, 'teacher_level_fix', dict(p_id='lvl_declined_t', p_ver=1, p_note='x'))[0], {'ok': False, 'e': 'state'})
 
     # ------------------------------------------------------------------ the password is never printed
     pw = 'made-up-password-' + 'q7'
