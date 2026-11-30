@@ -183,6 +183,26 @@ async def budget(b):
                 print(f'INFO flag off, map usable in {r["usable_s"]} s on the slow profile (reported, not checked: the live game is measured, not changed)')
 
 
+async def rotate(b):
+    """the "turn the phone" picture (index.html #rotate) is lazy: never fetched while the page stands upright, and shown,
+    loaded, as soon as a phone lies on its side (a 740x360 landscape screen), with and without the flag"""
+    for ds in (True, False):
+        c = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await c.new_page(); got = []
+        pg.on('request', lambda r: got.append(r.url) if r.url.endswith('/assets/sp/crab_wave.webp') else None)
+        await pg.goto(N.base_url() + 'index.html' + ('?ds=1#map' if ds else '#map')); await pg.wait_for_timeout(2500)
+        upright = [u for u in got]
+        await pg.set_viewport_size({'width': 740, 'height': 360})
+        for _ in range(50):
+            ok = await pg.evaluate("(()=>{const i=document.querySelector('#rotate img');return getComputedStyle(document.getElementById('rotate')).display!=='none'&&i.complete&&i.naturalWidth>0})()")
+            if ok: break
+            await pg.wait_for_timeout(100)
+        tag = 'flag on' if ds else 'flag off'
+        if ds:
+            check(f'{tag}: the "turn the phone" picture is not fetched while the page stands upright', upright == [], upright)
+        check(f'{tag}: on its side, the "turn the phone" screen shows its picture, loaded', ok)
+        await c.close()
+
+
 async def main():
     procs = P.start_servers(mock=True)
     errs = []
@@ -190,6 +210,7 @@ async def main():
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox'])
             await budget(b)
+            await rotate(b)
             await structure(b, errs)
             await b.close()
     finally:
