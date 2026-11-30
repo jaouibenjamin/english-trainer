@@ -26,18 +26,18 @@ const deep=x=>JSON.parse(J(x));
 
 /* ---------- boxes ---------- */
 {const D=400,h=H.blankHist(),k='w:goal',e=()=>H.item(h,k);   // the days themselves
- H.recordHist(h,k,{ok:true,first:true},D);check('a new word answered right: box 1, due the next day',J(e())===J([1,D,D+1,1,D,1,0]),e());
- H.recordHist(h,k,{ok:true,first:true},D);check('right again the same day: no climb, still one day',e()[0]===1&&e()[3]===1&&e()[5]===2,e());
- H.recordHist(h,k,{ok:true,first:true},D+1);check('right on the next day: box 2, two days, due in 3',e()[0]===2&&e()[3]===2&&e()[2]===D+4,e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D);check('a new word answered right: box 1, due the next day',J(e())===J([1,D,D+1,1,D,1,0]),e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D);check('right again the same day: no climb, still one day',e()[0]===1&&e()[3]===1&&e()[5]===2,e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+1);check('right on the next day: box 2, two days, due in 3',e()[0]===2&&e()[3]===2&&e()[2]===D+4,e());
  check('box 2 on two days is not mastered',!H.isMastered(h,k));
- H.recordHist(h,k,{ok:true,first:true},D+4);check('right 3 days later: box 3, mastered',e()[0]===3&&H.isMastered(h,k),e());
- H.recordHist(h,k,{ok:true,first:true},D+4);H.recordHist(h,k,{ok:true,first:true},D+4);check('cramming the same day does not climb',e()[0]===3,e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+4);check('right 3 days later: box 3, mastered',e()[0]===3&&H.isMastered(h,k),e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+4);H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+4);check('cramming the same day does not climb',e()[0]===3,e());
  H.recordHist(h,k,{ok:false},D+11);check('wrong: 2 boxes down, due today, one more wrong',e()[0]===1&&e()[2]===D+11&&e()[6]===1,e());
  H.recordHist(h,k,{ok:true,first:false},D+11);check('right after a mistake keeps the box and counts as not first',e()[0]===1&&e()[6]===2&&e()[3]===3,e());
  H.recordHist(h,k,{ok:false},D+12);H.recordHist(h,k,{ok:false},D+12);check('wrong twice: never below box 0',e()[0]===0,e());
- H.recordHist(h,k,{ok:true,first:true},D+12);check('from box 0 a right answer climbs even on a day already counted',e()[0]===1,e());
- for(let d=D+20,j=0;j<12;j++,d+=40)H.recordHist(h,k,{ok:true,first:true},d);check('the top box is 5, due in 30 days',e()[0]===5&&e()[2]-e()[1]===30,e());
- const before=e()[1];H.recordHist(h,k,{ok:true,first:true},before-50);check('a clock set back: taken as the last day, never earlier',e()[1]===before&&e()[2]>=before,e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+12);check('from box 0 a right answer climbs even on a day already counted',e()[0]===1,e());
+ for(let d=D+20,j=0;j<12;j++,d+=40)H.recordHist(h,k,{ok:true,first:true,mode:'r'},d);check('the top box is 5, due in 30 days',e()[0]===5&&e()[2]-e()[1]===30,e());
+ const before=e()[1];H.recordHist(h,k,{ok:true,first:true,mode:'r'},before-50);check('a clock set back: taken as the last day, never earlier',e()[1]===before&&e()[2]>=before,e());
  const c=H.blankHist();for(let j=0;j<1500;j++)H.recordHist(c,'w:far',{ok:false},D);check('counts stop at 999',H.hget(c,'w:far')[5]===999&&H.hget(c,'w:far')[6]===999);
  const t=H.blankHist();H.recordHist(t,'m:add-mm',{ok:false,tag:'add-dens'},D);H.recordHist(t,'m:add-mm',{ok:false,tag:'add-dens'},D+2);H.recordHist(t,'m:add-mm',{ok:true,tag:'add-dens'},D+3);
  check('a mistake tag counts wrong answers and their last day',J(t.mx['add-dens'])===J([2,D+2]),t.mx);
@@ -47,6 +47,20 @@ const deep=x=>JSON.parse(J(x));
  const due=H.blankHist();H.recordHist(due,'w:a',{ok:false},D);H.recordHist(due,'w:b',{ok:true},D);H.recordHist(due,'x:pic:sofa',{ok:false},D-3);H.recordHist(due,'m:s',{ok:true},D-9);
  check('dueList: due items only, of the asked subjects, lowest box first',J(H.dueList(due,['w:','x:'],10,D))===J(['x:pic:sofa','w:a'])&&J(H.dueList(due,'m:',10,D))===J(['m:s']));
  check('isDue and summary',H.isDue(due,'w:a',D)&&!H.isDue(due,'w:b',D)&&!H.isDue(due,'w:new',D)&&J(H.summary(h,e()[1]))===J({mastered:1,mastered7:1,due:0}));
+}
+
+/* ---------- the choice ceiling (PR-D): picking among 4 is not remembering ---------- */
+{const D=500,h=H.blankHist(),k='w:goal',e=()=>H.item(h,k);
+ for(let j=0;j<8;j++)H.recordHist(h,k,{ok:true,first:true},D+j*10);
+ check('a word answered right only by choice, on 8 days, never exceeds box 2 and is not mastered',e()[0]===H.CHOICE_MAX&&e()[0]===2&&e()[3]===8&&!H.isMastered(h,k),e());
+ for(const m of['c','x',undefined,null,'R'])H.recordHist(h,k,{ok:true,first:true,mode:m},D+90);
+ check('any mode but r is a choice',e()[0]===2,e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+100);check('one correct recall on a later day raises it to 3 (mastered)',e()[0]===3&&H.isMastered(h,k),e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'r'},D+100);check('a second recall the same day: no climb',e()[0]===3,e());
+ H.recordHist(h,k,{ok:true,first:true,mode:'c'},D+110);check('a choice answer never lowers a box it did not give',e()[0]===3&&e()[2]-e()[1]===H.IV[3],e());
+ H.recordHist(h,k,{ok:false,mode:'c'},D+120);check('a wrong choice still drops 2 boxes',e()[0]===1,e());
+ const r=H.blankHist();H.recordHist(r,'x:type:1',{ok:true,mode:'r'},D);H.recordHist(r,'x:type:1',{ok:true,mode:'r'},D+1);H.recordHist(r,'x:type:1',{ok:true,mode:'r'},D+4);
+ check('typed answers climb as before: box 3 on the third day',H.item(r,'x:type:1')[0]===3,H.item(r,'x:type:1'));
 }
 
 /* ---------- dayNo over summer time ---------- */
@@ -145,9 +159,9 @@ const ge=(a,b)=>{if(a[1]!==b[1])return a[1]>b[1];if(a[5]!==b[5])return a[5]>b[5]
 
 /* ---------- a migrated word: the unproven day does not count (review of #194, S5) ---------- */
 {const D=400,S={st:{goal:[5,1]},w:{goal:3}};H.migrateHist(S,D);
- H.recordHist(S.h,'w:goal',{ok:true},D);check('a migrated word (box 2) right on the day of the migration: box 3 but not mastered',H.item(S.h,'w:goal')[0]===3&&!H.isMastered(S.h,'w:goal'),H.item(S.h,'w:goal'));
+ H.recordHist(S.h,'w:goal',{ok:true,mode:'r'},D);check('a migrated word (box 2) right on the day of the migration: box 3 but not mastered',H.item(S.h,'w:goal')[0]===3&&!H.isMastered(S.h,'w:goal'),H.item(S.h,'w:goal'));
  H.recordHist(S.h,'w:goal',{ok:true},D);check('right again the same day: still not mastered',!H.isMastered(S.h,'w:goal'));
- H.recordHist(S.h,'w:goal',{ok:true},D+3);check('right on a later day: mastered (two real days)',H.isMastered(S.h,'w:goal'),H.item(S.h,'w:goal'))}
+ H.recordHist(S.h,'w:goal',{ok:true,mode:'r'},D+3);check('right on a later day: mastered (two real days)',H.isMastered(S.h,'w:goal'),H.item(S.h,'w:goal'))}
 
 /* ---------- size: the heaviest realistic record, the fullest history ---------- */
 {const D=999,levels=[];for(const i of ISLANDS)for(const t of['sling','listen','read','bridge','tf','pairs','scramble'])levels.push(i.id+'-'+t);
