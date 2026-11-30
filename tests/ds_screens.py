@@ -6,7 +6,7 @@
 
 In Chrome, on this checkout's own server, every other address refused:
   - the collection (אוסף) at night (row 6): the night sea behind it, the "next ball" note in a gold-edged plate, the balls
-    as dark-glass circles, a gold ring when earned, the locked grey when not, an aqua ring on the one in the slingshot;
+    as dark-glass circles, a gold ring when earned, the locked grey when not, a light-gold socket for the one in the slingshot;
     at 360x740, 360x800, 390x844, 412x915 and 430x932 every ball is on the screen, none over another, each 44 px or more;
     choosing an earned ball still works;
   - without the flag the collection is the old light paper, as before;
@@ -63,8 +63,8 @@ async def main():
             earned = [x for x in m['balls'] if x['ok']]
             check('the collection at night: the night sea behind it', '/assets/al/bg/sea.' in m['bg'], m['bg'])
             check('the "next ball" note in a gold-edged plate', m['plate'] == 'rgb(255, 210, 63)', m['plate'])
-            check('the balls are round; an earned one has a gold ring, the chosen one an aqua ring, a locked one the locked grey; their names in white',
-                  all(x['round'] == '50%' for x in m['balls']) and len(earned) >= 2 and all(x['ring'] == ('rgb(46, 230, 197)' if x['sel'] else 'rgb(255, 210, 63)') for x in earned)
+            check('the balls are round; an earned one has a gold ring, the chosen one a light-gold socket (the prizes, docs/UI_AUDIT.md part 2), a locked one the locked grey; their names in white',
+                  all(x['round'] == '50%' for x in m['balls']) and len(earned) >= 2 and all(x['ring'] == ('rgb(255, 229, 138)' if x['sel'] else 'rgb(255, 210, 63)') for x in earned)
                   and all(x['ring'] == 'rgb(127, 147, 181)' for x in m['balls'] if not x['ok']) and earned[0]['text'] == 'rgb(255, 255, 255)', m['balls'][:3])
             await pg.locator('.coll .ball').first.tap(); await pg.wait_for_timeout(400)
             check('choosing an earned ball still works', await pg.evaluate("document.querySelector('.coll .ball').classList.contains('sel')"))

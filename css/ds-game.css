@@ -435,12 +435,15 @@ html.ds .coll .ball{aspect-ratio:1;block-size:100%;inline-size:auto;max-block-si
  border:3px solid var(--wi-gold);box-shadow:0 4px 0 var(--wi-scrim),inset 0 2px 0 rgba(255,255,255,.18);color:var(--wi-text)}
 html.ds .coll .ball.locked{border-color:var(--wi-locked);box-shadow:0 4px 0 var(--wi-scrim)}
 html.ds .coll .ball.locked b{color:var(--wi-text-dim)}
-html.ds .coll .ball.locked .bi{filter:grayscale(.6) brightness(.7)}
+html.ds .coll .ball.locked .bi{filter:brightness(0);opacity:.4}   /* the prize itself, as a dark silhouette (docs/UI_AUDIT.md part 2) */
+html.ds .coll .ball.locked small{border:1px solid var(--wi-line);border-radius:var(--wi-r-pill);padding:0 var(--wi-s2);background:var(--wi-navy-900)}
 html.ds .coll .ball b{color:var(--wi-text);font-size:var(--wi-fs-sm);font-weight:800}
 html.ds .coll .ball small{color:var(--wi-text-dim);font-size:var(--wi-fs-xs)}
-html.ds .coll .ball.sel{border-color:var(--wi-aqua);box-shadow:0 4px 0 var(--wi-scrim),0 0 0 3px rgba(46,230,197,.35),0 0 18px rgba(46,230,197,.45)}
+html.ds .coll .ball.sel{border-color:#FFE58A;box-shadow:0 4px 0 var(--wi-scrim),0 0 0 3px rgba(255,210,63,.45),0 0 20px rgba(255,210,63,.55)}
 html.ds .coll .ball.sel::after{display:none}
-html.ds .coll .ball.sel small{color:var(--wi-aqua);font-weight:800}
+html.ds .coll .ball.sel small{color:var(--wi-navy-900);background:var(--wi-gold);border-radius:var(--wi-r-pill);padding:0 var(--wi-s2);font-weight:800}
+html.ds .coll .ball[data-i="5"]:not(.locked) .bi{animation:wi-shimmer 2.6s ease-in-out infinite}@keyframes wi-shimmer{50%{filter:brightness(1.25) drop-shadow(0 0 8px rgba(255,210,63,.8))}}
+html.ds.calm .coll .ball .bi{animation:none}@media (prefers-reduced-motion:reduce){html.ds .coll .ball .bi{animation:none}}
 html.ds .coll .ball:focus-visible{outline:3px solid var(--wi-focus);outline-offset:3px}
 html.ds .coll .ball .lk{object-position:-9999px 0;background:url(../assets/al/ui/lock.hf_20261124_204751_addbed5a-f8d3-44ba-a8a6-199048276867.webp) center/contain no-repeat}
 
