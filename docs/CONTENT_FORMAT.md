@@ -46,9 +46,21 @@ python3 tools/level_check.py --index content/released.json
 Everywhere: Unicode NFC, no space at either end or two in a row, nothing URL-like, no key the schema does not
 name. The allowed characters leave out `< > &`, control, zero-width and direction characters by construction.
 
+**The file itself** (`check_file`): at most 32 KB (a level of 40 items at every length cap is about 17 KB); strict
+JSON in UTF-8 with no byte-order mark; **no key twice in one object** (a parser keeps one of the two silently, and
+which one differs between parsers: the reviewer could read one value and the game show the other); no `NaN` or
+`Infinity` (not JSON, though Python's `json` accepts them).
+
+**For reviewers: mixed directions.** `he`, `title` and `src` may mix Hebrew with digits, and `title` with Latin
+letters. Direction-control characters are refused, but a right-to-left line with digits or Latin still displays in
+an order that can differ from the order of the characters. Review these fields in the teacher's preview (the real
+game screen), not only in the raw JSON, and compare with her page.
+
 ## What the game must do with it
 - Re-check before showing (the same limits); drop a level that fails, never show it half.
-- Put every string in with `textContent`, never as HTML.
+- **Level text is set only with `textContent`**: never with `innerHTML` or `insertAdjacentHTML`, never in an
+  attribute (`title`, `aria-label`, `alt`, `data-*`, a style or a URL), never in a template string that becomes
+  HTML. A test feeds a level whose text is markup and checks it shows as text.
 - A teacher's words have no recorded clip: hide 🔊 and never call `say()` for them (no browser voice for content).
 - History keys stay `w:<en>`, shared with the built-in units, so a word met in two places is one item.
 

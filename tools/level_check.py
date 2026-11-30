@@ -13,12 +13,17 @@ limits are read from the schema, not copied here). On top of it, the rules a sch
   url      no URL-like text ("://", "www.")
   key_len  "<level id>/<item id>" fits public.items.item_key (64)
   index    an index entry matches its level file (id, ver, grade, subject, week, title), and no entry is listed twice
+and, on the file itself (check_file):
+  size     at most MAX_BYTES (a full level of 40 items at every length cap is about 17 KB)
+  json     strict JSON: UTF-8 without a byte-order mark, no key twice in one object (Python's json would keep the last),
+           no NaN or Infinity (not JSON; Python's json accepts them)
 Every error is (code, where, message). Exit code 0 only when every file passes."""
 import json, os, re, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA_DIR = os.path.join(ROOT, 'content', 'schema')
 ITEM_KEY_MAX = 64          # public.items.item_key (supabase/migrations/0001_schema.sql)
+MAX_BYTES = 32768          # a level or index file
 _schemas = {}
 
 
@@ -135,21 +140,65 @@ def check_index(ix, root=ROOT):
         seen.add((e['id'], e['ver']))
         p = level_path(root, e['id'], e['ver'])
         try:
-            with open(p, encoding='utf-8') as f:
-                lv = json.load(f)
-        except (OSError, ValueError) as ex:
+            with open(p, 'rb') as f:
+                lv, errs = parse(f.read())
+        except OSError as ex:
             out.append(('index', w, f'its level file cannot be read: {os.path.relpath(p, root)} ({type(ex).__name__})'))
             continue
-        out += [(c, f'{os.path.relpath(p, root)} {wh}', m) for c, wh, m in check_level(lv)]
+        out += [(c, f'{os.path.relpath(p, root)} {wh}', m) for c, wh, m in (errs or check_level(lv))]
+        if errs:
+            continue
         for k in ('id', 'ver', 'grade', 'subject', 'week', 'title'):
             if lv.get(k) != e[k]:
                 out.append(('index', f'{w}.{k}', f'is {e[k]!r} but the level file says {lv.get(k)!r}'))
     return out
 
 
+class _Bad(ValueError):
+    pass
+
+
+def _pairs(kv):
+    o = {}
+    for k, v in kv:
+        if k in o:
+            raise _Bad(f'the key {k!r} is in one object twice')
+        o[k] = v
+    return o
+
+
+def _const(name):
+    raise _Bad(f'{name} is not JSON')
+
+
+def parse(raw):
+    """bytes -> (value, errors): the size cap, then strict JSON"""
+    if len(raw) > MAX_BYTES:
+        return None, [('size', '$', f'the file is {len(raw)} bytes, more than {MAX_BYTES}')]
+    if raw.startswith(b'\xef\xbb\xbf'):
+        return None, [('json', '$', 'starts with a byte-order mark')]
+    try:
+        return json.loads(raw.decode('utf-8'), object_pairs_hook=_pairs, parse_constant=_const), []
+    except _Bad as e:
+        return None, [('json', '$', str(e))]
+    except (UnicodeDecodeError, ValueError) as e:
+        return None, [('json', '$', f'not valid JSON in UTF-8 ({type(e).__name__})')]
+
+
+def check_file(path):
+    """every error of one level file: the file itself, then the level"""
+    with open(path, 'rb') as f:
+        lv, errs = parse(f.read())
+    return errs or check_level(lv)
+
+
 def load(path):
-    with open(path, encoding='utf-8') as f:
-        return json.load(f)
+    """a file parsed strictly; ValueError with the reason when it is not acceptable JSON"""
+    with open(path, 'rb') as f:
+        v, errs = parse(f.read())
+    if errs:
+        raise ValueError('; '.join(f'{c}: {m}' for c, _, m in errs))
+    return v
 
 
 def main(argv):
@@ -158,16 +207,15 @@ def main(argv):
     bad = 0
     if argv[0] == '--index':
         for p in argv[1:]:
-            errs = check_index(load(p))
+            with open(p, 'rb') as f:
+                ix, errs = parse(f.read())
+            errs = errs or check_index(ix)
             bad += bool(errs)
             print(('FAIL ' if errs else 'ok   ') + p)
             for c, w, m in errs: print(f'  {c}: {w} {m}')
     else:
         for p in argv:
-            try:
-                errs = check_level(load(p))
-            except ValueError as ex:
-                errs = [('json', p, str(ex))]
+            errs = check_file(p)
             bad += bool(errs)
             print(('FAIL ' if errs else 'ok   ') + p)
             for c, w, m in errs: print(f'  {c}: {w} {m}')

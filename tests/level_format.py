@@ -3,7 +3,8 @@
 """The level format v1 (docs/CONTENT_FORMAT.md, content/schema/, tools/level_check.py): python3 tests/level_format.py
 
   - every good fixture (content/fixtures/good/) passes the checker, and every bad one (content/fixtures/bad/) fails with
-    the rule its name starts with (`dup_en__case.json` fails on dup_en);
+    the rule its name starts with (`dup_en__case.json` fails on dup_en), the file rules included: a key twice in one
+    object, NaN or Infinity, a byte-order mark, a file over the size cap; a level at every length cap fits the cap;
   - the schema files say the same as the checker: with the jsonschema package (when installed) every good fixture
     passes, every `schema__` fixture fails, and every other bad fixture passes the schema (its rule is beyond a schema);
   - in JavaScript too (the game's side): every pattern of the schema compiles in node, the good fixtures match, and the
@@ -37,12 +38,21 @@ good = sorted(glob.glob(os.path.join(ROOT, 'content/fixtures/good/*.json')))
 bad = sorted(glob.glob(os.path.join(ROOT, 'content/fixtures/bad/*.json')))
 check(f'fixtures present ({len(good)} good, {len(bad)} bad)', len(good) >= 3 and len(bad) >= 25)
 for p in good:
-    e = L.check_level(load(p))
+    e = L.check_file(p)
     check(f'good {os.path.basename(p)}: no error', not e, e)
 for p in bad:
     want = os.path.basename(p).split('__')[0]
-    codes = {c for c, _, _ in L.check_level(load(p))}
+    codes = {c for c, _, _ in L.check_file(p)}
     check(f'bad {os.path.basename(p)}: fails on {want}', want in codes, sorted(codes))
+# the size cap is not too tight: a level of 40 items at every length cap, pretty-printed, passes and fits
+he40, tmp_lv = 'ש' * 40, None
+full = {'v': 1, 'id': 'lvl_' + 'f' * 30, 'ver': 9999, 'kind': 'words', 'grade': 12, 'subject': 'en', 'week': '2026-W53',
+        'title': 'ת' * 40, 'items': [{'id': f'{i:02d}' + 'z' * 18, 'en': f'{i:02d}' + 'e' * 38, 'he': he40,
+                                       'sentence': 's' * 120, 'src': 'ע' * 20, 'ours': True} for i in range(40)]}
+raw = json.dumps(full, ensure_ascii=False, indent=2).encode()
+v, e = L.parse(raw)
+check(f'a level at every length cap ({len(raw)} bytes, indented) is under the {L.MAX_BYTES}-byte cap and passes',
+      not e and not L.check_level(v) and len(raw) < L.MAX_BYTES, (len(raw), e or L.check_level(v)))
 
 # ---- the schema files, read by a real JSON Schema implementation ----
 try:
@@ -58,6 +68,8 @@ if jsonschema:
         check(f'jsonschema: good {os.path.basename(p)} passes', V.is_valid(load(p)))
     for p in bad:
         n = os.path.basename(p)
+        if n.startswith('json__'):
+            continue   # not JSON at all (a key twice, NaN, a byte-order mark): no schema reads it
         if n.startswith('schema__'):
             check(f'jsonschema: {n} fails', not V.is_valid(load(p)))
         else:
