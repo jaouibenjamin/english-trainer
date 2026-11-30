@@ -3,7 +3,7 @@
 -- class in the window: is there enough practice to tell, and if so "could use more practice" or "fine", whether it is
 -- "getting stronger", and the few words that kept going wrong. Computed on read from answers and answer_daily; nothing
 -- is stored and no new personal data is made. The design was agreed with the backend engineer before this was written.
--- A new migration, not an edit of 0001 to 0014 (docs/LESSONS.md entry 16).
+-- A new migration, not an edit of 0001 to 0017 (docs/LESSONS.md entry 16).
 --
 -- Who reads what: only a teacher of the class (public.teachers, the same rule as app.teaches) and only a real class
 -- (kind 'class': a removed pupil sits in a limbo class, which nobody teaches, and drops out). Anyone else gets no rows,

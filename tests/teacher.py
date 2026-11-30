@@ -30,7 +30,7 @@ ROWS = {'teacher_view': [dict(pupil_id=P1, class_id=C1, display_name='פלוני
         'classes': [dict(id=C1, name='ה׳1')],
         'teacher_items': [dict(item_key='hobby', tries=9, wrong=6, error_pct=67), dict(item_key='kick', tries=5, wrong=1, error_pct=20)],
         'backend_health': [dict(warn=True, resets_day=2, resets_cap=15)]}
-# teacher_insights (migration 0016), as the database returns it: one row per pupil and topic. part-1: two pupils who could
+# teacher_insights (migration 0018), as the database returns it: one row per pupil and topic. part-1: two pupils who could
 # use more practice (one of them getting stronger, one with an HTML name), one fine; part-2: worth a lesson; a status the
 # page does not know is shown as "not enough practice yet"
 INS_ROWS = [dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='part-1', status='more', n=10, right_first=5, stronger=True, items=['hobby', 'kick'], lesson=False),

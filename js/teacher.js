@@ -23,7 +23,7 @@ let tsb=false;
 try{const q=new URLSearchParams(location.search).get('tsb');if(q==='1')localStorage.setItem('wi_tsb','1');else if(q==='0')localStorage.removeItem('wi_tsb');tsb=localStorage.getItem('wi_tsb')==='1'}catch(e){}
 /* "מה כדאי לחזק" (docs/TEACHER_INSIGHTS.md, slice 1): English, read only, behind its own switch (?ins=1 once, ?ins=0
    to remove it). Without it the tab is never shown and teacher_insights is never asked. The numbers are the database's
-   (migration 0016: her classes only); this page only groups and words them. No ranking, no class average, no red: the
+   (migration 0018: her classes only); this page only groups and words them. No ranking, no class average, no red: the
    class view has counts only, the names are inside an opened row, alphabetical. Every value with textContent. */
 let ins=false;
 try{const q=new URLSearchParams(location.search).get('ins');if(q==='1')localStorage.setItem('wi_ins','1');else if(q==='0')localStorage.removeItem('wi_ins');ins=localStorage.getItem('wi_ins')==='1'}catch(e){}

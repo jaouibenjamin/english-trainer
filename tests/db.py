@@ -1000,7 +1000,7 @@ def test_grades(db):
 
 
 def test_insights(db):
-    """Teacher insights, slice 1 (docs/TEACHER_INSIGHTS.md; migration 0016): who reads it, and each threshold at its edge.
+    """Teacher insights, slice 1 (docs/TEACHER_INSIGHTS.md; migration 0018): who reads it, and each threshold at its edge.
     A class of its own (C3, teacher T3), invented names, answers placed by day so every rule is hit exactly."""
     print('\n== teacher insights: her classes only; the thresholds at their edges ==')
     C3, T3, LB = U(0x1C3), U(0x1F3), U(0x1CB)          # ids no other test uses
