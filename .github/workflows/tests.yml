@@ -57,6 +57,8 @@ jobs:
           command -v psql >/dev/null || need="$need postgresql-client"
           command -v ffmpeg >/dev/null || need="$need ffmpeg"
           command -v gpg >/dev/null || need="$need gnupg"
+          # the suites measure Hebrew and Latin text in the fallback fonts of a dev machine (FreeSans etc.); the runner has only DejaVu and Liberation
+          fc-list | grep -qi freesans || need="$need fonts-freefont-ttf"
           if [ -n "$need" ]; then sudo apt-get update -qq && sudo apt-get install -y -qq $need; fi
           test -x /usr/bin/google-chrome || { echo "no Chrome at /usr/bin/google-chrome (the suites look there; CHROME=... overrides it for some)"; exit 1; }
           google-chrome --version; node --version; psql --version; ffmpeg -version | head -1; gpg --version | head -1
