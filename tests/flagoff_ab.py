@@ -113,8 +113,23 @@ class SideFails(list):
     def __init__(self, it=()):
         super().__init__(it); self.by = {'old': [], 'new': []}
     def append(self, x):
-        if SIDE.get() in self.by: self.by[SIDE.get()].append(x)
+        side = SIDE.get()
+        if side in self.by:
+            self.by[side].append(x)
+            # say at once which version failed it (tests/play.py check() has just printed the FAIL line)
+            print("     ^ on the " + ("live version" if side == "old" else "candidate (this checkout)"), flush=True)
         super().append(x)
+
+
+class SideOut:
+    """stdout, but a FAIL line printed by the live version's walk reads 'LIVE FAIL': tests/all.py counts every line that
+    starts with FAIL, and a check the live version fails on purpose (declared in EXPECTED) must not count. One it fails
+    that is not declared still fails the suite: 'old: the walk reached every step' below, and the exit code."""
+    def __init__(self, out): self.out = out
+    def write(self, t):
+        if SIDE.get() == 'old' and t.startswith('FAIL '): t = 'LIVE ' + t
+        return self.out.write(t)
+    def __getattr__(self, k): return getattr(self.out, k)
 
 
 async def walk(b, side, port, MS, MK):
@@ -231,6 +246,7 @@ async def main():
         print(f'live = {prev} (port {po}), new = this checkout (port {pn})', flush=True)
         res = {}
         P.fails = SideFails(P.fails)   # play.check() reads the module's `fails` when it is called
+        sys.stdout = SideOut(sys.stdout)
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
             # both sides at once (own context each): half the time; the walk does not depend on how fast a side runs
@@ -247,7 +263,8 @@ async def main():
     for f in list(old['helper_fails']):
         if ('helper', f) in allowed_keys:
             old['helper_fails'].remove(f); P.fails.remove(f); used.add(('helper', f))
-            print(f'    allowed on the live version: {f}')
+            print(f'PASS allowed: the live version fails "{f}", declared in EXPECTED (the change it checks is not live yet); the candidate passes it', flush=True)
+    print(f'failures not declared in EXPECTED, by side: live version {old["helper_fails"]}, candidate {new["helper_fails"]}', flush=True)
     for s in ('old', 'new'):
         P.check(f'{s}: the walk reached every step ({len(res[s]["views"])} views, {len(res[s]["saves"])} saves)', not res[s]['helper_fails'] and len(res[s]['views']) == STEPS, res[s]['helper_fails'])
     P.check('both sides drew the same mock question', old['typed'] == new['typed'] and old['typed'], f'{old["typed"]} / {new["typed"]}')
