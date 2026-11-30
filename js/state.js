@@ -16,12 +16,14 @@ const blankG=()=>({st:{},ball:0,ob:{},plays:0});
 export const blank=()=>({m:{st:{},plays:0},w:{},read:{},parts:[1,2,3,4,5],dir:'en-he',cnt:10,me:[],ct:3,ccnt:15,ctypes:['en-he','he-en','tobe'],pts:0,st:{},day:'',streak:0,u:null,lastC:'',g:blankG()});
 export let S=blank();
 function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}fix()}
-// S.h: docs/features/hist.md
-const HON=(()=>{let q,on;try{const u=new URLSearchParams(location.search);q=u.get('hist');if(q==='1')localStorage.setItem('wi_hist','1');else if(q==='0')localStorage.removeItem('wi_hist');on=localStorage.getItem('wi_hist')==='1';
- if(q!==null){u.delete('hist');const r=u+'';history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash)}}catch(e){on=q==='1'}return on})();
+// S.h: docs/features/hist.md; ?learn=1 (the daily review, docs/features/review.md) switches it on too
+const HON=(()=>{let on=false,u,d=0;try{u=new URLSearchParams(location.search)}catch(e){return on}   // storage and the address each in its own try
+ for(const k of['hist','learn']){const q=u.get(k);if(q==='1')on=true;if(q!==null)u.delete(k),d=1;try{if(q==='1')localStorage.setItem('wi_'+k,'1');else if(q==='0')localStorage.removeItem('wi_'+k)}catch(e){}}
+ try{on=on||localStorage.getItem('wi_hist')==='1'||localStorage.getItem('wi_learn')==='1'}catch(e){}
+ if(d)try{const r=u+'';history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash)}catch(e){}return on})();
 let H=null,hWait=null;const hPend=[];
 const isH=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
-function hLoad(){if(H||hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
+function hLoad(){if(hWait)return;hWait=import('./hist.js').then(m=>{H=m;hReady()}).catch(()=>{hWait=null})}
 function hReady(){
  if(gone)return;const before=sig(S);
  try{for(const p of hPend.splice(0))if(p.s===S&&typeof H.mergeHist==='function')S.h=H.mergeHist(S.h,p.h)||S.h;
