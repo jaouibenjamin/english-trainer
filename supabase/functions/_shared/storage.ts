@@ -29,7 +29,13 @@ export function storageApi(url: string, key: string): Store {
     },
     async read(path) {
       const r = await call(`/object/authenticated/${BUCKET}/${enc(path)}`, { headers: h() });
-      if (!r.ok) { await r.body?.cancel(); return null; }
+      // null only when Storage says the object is not there (404, or 400 with "not_found"); any other failure throws,
+      // so an outage is never read as a missing file and nothing is deleted for it (docs/LESSONS.md entry 22)
+      if (!r.ok) {
+        const j = r.status === 400 || r.status === 404 ? await json(r) : (await r.body?.cancel(), null);
+        if (r.status === 404 || /not.?found/i.test(String(j?.error ?? "")) || String(j?.statusCode ?? "") === "404") return null;
+        throw Object.assign(new Error("storage"), { step: "read", status: r.status });
+      }
       return new Uint8Array(await r.arrayBuffer());
     },
     async signRead(path, seconds) {

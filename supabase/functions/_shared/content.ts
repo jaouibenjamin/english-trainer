@@ -16,7 +16,7 @@ export interface Store {
   signUpload(path: string): Promise<string>;
   /** copy from -> to inside the bucket; false when from is not there */
   copy(from: string, to: string): Promise<boolean>;
-  /** the object's bytes, or null when it is not there */
+  /** the object's bytes, or null when it is not there; throws when Storage fails (never null for an error) */
   read(path: string): Promise<Uint8Array | null>;
   /** a signed URL to GET the object for `seconds` */
   signRead(path: string, seconds: number): Promise<string | null>;
@@ -101,15 +101,16 @@ export async function requestSubmit(d: ContentDeps, b: Body, ctx: Ctx): Promise<
       // a copy that fails because an earlier try of this submit made it (copy never overwrites): that copy is
       // checked like a new one; nobody holds an upload URL for checked/
       await d.store.copy(f.path, dst);
-      const bytes = await d.store.read(dst);
+      const bytes = await d.store.read(dst); // throws when Storage fails: the whole submit is then retried
       if (!bytes) e = "missing";
       else {
         size = bytes.length;
         if (size !== f.bytes || size > cap) e = "size";
         else if (!magicOk(f.type, bytes)) e = "type";
         else sha = await sha256bytes(bytes);
+        // removed only when its bytes were read and judged bad, never because it could not be read
+        if (e) await d.store.remove([dst]);
       }
-      if (e) await d.store.remove([dst]);
     }
     checked.push(e ? { n: f.n, ok: false } : { n: f.n, ok: true, sha256: sha, bytes: size });
     out.push(e ? { n: f.n, ok: false, e } : { n: f.n, ok: true });

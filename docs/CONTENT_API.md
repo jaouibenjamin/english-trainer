@@ -38,5 +38,15 @@ the backup, once, with no retry.
 
 ## Not tested against the real project yet (the live check of phase 1)
 Storage's REST calls (`storage.ts`: sign upload without upsert, copy, authenticated read, sign read, list, delete
-by prefixes) and the database's text rules under Supabase's own locale. Also to check live: that the function logs
-do not record the `x-builder-token` header.
+by prefixes) and the database's text rules under Supabase's own locale. Also to check live:
+- the builder's proxy adds `x-builder-token` to every request to the project host (`/rest/v1`, `/functions/v1`, and the
+  Storage GET of a signed read URL): the API (edge), PostgREST, Storage and function logs must not record it;
+- the answer `read` gets for an object that is not there (404, or 400 with `not_found`: `storage.ts` returns null only
+  for those and throws on anything else);
+- `copy` does not overwrite, and a second `PUT` to an upload URL with `x-upsert: true` is refused.
+
+## Setting up the builder token (owner, on the laptop)
+Generated, never typed or shown: `T=$(openssl rand -hex 32)` (64 hex characters, 256 bits, like the export token).
+Only its sha256 goes into the database: `printf %s "$T" | sha256sum | cut -d' ' -f1`, pasted into
+`update private.settings set builder_token_hash = '<that hash>';` in the SQL editor. `$T` itself is saved once as the
+network secret of the builder session's environment (header `x-builder-token`, host `<ref>.supabase.co`), then `unset T`.

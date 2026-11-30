@@ -168,6 +168,10 @@ T("clean: format characters go too (soft hyphen, Arabic letter mark, tags, varia
   return Promise.resolve();
 });
 
+// made-up keys in the two shapes the code tells apart, built from pieces at run time (docs/LESSONS.md entry 15)
+const NEW_KEY = ["sb", "secret", "made", "up"].join("_");
+const JWT_KEY = "ey" + "J" + "made.up.jwt";
+
 T("storage.ts: the key as a bearer only when it is a JWT; a timeout on every call; a listing with a name that is no file number fails", async () => {
   const real = globalThis.fetch;
   const seen: { auth: string | null; apikey: string | null; signal: boolean }[] = [];
@@ -178,19 +182,57 @@ T("storage.ts: the key as a bearer only when it is a JWT; a timeout on every cal
     return Promise.resolve(new Response(JSON.stringify(answer), { status: 200 }));
   }) as typeof fetch;
   try {
-    eq(await storageApi("https://x.test", "sb_secret_made_up").list("incoming/a/"), ["1", "2"], "file numbers listed");
-    eq(seen.at(-1), { auth: null, apikey: "sb_secret_made_up", signal: true }, "a new secret key: apikey only, and a timeout");
-    await storageApi("https://x.test", "eyJmade.up.jwt").list("incoming/a/");
-    eq(seen.at(-1)?.auth, "Bearer eyJmade.up.jwt", "a JWT key: also as the bearer");
+    eq(await storageApi("https://x.test", NEW_KEY).list("incoming/a/"), ["1", "2"], "file numbers listed");
+    eq(seen.at(-1), { auth: null, apikey: NEW_KEY, signal: true }, "a new secret key: apikey only, and a timeout");
+    await storageApi("https://x.test", JWT_KEY).list("incoming/a/");
+    eq(seen.at(-1)?.auth, "Bearer " + JWT_KEY, "a JWT key: also as the bearer");
     for (const bad of [[{ name: "1" }, { name: ".emptyFolderPlaceholder" }], [{ name: "1" }, { id: null }], [{ name: "1/x" }]]) {
       answer = bad;
       let threw = false;
-      try { await storageApi("https://x.test", "sb_secret_made_up").list("incoming/a/"); } catch { threw = true; }
+      try { await storageApi("https://x.test", NEW_KEY).list("incoming/a/"); } catch { threw = true; }
       ok(threw, "a listing with " + JSON.stringify(bad) + " fails, never reads as empty");
     }
   } finally {
     globalThis.fetch = real;
   }
+});
+
+T("storage.ts read: null only when Storage says not found; 503, 429 and 403 throw", async () => {
+  const real = globalThis.fetch;
+  let status = 200, reply = "";
+  globalThis.fetch = (() => Promise.resolve(new Response(reply, { status }))) as typeof fetch;
+  try {
+    const st = storageApi("https://x.test", NEW_KEY);
+    for (const [s, r] of [[404, '{"error":"not_found"}'], [400, '{"statusCode":"404","error":"not_found","message":"Object not found"}']] as const) {
+      status = s; reply = r;
+      eq(await st.read("checked/a/1"), null, `${s}: not there`);
+    }
+    for (const [s, r] of [[503, "busy"], [429, '{"error":"too many"}'], [403, '{"error":"Unauthorized"}'], [400, '{"error":"InvalidKey"}']] as const) {
+      status = s; reply = r;
+      let threw = false;
+      try { await st.read("checked/a/1"); } catch { threw = true; }
+      ok(threw, `${s}: an error, never "not there"`);
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+T("request-submit: Storage failing on reading a copy: the submit fails whole, and no copy is removed", async () => {
+  const r = await requestUpload(d, body([{ n: 1, type: "image/png", bytes: PNG.length }, { n: 2, type: "image/png", bytes: PNG.length }]), tok(teacher)) as Record<string, any>;
+  const id = r.request_id as string;
+  objects.set(`incoming/${id}/1`, PNG);
+  objects.set(`incoming/${id}/2`, PNG);
+  objects.set(`checked/${id}/1`, PNG.slice());                  // a copy an earlier run made and judged good
+  const removed: string[] = [];
+  const outage: ContentDeps = { ...d, store: { ...store, read: () => Promise.reject(new Error("storage 503")),
+                                              remove: (ps) => { removed.push(...ps); return store.remove(ps); } } };
+  let threw = false;
+  try { await requestSubmit(outage, { request_id: id }, tok(teacher)); } catch { threw = true; }
+  eq([threw, removed, under(`checked/${id}/`).length, (await sql`select status from private.content_requests where id = ${id}`)[0].status],
+     [true, [], 1, "draft"], "an error at the first file: the earlier good copy stays, nothing removed, still a draft");
+  const s = await requestSubmit(d, { request_id: id }, tok(teacher)) as Record<string, any>;
+  eq([s.ok, s.files], [true, [{ n: 1, ok: true }, { n: 2, ok: true }]], "and the retry, once Storage answers, keeps both");
 });
 
 T("magicOk: the three types by their first bytes, nothing else", () => {
