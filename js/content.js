@@ -37,16 +37,21 @@ export function levelOk(L){
    format: tools/level_check.py does not know it) */
 export const playable=L=>levelOk(L)&&new Set(L.items.map(i=>i.he)).size>=4;
 
+/* a fetched file as JSON: at most 32 KB, no leading byte-order mark (docs/CONTENT_FORMAT.md); NaN and Infinity are
+   not JSON and fail here. A key given twice in one object cannot be seen after parsing: the builder and the database
+   reject that */
+export function parse(t){if(typeof t!=='string'||new TextEncoder().encode(t).length>32768||t.charCodeAt(0)===0xFEFF)return null;try{return JSON.parse(t)}catch(e){return null}}
+
 /* the released levels this device can play (checked; a bad entry is left out) */
 export async function released(){
- try{const r=await fetch('content/released.json',{cache:'no-cache'});if(!r.ok)return[];const j=await r.json();
+ try{const r=await fetch('content/released.json',{cache:'no-cache'});if(!r.ok)return[];const j=parse(await r.text());
   return j&&j.v===1&&Array.isArray(j.levels)?j.levels.filter(metaOk):[]}catch(e){return[]}}
 
 /* one level: from this device's store if it holds that version, else fetched, checked and kept (older versions of the
    same level dropped). Null when it cannot be had or fails a rule */
 export async function level(m){if(!metaOk(m))return null;const k=KEY+m.id+'@'+m.ver;
  try{const s=JSON.parse(localStorage.getItem(k)||'null');if(levelOk(s)&&s.id===m.id&&s.ver===m.ver)return s}catch(e){}
- try{const r=await fetch('content/levels/'+m.id+'.v'+m.ver+'.json',{cache:'force-cache'});if(!r.ok)return null;const L=await r.json();
+ try{const r=await fetch('content/levels/'+m.id+'.v'+m.ver+'.json',{cache:'force-cache'});if(!r.ok)return null;const L=parse(await r.text());
   if(!levelOk(L)||L.id!==m.id||L.ver!==m.ver)return null;
   try{for(const x of Object.keys(localStorage))if(x.startsWith(KEY+m.id+'@'))localStorage.removeItem(x);localStorage.setItem(k,JSON.stringify(L))}catch(e){}
   return L}catch(e){return null}}

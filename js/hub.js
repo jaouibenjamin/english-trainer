@@ -139,9 +139,9 @@ export async function draw(view,c){
   if(on)s2.append(ltr(rv.n),document.createTextNode(' שאלות · 5 דקות'));else s2.textContent='הכול זכור! אפשר לשחק חופשי';t.appendChild(s2);
   k.append(el('span','hub__tag','היום'),el('span','hub__ri',on?'↻':'✓'),t);card.replaceChildren(k);fit()}).catch(()=>{});
  /* this week's words: a released level (js/content.js), behind the content switch, on its own row under today's card;
-    its title as text only */
+    its title as text only, never in an attribute (docs/CONTENT_FORMAT.md): the card is named by its own text */
  if(c.week&&typeof c.week.then==='function')c.week.then(w=>{if(!w||!c.live()||!sec.isConnected)return;
-  const row=el('div','hub__cardrow hub__cardrow--week'),k=btn('hub__card hub__card--week','cplay/'+w.id,'המילים של השבוע: '+w.title),t=el('span','hub__ct');
+  const row=el('div','hub__cardrow hub__cardrow--week'),k=btn('hub__card hub__card--week','cplay/'+w.id),t=el('span','hub__ct');
   t.append(el('b',null,'המילים של השבוע'),el('small',null,w.title));k.append(el('span','hub__tag','השבוע'),img(PIC.en,'hub__ci'),t);row.appendChild(k);top.appendChild(row);fit()}).catch(()=>{});
  if(fig.dataset.loop)later(fig,sec);
 }

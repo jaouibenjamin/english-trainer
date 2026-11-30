@@ -93,8 +93,11 @@ async def main():
             for kind, want in (('good', True), ('bad', False)):
                 d = os.path.join(fx, kind)
                 for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-                    L = json.load(open(os.path.join(d, f), encoding='utf-8'))
-                    check(f'the backend\'s fixture {kind}/{f}: the client agrees', await pg.evaluate("L=>import('./js/content.js').then(C=>C.levelOk(L))", L) is want)
+                    if f.startswith('json__dup_'):
+                        continue   # a key twice in one object: JSON.parse keeps the last, so only the builder and the database can see it
+                    raw = open(os.path.join(d, f), encoding='utf-8', newline='').read()   # the file's own text: its size, a BOM, NaN
+                    got = await pg.evaluate("t=>import('./js/content.js').then(C=>C.levelOk(C.parse(t)))", raw)
+                    check(f'the backend\'s fixture {kind}/{f}: the client agrees (its text parsed as the game parses it)', got is want)
             await c.close()
 
             # ---- without the switch
@@ -115,6 +118,8 @@ async def main():
             m = await pg.evaluate("(()=>{const k=document.querySelector('.hub__card--week'),s=k&&k.querySelector('small');return k&&{b:k.querySelector('b').textContent,s:s.textContent,kids:s.children.length,to:k.dataset.hubTo}})()")
             check('the hub: "המילים של השבוע" with the level\'s title, set as text (no element made from it), leading to the level',
                   m and m['b'] == 'המילים של השבוע' and m['s'] == SAMPLE['title'] and m['kids'] == 0 and m['to'] == 'cplay/lvl_unit1_school', m)
+            attrs = await pg.evaluate("t=>[...document.querySelectorAll('*')].flatMap(e=>[...e.attributes].filter(a=>a.value.includes(t)).map(a=>e.tagName+'@'+a.name))", SAMPLE['title'])
+            check('the level\'s title is in no attribute (title, aria-label, alt, data-*)', attrs == [], attrs)
             if SHOTS:
                 os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'content-hub.png'))
             await pg.locator('.hub__card--week').tap(); await P.lv(pg, 'sling'); await pg.wait_for_timeout(900)
