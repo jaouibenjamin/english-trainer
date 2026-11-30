@@ -121,6 +121,17 @@ class SideFails(list):
         super().append(x)
 
 
+class SideOut:
+    """stdout, but a FAIL line printed by the live version's walk reads 'LIVE FAIL': tests/all.py counts every line that
+    starts with FAIL, and a check the live version fails on purpose (declared in EXPECTED) must not count. One it fails
+    that is not declared still fails the suite: 'old: the walk reached every step' below, and the exit code."""
+    def __init__(self, out): self.out = out
+    def write(self, t):
+        if SIDE.get() == 'old' and t.startswith('FAIL '): t = 'LIVE ' + t
+        return self.out.write(t)
+    def __getattr__(self, k): return getattr(self.out, k)
+
+
 async def walk(b, side, port, MS, MK):
     SIDE.set(side)
     base = f'http://127.0.0.1:{port}/'
@@ -235,6 +246,7 @@ async def main():
         print(f'live = {prev} (port {po}), new = this checkout (port {pn})', flush=True)
         res = {}
         P.fails = SideFails(P.fails)   # play.check() reads the module's `fails` when it is called
+        sys.stdout = SideOut(sys.stdout)
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
             # both sides at once (own context each): half the time; the walk does not depend on how fast a side runs
