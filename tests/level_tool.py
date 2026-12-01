@@ -207,6 +207,17 @@ try:
        [one(f"select private.request_set('{fxx}', 'declined', {v}, null)->>'e'") for fxx in [request(c5)]
         for v in ["'a' || chr(8232) || 'b'", "'a' || chr(917569) || 'b'", "'a' || chr(65039) || 'b'", "'a' || chr(173) || 'b'"]],
        ['input'] * 4)
+    eq('and the invisible filler letters, and an address without its scheme (0022)',
+       [one(f"select private.request_set('{fxx}', 'declined', {v}, null)->>'e'") for fxx in [request(c5)]
+        for v in ["'a' || chr(12644) || 'b'", "'a' || chr(4447) || 'b'", "'a' || chr(10240) || 'b'", "'a' || chr(65440) || 'b'", "'see x.com/abc'", "'see EXAMPLE.org/x'"]],
+       ['input'] * 6)
+    eq('an address in fullwidth letters, or with a division slash: refused too (NFKC)',
+       [one(f"select app.plain_text({v}, 300)") for v in ["'ｈｔｔｐｓ：／／ｘ．ｃｏｍ'", "'ｗｗｗ．ｘ．ｃｏｍ'", "'x.com' || chr(8725) || 'abc'"]], ['f', 'f', 'f'])
+    eq('Hebrew with its marks, a page number and a time still pass', [one(f"select app.plain_text({v}, 300)") for v in
+       ["'העמוד מכיל שם של ילד'", "'עמ׳ 12, p.12 ו־3.5 שעות'", "'\"goal\" היא \"שער\"'"]], ['t', 't', 't'])
+    for bad, what in [('a\u3164b', 'a filler letter'), ('see x.com/abc', 'an address without its scheme')]:
+        r = tool(['decline', fxx_d := request(c5), '--reason', bad], E)
+        check(f'the tool refuses a reason with {what} too', r.returncode != 0 and 'the reason' in r.stderr, r.stderr)
 
     # ------------------------------------------------------------------ a level file that tries to drive the terminal (review of #247, S3)
     evil = os.path.join(tmp, 'evil.json')
@@ -270,6 +281,40 @@ try:
     check('a second level for the same request: refused by the database (one level per request)', r.returncode != 0
           and 'content_levels_one_per_request' in r.stderr, r.stderr)
     eq('a fix on a declined request: refused', db.rpc(T, 'teacher_level_fix', dict(p_id='lvl_declined_t', p_ver=1, p_note='x'))[0], {'ok': False, 'e': 'state'})
+
+    # ------------------------------------------------------------------ level_add waits for the request row (0022, N5)
+    lk = request(c5, status='seen')
+    holder = subprocess.Popen([os.path.join(db.bin, 'psql'), '-X', '-q', '-h', db.sock, '-p', str(db.port), '-U', 'postgres', '-d', pg.DB],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+    holder.stdin.write(f"begin; select 1 from private.content_requests where id = '{lk}' for update;\n"); holder.stdin.flush()
+    import time as _t; _t.sleep(1.0)
+    with open(level_file('lvl_lock_test.v1.json', id='lvl_lock_test'), encoding='utf-8') as f:
+        body = f.read()
+    _, err = db.psql(f"set lock_timeout = '500ms'; select private.level_add($b${body}$b$::jsonb, '{lk}');")
+    check('a version for a request whose row another session holds (her fix, her confirm) waits for it: it never crosses them',
+          err is not None and 'lock timeout' in err, err)
+    holder.stdin.write('rollback;\n'); holder.stdin.close(); holder.wait(timeout=10)
+    eq('and once the row is free it goes in', json.loads(one(f"select private.level_add($b${body}$b$::jsonb, '{lk}')::text")).get('ok'), True)
+
+    # ---- and the other way round: a version being added while she fixes or confirms the one before (review of #254, S1)
+    import threading as _th
+    for what in ('fix', 'confirm'):
+        rq = request(c5, status='seen')
+        lid = 'lvl_race_' + what
+        assert tool(['add', level_file(f'{lid}.v1.json', id=lid), '--request', rq, '--apply'], E).returncode == 0
+        with open(level_file(f'{lid}.v2.json', id=lid, ver=2), encoding='utf-8') as f:
+            body2 = f.read()
+        holder = subprocess.Popen([os.path.join(db.bin, 'psql'), '-X', '-q', '-h', db.sock, '-p', str(db.port), '-U', 'postgres', '-d', pg.DB],
+                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+        holder.stdin.write(f"begin; select private.level_add($b${body2}$b$::jsonb, '{rq}');\n"); holder.stdin.flush()
+        _t.sleep(1.0)
+        got = {}
+        call = (lambda: db.rpc(('authenticated', teacher), 'teacher_level_fix', dict(p_id=lid, p_ver=1, p_note='word 3'))) if what == 'fix' else \
+               (lambda: db.rpc(('authenticated', teacher), 'teacher_level_confirm', dict(p_id=lid, p_ver=1)))
+        th = _th.Thread(target=lambda: got.update(r=call())); th.start(); _t.sleep(1.0)
+        holder.stdin.write('commit;\n'); holder.stdin.close(); holder.wait(timeout=10); th.join(timeout=15)
+        eq(f'her {what} of v1 that waited while v2 was being added: refused once v2 is in (state), never against the old version',
+           (got.get('r') or [None])[0], {'ok': False, 'e': 'state'})
 
     # ------------------------------------------------------------------ the password is never printed
     pw = 'made-up-password-' + 'q7'

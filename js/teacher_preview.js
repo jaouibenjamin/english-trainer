@@ -16,10 +16,10 @@ const STALE='השלב הזה כבר עודכן או שאינו מחכה לבדי
    the byte-order mark, interlinear annotation marks, tag characters); NFC; single spaces, trimmed; 500 characters
    counted as characters, not code units (review of #249: S1, N2) */
 export const clean=t=>[...String(t).replace(/[\t\n\r\u2028\u2029]/g,' ')
- .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0f\ufeff\ufff9-\ufffb\u{E0000}-\u{E007F}]/gu,'')
+ .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2069\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{E0000}-\u{E01EF}]/gu,'')
  .normalize('NFC').replace(/\s+/g,' ').trim()].slice(0,NOTE).join('');
 /* no web addresses in her note: the server refuses them (it gets its own words, not "try again") */
-export const hasUrl=t=>/www\.|:[/]{2}/i.test(t);   // ":" and two slashes (written as a class: tests/remote_guard.py reads a double slash as an address)
+export const hasUrl=t=>/www\.|:[/]{2}|[a-z0-9-]+\.[a-z]{2,}[/\u2215\u2044]/i.test(String(t).normalize('NFKC'));   // ":" and two slashes, or an address without its scheme ("x.com/abc", 0022) (each slash written as a class: tests/remote_guard.py reads a double slash as an address)
 const ERR={forbidden:'אין לך הרשאה לשלב הזה.',state:'השלב כבר לא מחכה לבדיקה (אולי כבר אושר או עודכן). רעננו את הרשימה.',
  input:'משהו לא תקין בבקשה. נסו שוב.',net:'אין חיבור לאינטרנט. נסו שוב.',server:'משהו השתבש. נסו שוב.'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};

@@ -276,8 +276,9 @@ def request_line(db, rid):
 
 def cmd_decline(db, a):
     reason = unicodedata.normalize('NFC', ' '.join(a.reason.split()))
-    if (not reason or len(reason) > 300 or any(unicodedata.category(c) in ('Cc', 'Cf', 'Zl', 'Zp', 'Co', 'Cs') for c in reason)
-            or '://' in reason or 'www.' in reason.lower() or re.search('[\u034f\u180b-\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef]', reason)):
+    if (not reason or len(reason) > 300 or any(unicodedata.category(c) in ('Cc', 'Cf', 'Zl', 'Zp', 'Co', 'Cs', 'Cn') for c in reason)
+            or re.search('(?i)(www\\.|://|[a-z0-9-]+\\.[a-z]{2,}[/\u2215\u2044])', unicodedata.normalize('NFKC', reason))
+            or re.search('[\u034f\u180b-\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0]', reason)):
         raise SystemExit('the reason: 1 to 300 characters of plain text, no web address (the teacher reads it)')
     request_line(db, a.request)
     print(f'  reason for the teacher: {safe(reason, 300)}')

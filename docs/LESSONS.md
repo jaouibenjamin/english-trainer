@@ -138,3 +138,9 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **Rule:** before a new source writes into a shared table (`answers`, `answer_daily`, `pupil_totals`), list every reader of that table (`grep -rn <table> supabase/migrations js`) and decide for each one whether it should see the new rows. A reader that should not see them filters by game in so many words.
 - **How to test it:** with rows of the new source present, every existing reader's output is the same as before (the totals check, the teacher table, the hard-words list), plus one test that shows the new rows are there.
 
+## 25. A check in the same statement as its lock read the other tables from before the wait (review of #254, S1)
+
+- **What happened:** `teacher_level_fix` and `teacher_level_confirm` locked the request row with `for update` and, in the same `select`, read the newest version of the level. While the owner's `level_add` of version 2 held the row, her fix of version 1 waited; when it got the row, PostgreSQL (READ COMMITTED) re-read only the locked row, and the rest of the statement still used the snapshot taken before the wait. Version 1 still looked like the newest, so the fix passed against a version that was no longer current.
+- **Rule:** take the lock in a statement of its own, then read what you check in a new statement: each statement gets a fresh snapshot after the wait. Every writer of one row takes the same lock first.
+- **How to test it:** hold the competing write open in a second session, start the call, then commit the write; the waiting call must answer as if the write had come first (here: `state`).
+

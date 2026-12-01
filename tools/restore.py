@@ -8,7 +8,10 @@ The drill project must have the migrations applied (supabase db push) and nothin
 chunk is decrypted with gpg in memory and loaded in one transaction; ids are kept. Then the checks: rows per table
 equal the manifest, and the points totals equal the ledgers (private.totals_check()). Exit 1 if anything differs.
 Not restored, by design: sign-in sessions (pupils.auth_user_id is cleared: every pupil signs in again with their
-code) and teachers (their Google users exist only in the original project; add them again by hand)."""
+code) and teachers (their Google users exist only in the original project; add them again by hand).
+A backup taken before a later migration restores too: a column it does not have takes the column's default. The
+settings row is the backup's: after restoring into a project that serves the class, run the setup's mode real, which
+sets the history windows again (raw_days 14, daily_days 60)."""
 import json, os, re, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +60,7 @@ def main(argv=None):
     cols = dict(line.split('|', 1) for line in out.strip().splitlines())
     # Review B3: the rows go as COPY data into a temporary table, never inside a statement, so a statement that fails
     # is logged by the server without any pupil data in it.
-    data, order = [], []
+    data, order, keys = [], [], {}
     for c in man['chunks']:
         t = c['table']
         if t in SKIP or c['rows'] == 0:
@@ -69,6 +72,7 @@ def main(argv=None):
             for r in rows:
                 r['auth_user_id'] = None
         for r in rows:
+            keys.setdefault(t, set()).update(r)
             data.append((t, len(data), json.dumps(r, ensure_ascii=True)))
         if t not in order:
             order.append(t)
@@ -77,11 +81,17 @@ def main(argv=None):
     for t in order:
         if t in REPLACE:
             sql.append(f'delete from {t};')
+        # only the columns the backup has: a column added by a later migration (pupil_days.math, 0021) takes its
+        # default instead of the NULL jsonb_populate_record would give it, which a NOT NULL column refuses
+        have = [c for c in cols[t].split(', ') if c.strip('"').replace('""', '"') in keys.get(t, set())]
+        if not have:
+            raise SystemExit(f'{t}: the backup has none of its columns: refused')
+        tcols = ', '.join(have)
         # ids kept as they were; generated columns are computed again. Row by row, and a refused row stops the restore
         # with a message that names the table, never the row: the server logs an error's detail ("Failing row
         # contains ...") and a statement's text, and neither may hold pupil data (review of #27, B3-bis)
         sql.append(f"do $wi$ declare x record; begin for x in select n, r from wi_rows where t = '{t}' order by n loop\n"
-                   f"  begin insert into {t} ({cols[t]}) overriding system value select {cols[t]} from jsonb_populate_record(null::{t}, x.r::jsonb);\n"
+                   f"  begin insert into {t} ({tcols}) overriding system value select {tcols} from jsonb_populate_record(null::{t}, x.r::jsonb);\n"
                    f"  exception when others then raise exception 'restore: a row of {t} was refused (%)', sqlstate; end;\n"
                    f"end loop; end $wi$;")
     # identity columns go on from the highest restored id

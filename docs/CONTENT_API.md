@@ -16,7 +16,7 @@ The rules behind them are in `docs/CONTENT_ENGINE.md` and `docs/PHASE4.md` secti
 | `POST /rest/v1/rpc/request_cancel` | `{p_id}` | `{ok}`; errors `forbidden state` |
 | `POST /rest/v1/rpc/teacher_level` | `{p_id, p_ver}` | the level (docs/CONTENT_FORMAT.md) for her preview, or null (not hers, or its request was declined or cancelled) |
 | `POST /rest/v1/rpc/teacher_level_confirm` | `{p_id, p_ver}` | `{ok}`; errors `forbidden`, `state` (its request was declined or cancelled) |
-| `POST /rest/v1/rpc/teacher_level_fix` | `{p_id, p_ver, p_note}` (1 to 500 characters of plain text) | `{ok}`: the request goes back to `new` and the builder makes the next version with her note; errors `forbidden` (not a teacher of the request's class) `input` (the note) `state` (not the newest version, already confirmed, or not at `check`) |
+| `POST /rest/v1/rpc/teacher_level_fix` | `{p_id, p_ver, p_note}` (1 to 500 characters of plain text: no control, format or filler characters, no web address with or without `https://`) | `{ok}`: the request goes back to `new` and the builder makes the next version with her note; errors `forbidden` (not a teacher of the request's class) `input` (the note) `state` (not the newest version, already confirmed, or not at `check`) |
 
 What she typed is stored as plain text only (no control or format characters: zero-width, direction, soft hyphen, tags; no variation selectors). The page shows every
 value with `textContent`.
