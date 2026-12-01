@@ -25,9 +25,13 @@ the word. Fractions: the 14 skills of `js/review.js` (`m:add-mf-c`, `m:sub-mm-b`
   first-try answers. `teacher_items` (0002) already joins the two, so the window works whatever `raw_days` is.
   Caveat from the code: these events are rebuilt from the record's word counters (`events()` in `js/api.js`), so only
   word answers are there; the mock exam, Beach Run and reading are not per item.
-- Fractions: **nothing reaches the server per skill today.** The catalogue has only the 87 `en` items, and `events()`
-  sends only level stars for math. The per-skill counts exist only in `S.h` (`m:<skill>`: box, n, wrong) on devices
-  with `?hist=1`. Section 5 says what that needs.
+- Fractions (1b, migration 0021): the 14 skills are `math` items (item key the skill, `skill` its island: `conv`, `add`,
+  `sub`). `events()` sends a skill's answers out of `S.h` (`m:<skill>`: its n and wrong), so **only devices that record a
+  history send them** (`?hist=1`; nothing is switched on for the class). `record_events` counts them per pupil, day and
+  skill straight into `answer_daily`: no points, none of the words' caps (their own cap of `max_rows_day` a day), and
+  they are answers in the pupil's totals (the teacher table's answers and error % include them). `teacher_insights('math')`
+  gives the islands as topics with `slip`: the pupil's most frequent mistake tag of that island seen in the window
+  (`S.h.mx` in the record). "Enough practice" never asks for more different items than the topic has.
 - The learning history `S.h` (box, days answered right) when the record has one (`progress.state -> 'h'`): used as a
   second signal, never as the only one, since only switched devices record it.
 

@@ -1071,7 +1071,7 @@ def test_insights(db):
         check(f'{label}: nothing of class 3', e1 is None and all(r['class_id'] != C3 for r in r1), e1 or r1[:2])
     rows_n("a pupil's session: no row", ins(kid('A')), 0)
     rows_n('a user who teaches nothing: no row', ins(NOBODY), 0)
-    rows_n('a subject the function does not know: no row, no error', ins(T, 'math'), 0)
+    rows_n('a subject the function does not know: no row, no error', ins(T, 'science'), 0)
     rows_n('a window that is not 7, 14 or 28: no row', ins(T, 'en', 15), 0)
     rows_n('no window at all: no row', ins(T, 'en', None), 0)
     check('a pupil in a limbo class, even one with a teacher row: absent', all(r['pupil_id'] != P['lb'] for r in rows))
@@ -1128,6 +1128,86 @@ def test_insights(db):
                  delete from public.classes where id in ('{C3}', '{LB}') or id in (select limbo_id from private.limbo where class_id = '{C3}');
                  delete from auth.users where id = '{T3}';""")
     eq('the insights class is gone again', db.one(f"select count(*) from public.pupils where id in ({ids})"), '0')
+def test_math(db):
+    """Teacher insights 1b (docs/TEACHER_INSIGHTS.md; migration 0021): a fractions skill's answers go into answer_daily with
+    no points and none of the words' caps; teacher_insights('math') by island, with the common slip. Invented names."""
+    print('\n== fractions skills: answers counted per day, no points; insights by island ==')
+    MU, MP, C4, T4 = U(0x2A1), U(0x2B1), U(0x2C4), U(0x2F4)
+    PM = {k: U(0x2E00 + i) for i, k in enumerate(['cv', 'ad', 'few'])}
+    NM = dict(cv='שקד', ad='תמר', few='אלה')
+    skills = [('m2i', 'conv'), ('i2m', 'conv'), ('add-ff', 'add'), ('add-ff-c', 'add'), ('add-mf', 'add'), ('add-mf-c', 'add'), ('add-mm', 'add'),
+              ('add-mm-c', 'add'), ('sub-ff', 'sub'), ('sub-mf', 'sub'), ('sub-mf-b', 'sub'), ('sub-mm', 'sub'), ('sub-mm-b', 'sub'), ('sub-wm', 'sub')]
+    sql = ["insert into public.items (game, item_key, skill) values " + ', '.join(f"('math', '{k}', '{i}')" for k, i in skills) + " on conflict do nothing;",
+           f"insert into auth.users (id, email) values ('{MU}', '{MU}@test.invalid'), ('{T4}', '{T4}@test.invalid');",
+           f"insert into public.pupils (id, class_id, display_name, auth_user_id) values ('{MP}', '{C1}', 'רז', '{MU}');",
+           f"insert into public.classes (id, name, grade, name_form) values ('{C4}', 'test class 4', '5', 'first');",
+           f"insert into public.teachers values ('{T4}', '{C4}');"]
+    for k, p in PM.items():
+        sql.append(f"insert into public.pupils (id, class_id, display_name) values ('{p}', '{C4}', '{NM[k]}');")
+    db.admin('\n'.join(sql))
+    M = ('authenticated', MU)
+    ev = lambda key, first=True, n=1, minute=0: [dict(type='answer', game='math', item=key, correct=True, first_try=first, t=BASE + minute * 60000 + i * 1000) for i in range(n)]
+    tot = lambda: db.admin(f"select points, answers, first_try, wrong from public.pupil_totals where pupil_id = '{MP}'")[0]
+
+    # ---- record_events
+    r, err = record_as(db, M, ev('add-ff') + ev('add-ff', first=False) + ev('i2m'))
+    check('three skill answers: all taken', err is None and r['added'] == 3 and r['flagged'] == 0, err or r)
+    eq('counted per day and skill in answer_daily: tries, right at the first try; no points; no raw row',
+       [db.admin(f"select i.item_key, d.tries, d.first_try, d.pts from public.answer_daily d join public.items i on i.id = d.item_id "
+                 f"where d.pupil_id = '{MP}' order by 1"), db.one(f"select count(*) from public.answers where pupil_id = '{MP}'")],
+       [[['add-ff', '2', '1', '0'], ['i2m', '1', '1', '0']], '0'])
+    eq('in the pupil\'s totals as answers, with no points; the totals check stays clean', [tot(), db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")],
+       [['0', '3', '2', '1'], []])
+    r, err = record_as(db, M, ev('add-mf', n=25, minute=5))
+    check("25 skill answers in one minute: all taken, none flagged (the words' rate limit is not theirs)", err is None and r['added'] == 25 and r['flagged'] == 0, err or r)
+    r, err = record_as(db, M, [dict(type='answer', game='en', item='cat', correct=True, first_try=True, t=BASE + 5 * 60000 + 30000)])
+    check("a word in that same minute still earns its points (10, and the day's first-points bonus of 20: skill answers did not take it)",
+          err is None and tot()[0] == '30', err or tot())
+    r, err = record_as(db, M, ev('not-a-skill') + [dict(type='answer', game='math', item='m:add-ff', correct=True, first_try=True)])
+    check('a skill the catalogue does not have (or written with its m: prefix): flagged, nothing stored', err is None and r['added'] == 0 and r['flagged'] == 2, err or r)
+    db.admin('update private.settings set max_rows_day = 30')
+    r, err = record_as(db, M, ev('sub-ff', n=5, minute=8))
+    check('its own cap: 28 of 30 used that day, so 2 of 5 taken, 3 flagged daycap', err is None and r['added'] == 2 and r['flagged'] == 3, err or r)
+    db.admin('update private.settings set max_rows_day = 300')
+    eq('the totals check is still clean', db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'"), [])
+
+    # ---- teacher_insights('math')
+    D = lambda ago: f"((now() at time zone 'Asia/Jerusalem')::date - {ago})"
+    item = lambda key: f"(select id from public.items where game = 'math' and item_key = '{key}')"
+    sql = []
+    def daily(k, ago, key, tries, rf):
+        sql.append(f"insert into public.answer_daily (pupil_id, day, item_id, tries, correct, first_try) values ('{PM[k]}', {D(ago)}, {item(key)}, {tries}, {tries}, {rf});")
+    for key in ('m2i', 'i2m'):                      # conversion has 2 skills: 8 answers on both, 2 days, all wrong
+        daily('cv', 1, key, 2, 0); daily('cv', 2, key, 2, 0)
+    for key in ('add-ff', 'add-mf', 'add-mm', 'add-ff-c'):   # 4 adding skills, 2 days, all right
+        daily('ad', 1, key, 1, 1); daily('ad', 2, key, 1, 1)
+    daily('few', 1, 'add-ff', 3, 0)
+    today = "((now() at time zone 'Asia/Jerusalem')::date - date '2026-01-01')"
+    sql.append(f"""update public.progress set state = jsonb_build_object('h', jsonb_build_object('v', 1, 'i', '{{}}'::jsonb, 'mx', jsonb_build_object(
+                     'add-dens', jsonb_build_array(5, {today} - 1), 'add-whole', jsonb_build_array(2, {today}), 'sub-borrow', jsonb_build_array(9, {today} - 40),
+                     'i2m-swap', jsonb_build_array(3, {today} - 2), 'constructor', jsonb_build_array(50, {today}), 'add-bad', 'x')))
+                   where pupil_id = '{PM['cv']}';""")
+    db.admin('\n'.join(sql))
+    rows, err = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
+    g = {(r['display_name'], r['skill']): r for r in rows or []}
+    check('teacher 4 reads the fractions insights of her class: the islands practised as topics', err is None and {r['skill'] for r in rows} == {'conv', 'add'}, err or rows)
+    eq('conversion (2 skills): 8 answers on both skills, 2 days, all wrong: could use more practice (the topic has only 2 items)',
+       g[(NM['cv'], 'conv')]['status'], 'more')
+    eq('adding: 8 right on 4 skills over 2 days: fine; 3 answers: not enough yet', [g[(NM['ad'], 'add')]['status'], g[(NM['few'], 'add')]['status']], ['fine', 'unknown'])
+    eq('the common slip: the most frequent tag of that island seen in the window; none outside it or for another pupil',
+       [g[(NM['cv'], 'add')]['slip'], g[(NM['cv'], 'conv')]['slip'], g[(NM['ad'], 'add')]['slip']], ['add-dens', 'i2m-swap', None])
+    rows, err = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('en', 14) t")
+    check('English rows carry no slip', err is None and all(r['slip'] is None for r in rows), err or rows[:2])
+    for who, label in [(TEACHER1, 'teacher 1 (another class)'), (kid('A'), "a pupil's session"), (M, 'the pupil who answered')]:
+        r1, e1 = db._json(who, "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
+        check(f'{label}: nothing of class 4', e1 is None and all(r['class_id'] != C4 for r in r1), e1 or r1[:2])
+    denied('anon: refused', db._json(ANON, "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t"))
+    # written straight into the tables: take class 4 and the made-up pupil away again, so the later ledger checks
+    # (test_load) see only pupils made through the API
+    db.admin(f"""delete from public.pupils where id in ('{MP}', {', '.join(f"'{p}'" for p in PM.values())});
+                 delete from public.classes where id = '{C4}'; delete from auth.users where id in ('{MU}', '{T4}');""")
+
+
 def test_content(db):
     """the content engine, phase 1 (0015): requests, the builder's token, the level check, versions, releases"""
     print('\n== content engine: requests, builder, level check, releases (0015) ==')
@@ -1374,7 +1454,7 @@ def main():
     try:
         if '--load' not in args:
             fixture(db)
-            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db); test_content(db); test_insights(db)
+            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db); test_content(db); test_insights(db); test_math(db)
         if '--no-load' not in args:
             test_load(db)
     finally:

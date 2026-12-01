@@ -299,7 +299,7 @@ def fresh():
         check('the log says which migrations this run added, after a stable start the docs quote',
               f'migrations {w[0]} to {w[-1]} applied; new in this run: {", ".join(w)}' in out, [l for l in out.splitlines() if 'migrations' in l])
         n = db.psql('select (select count(*) from public.items), (select count(*) from public.levels), (select raw_days from private.settings)', user='supabase_admin')[0][0]
-        check('catalog seeded (88 items, 39 levels) and raw_days 30', n == ['88', '39', '30'], n)
+        check('catalog seeded (102 items: 88 words and the 14 fractions skills; 39 levels) and raw_days 30', n == ['102', '39', '30'], n)
         pep = fake.secrets.get('PUPIL_PEPPER', '')
         check('PUPIL_PEPPER set: 32 random bytes, base64', len(pep) == 44 and pep.endswith('='), len(pep))
         check('ALLOWED_ORIGINS is the game\'s origin only', fake.secrets.get('ALLOWED_ORIGINS') == 'https://jaouibenjamin.github.io', fake.secrets.get('ALLOWED_ORIGINS'))

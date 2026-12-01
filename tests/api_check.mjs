@@ -552,6 +552,35 @@ const bearer = c => (c.init.headers || {}).authorization || '';
   eq('and the answers device 2 kept back are still counted once, not lost under the lift', total(), 11);
 }
 {
+  // the same two devices for a fractions skill, counted out of the learning history (h.i['m:<skill>']: n, wrong)
+  const st = fresh({ login: perPupil });
+  const base = supabase(st);
+  let sheet = { ok: true, s: {} };
+  const H = (n, w = 0) => ({ h: { v: 1, i: { 'm:add-ff': [1, 30, 1, 1, 0, n, w] }, mx: {} } });
+  const route = c => c.url === SHEET ? { json: c.body.a === 'login' ? sheet : { ok: true } } : base(c);
+  const d1 = await load({ mode: 'dual', url: SB, key: KEY, everyone: true, saveEveryS: 0 }, route);
+  const d2 = await load({ mode: 'dual', url: SB, key: KEY, everyone: true, saveEveryS: 600 }, route);
+  const total = () => st.batches.reduce((a, b) => a + b.p_events.filter(e => e.game === 'math' && e.item === 'add-ff').length, 0);
+  d2.on(); await d2.m.api('login', A); await idle(400); await d2.m.api('save', { ...A, s: H(0) }); await idle(400);
+  d1.on(); await d1.m.api('login', A); await idle(400);
+  await d1.m.api('save', { ...A, s: H(0) }); await idle(400);
+  await d1.m.api('save', { ...A, s: H(5, 1) }); await idle(400);
+  d2.on(); sheet = { ok: true, s: H(5, 1) };
+  await d2.m.api('login', A); await idle(400);
+  await d2.m.api('save', { ...A, s: H(6, 1) }); await idle(400);
+  d2.hide(); await idle(400); globalThis.document.visibilityState = 'visible';
+  eq('a skill on two devices, the record joined on a sign-in: device 1\'s answers are not counted again by device 2', total(), 6);
+  await d2.m.api('save', { ...A, s: H(8, 1) }); await idle(400);
+  d1.on(); sheet = { ok: true, s: H(8, 1) };
+  await d1.m.api('login', A); await idle(400);
+  await d1.m.api('save', { ...A, s: H(11, 1) }); await idle(400);
+  d2.on(); sheet = { ok: true, s: H(11, 1) };
+  await d2.m.api('login', A); await idle(400);
+  await d2.m.api('save', { ...A, s: H(11, 1) }); await idle(400);
+  d2.hide(); await idle(400); globalThis.document.visibilityState = 'visible';
+  eq('and its answers device 2 kept back are counted once, not lost under the lift', total(), 11);
+}
+{
   // S1, the real flow: state.js's own logout() 500 ms after the last of 8 answers
   const st = fresh({ login: perPupil });
   R = supabase(st);
@@ -973,6 +1002,17 @@ locks(false);
   eq('garbage in, nothing out', [m.events(null, null), m.events('x', 5), m.events({ st: 5 }, { st: [1] })], [[], [], []]);
   eq('a counter that jumped absurdly is capped (600 answers a word, the server\'s own daily ceiling)', m.events({}, { st: { cat: [100000, 0] } }).length, 600);
   eq('and 4,000 events at most for one save', m.events({}, { st: Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['w' + i, [1000, 0]])) }).length, 4000);
+  // fractions skills (docs/TEACHER_INSIGHTS.md 1b): out of the learning history, h.i['m:<skill>'] = [box, last, dueIn, okDays, okAgo, n, wrong]
+  const H = (i) => ({ h: { v: 1, i, mx: {} } });
+  const fx = m.events(H({ 'm:add-mf-c': [1, 10, 1, 2, 0, 4, 1], 'm:sub-ff': [0, 9, 0, 0, -1, 2, 2] }),
+                      H({ 'm:add-mf-c': [2, 11, 3, 3, 0, 7, 2], 'm:sub-ff': [0, 9, 0, 0, -1, 2, 2], 'm:i2m': [1, 11, 1, 1, 0, 1, 0],
+                          'w:cat': [1, 11, 1, 1, 0, 9, 0], 'x:q1': [1, 11, 1, 1, 0, 9, 0], 'm:BAD!': [0, 0, 0, 0, -1, 5, 0], 'm:junk': 'x' }));
+  eq('a skill\'s new answers out of the history: game math, the skill as the item, wrong ones not at the first try',
+    fx.map(e => [e.game, e.item, e.first_try]).sort(), [['math', 'add-mf-c', false], ['math', 'add-mf-c', true], ['math', 'add-mf-c', true], ['math', 'i2m', true]]);
+  check('words and exam items of the history are not sent from it (words come from st); a key that is no skill, or no entry, gives nothing',
+    fx.every(e => e.type === 'answer' && e.correct === true));
+  eq('a history entry whose counters went down (the merge kept the other device\'s): nothing', m.events(H({ 'm:add-ff': [3, 20, 7, 3, 0, 9, 1] }), H({ 'm:add-ff': [1, 21, 1, 1, 0, 4, 1] })), []);
+  eq('no history on either side (a device without the switch): no skill answers', m.events({ st: {} }, { st: {} }), []);
 }
 
 // ---- 9. 'supabase' mode, finished (docs/PHASE3.md step 6): sign in once, then the session only; record and board from Supabase
