@@ -261,6 +261,8 @@ async def run(b, w, h, tag):
     # the preview at 'check' (js/teacher_preview.js): only where a level is ready
     await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
     btns = await pg.evaluate("[...document.querySelectorAll('#req .rq')].map(c=>[!!c.querySelector('button')&&[...c.querySelectorAll('button')].some(b=>b.textContent==='לבדוק את השלב'),c.querySelector('.rqp')&&c.querySelector('.rqp').textContent])")
+    not_ready = await pg.evaluate("[...document.querySelectorAll('#req .rq')].filter(c=>c.textContent.includes('הכול')).map(c=>[c.textContent.includes('השלב עוד לא מוכן לבדיקה'),!!c.querySelector('.rqok')])")
+    check(f'[{tag}] a request at check with no level: "not ready yet", never "you confirmed" (review of #249, N1)', not_ready == [[True, False]], not_ready)
     check(f'[{tag}] preview: offered only on a request whose level is ready (status check with a level)', [b for b, p_ in btns if b] == [True] and [p_ for b, p_ in btns if b] == ['p. 7'], btns)
     await pg.locator('#req .rq button', has_text='לבדוק את השלב').click()
     await pg.wait_for_selector('#req .pv table')
@@ -274,10 +276,15 @@ async def run(b, w, h, tag):
         await pg.locator('#req .pv').scroll_into_view_if_needed(); await pg.screenshot(path=os.path.join(P.SHOTS, f'teacher-preview-{tag}.png'))
     # a fix: her note, sent with the level's id and version
     await pg.locator('#req .pv button', has_text='יש מה לתקן').click()
-    await pg.fill('#req .pv textarea', '  teacher =  מורה,\u200b בלי\tהדגשה ')
+    # a web address gets its own words and is not sent (review of #249, S1)
+    await pg.fill('#req .pv textarea', 'ראו www.example.com'); n_pv = len(st['pv'])
+    await pg.locator('#req .pv button', has_text='שליחת התיקון').click(); await pg.wait_for_timeout(300)
+    check(f'[{tag}] preview: a web address in her note: she is told (no addresses), nothing is sent', len(st['pv']) == n_pv and 'כתובות אתרים' in await pg.inner_text('#req .pv .said'))
+    # an iPhone emoji (U+FE0F), a zero-width joiner, a soft hyphen, a tab, spaces: cleaned as the server's app.plain_text takes it
+    await pg.fill('#req .pv textarea', '  teacher =  מורה ❤\ufe0f,\u200d בלי\tהד\u00adגשה ')
     await pg.locator('#req .pv button', has_text='שליחת התיקון').click()
     await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('קיבלנו את התיקון'))", timeout=5000)
-    check(f'[{tag}] preview: "יש מה לתקן" sends her note (trimmed, single spaces, no invisible characters) with the level\'s id and version', st['pv'][-1] == ('teacher_level_fix', {'p_id': 'lvl_test_words', 'p_ver': 2, 'p_note': 'teacher = מורה, בלי הדגשה'}), st['pv'][-1])
+    check(f'[{tag}] preview: "יש מה לתקן" sends her note (trimmed, single spaces, no invisible characters) with the level\'s id and version', st['pv'][-1] == ('teacher_level_fix', {'p_id': 'lvl_test_words', 'p_ver': 2, 'p_note': 'teacher = מורה ❤, בלי הדגשה'}), st['pv'][-1])
     # back at 'check' (a new version would be; the stand-in keeps the same): confirm asks twice
     next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check', level=dict(id='lvl_test_words', ver=2, confirmed=False))
     await pg.click('#req .bar button'); await pg.wait_for_timeout(400)

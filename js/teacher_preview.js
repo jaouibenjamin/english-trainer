@@ -10,9 +10,16 @@
    text: textContent only, never markup. */
 const NOTE=500;
 const STALE='השלב הזה כבר עודכן או שאינו מחכה לבדיקה. הנה הרשימה המעודכנת.';
-/* her note as the server takes it (docs/CONTENT_API.md): plain text, no control, direction or zero-width characters,
-   no double spaces, trimmed */
-export const clean=t=>String(t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,' ').replace(/\s+/g,' ').trim().slice(0,NOTE);
+/* her note as the server takes it (docs/CONTENT_API.md, app.plain_text in 0020): line breaks and tabs become spaces;
+   the invisible characters it refuses are dropped (controls, soft hyphen, Arabic letter mark, Mongolian variation
+   selectors, zero-width and direction marks and isolates, the emoji variation selector U+FE0F that iPhone emoji carry,
+   the byte-order mark, interlinear annotation marks, tag characters); NFC; single spaces, trimmed; 500 characters
+   counted as characters, not code units (review of #249: S1, N2) */
+export const clean=t=>[...String(t).replace(/[\t\n\r\u2028\u2029]/g,' ')
+ .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0f\ufeff\ufff9-\ufffb\u{E0000}-\u{E007F}]/gu,'')
+ .normalize('NFC').replace(/\s+/g,' ').trim()].slice(0,NOTE).join('');
+/* no web addresses in her note: the server refuses them (it gets its own words, not "try again") */
+export const hasUrl=t=>/www\.|:\/\//i.test(t);
 const ERR={forbidden:'אין לך הרשאה לשלב הזה.',state:'השלב כבר לא מחכה לבדיקה (אולי כבר אושר או עודכן). רעננו את הרשימה.',
  input:'משהו לא תקין בבקשה. נסו שוב.',net:'אין חיבור לאינטרנט. נסו שוב.',server:'משהו השתבש. נסו שוב.'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -72,7 +79,8 @@ export function open(c,q,x){
    const go=el('button',null,'שליחת התיקון');go.type='button';go.disabled=true;
    ta.addEventListener('input',()=>{go.disabled=!clean(ta.value)});
    f.append(lb,ta,go);row.after(f);ta.focus();
-   go.addEventListener('click',async()=>{const note=clean(ta.value);if(!note)return;go.disabled=yes.disabled=true;
+   go.addEventListener('click',async()=>{const note=clean(ta.value);if(!note)return;
+    if(hasUrl(note)){said.textContent='בלי כתובות אתרים בהערה, בבקשה: כתבו במילים מה לתקן.';return}go.disabled=yes.disabled=true;
     const w=await auth.write('/rest/v1/rpc/teacher_level_fix',{p_id:lv.id,p_ver:lv.ver,p_note:note});if(e!==x.epoch()||!w)return;
     if(w.status===200&&w.j&&w.j.ok===true)return x.done('קיבלנו את התיקון. נעדכן כאן כשהשלב המתוקן יהיה מוכן לבדיקה.');
     if(w.status===404){f.remove();said.textContent='אי אפשר לשלוח תיקון מכאן עדיין. כתבו למנהל המערכת מה לתקן.';yes.disabled=false;return}
