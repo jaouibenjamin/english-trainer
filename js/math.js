@@ -8,6 +8,7 @@ import {T,starsFor} from './data.js';
 import {SND} from './audio.js';
 import {view,stage,BG,preload,CORE,setBg,bgMap,ico,spr,rb,btn,stars,num,toast,toastAt,confetti,clearFx,hud,hudReset,HINT_NOTE,SLIP_NOTE} from './ui.js';
 import {fr,expr,eqn,mtext,pizza} from './mui.js';
+import * as UI from './ui.js';   // exports newer than the last ship (heroOnResult), read through the namespace (tests/cache_mix.py)
 import * as msling from './msling.js';
 
 /* ---------- progress ---------- */
@@ -49,13 +50,17 @@ export function map(){setBg('map','center');const tot=mTotal(),W=stage.clientWid
  </section>`}
 
 /* ---------- island ---------- */
+const subOf=(i,t)=>t==='sheet'&&i.mode==='exam'?'שמונה תרגילים מכל הנושאים':M_LEVEL[t].sub;
+/* an open island's levels as its list shows them, for the path of stones of the new look (js/islandpath.js, ?ds=1) */
+export function pathLevels(id){const i=isl(id);if(!i||!isOpen(i))return null;
+ return {id:i.id,levels:i.levels.map(t=>({t,s:mStars(i.id,t),name:M_LEVEL[t].name,sub:subOf(i,t)}))}}
 export function island(id,go){const i=isl(id);if(!i||!isOpen(i))return go('math');setBg('paper','center');preload([BG(i.bg)]);
  const got=islSt(i);
  view.innerHTML=`<section class="scr island">${top_(esc(i.he),'math')}
   <p class="isub">${esc(i.sub)}</p>
   <div class="ihero">${spr('isl_'+i.art,'pic')}<p class="chips"><span class="chip">${star()}${num(got+' / '+i.levels.length*3)}</span></p></div>
   <div class="lvlist">${i.levels.map((t,k)=>{const L=M_LEVEL[t],s=mStars(i.id,t);
-   return `<button class="lvrow p${k%4}" data-a="nav" data-to="mplay/${i.id}/${t}"><span class="lic">${ICON[L.icon]()}</span><span class="lt"><b>${L.name}</b>${stars(s)}<small>${t==='sheet'&&i.mode==='exam'?'שמונה תרגילים מכל הנושאים':L.sub}</small></span></button>`}).join('')}</div>
+   return `<button class="lvrow p${k%4}" data-a="nav" data-to="mplay/${i.id}/${t}"><span class="lic">${ICON[L.icon]()}</span><span class="lt"><b>${L.name}</b>${stars(s)}<small>${subOf(i,t)}</small></span></button>`}).join('')}</div>
   <div class="guide">${spr('crab_wave','bob')}<p class="label">${got?'אפשר לחזור לכל שלב ולאסוף עוד כוכבים':i.mode==='exam'?'כמו במבחן: כל הנושאים ביחד':'מתחילים בפיצרייה: שם רואים את השברים'}</p></div>
  </section>`}
 
@@ -95,6 +100,7 @@ function result(i,type,r,ctx){ctx.setLevel(null);clearFx();hush();
     <div class="row">${btn('nav',ico('retry')+' שוב','cream sm',`data-to="mplay/${i.id}/${type}" data-force="1"`)}${btn('nav','לשלבים','cream sm',`data-to="misland/${i.id}"`)}</div></div>
   </div></section>`;
  if(r.stars>=2){confetti();SND.win()}
+ if(typeof UI.heroOnResult==='function')UI.heroOnResult(view,ctx&&ctx.live||undefined);
  [0,1,2].forEach(n=>{if(n<r.stars)setTimeout(()=>SND.star(n),350+n*330)});
  if(opened.length)setTimeout(()=>SND.unlock(),1500)}
 
@@ -104,7 +110,7 @@ function scorer(host,n){const g={i:0,first:0,bad:0,hint:0,wrongNow:0,lock:0,revi
  g.hud=()=>{host.querySelector('#hd').innerHTML=hud({i:g.i,n,st:starsFor(n-g.bad,n,g.hint),hint:g.hint})};
  g.miss=tag=>{if(!g.wrongNow)g.bad++;g.wrongNow++;if(!g.ib)g.ib=1,g.tag=tag;g.hud()};
  g.done=p=>{const ok1=!g.wrongNow;if(ok1)g.first++;else g.review.push(p);g.rec(p);award(ok1?T.ptsFirst:T.ptsLater);g.wrongNow=0};
- g.rec=p=>{if(p&&p.skill&&typeof ST.recordAnswer==='function')ST.recordAnswer('m:'+p.skill,{ok:!g.ib,tag:g.tag});g.ib=g.tag=0};
+ g.rec=p=>{if(p&&p.skill&&typeof ST.recordAnswer==='function')ST.recordAnswer('m:'+p.skill,{ok:!g.ib,tag:g.tag,mode:g.mode});g.ib=g.tag=0};
  g.result=()=>({stars:starsFor(g.first,n,g.hint),first:g.first,total:n,hint:g.hint,review:g.review});
  return g}
 const choiceBtns=(opts,cls='')=>`<div class="mch ${cls}">${opts.map((o,k)=>`<button class="mc" data-a="mpick" data-k="${k}">${o.html}</button>`).join('')}</div>`;
@@ -114,7 +120,7 @@ const choiceBtns=(opts,cls='')=>`<div class="mch ${cls}">${opts.map((o,k)=>`<but
    Wrong once: why (when the slip is a known one). Wrong twice: the worked solution, then on to the next.
    ====================================================================== */
 async function sheetLevel(host,cfg,api){
- const ws=cfg.items,n=ws.length,g=scorer(host,n);let alive=true,tries=0,cur='w',val={w:'',n:'',d:''},shown=false,nextT=0;
+ const ws=cfg.items,n=ws.length,g=scorer(host,n);g.mode='r';let alive=true,tries=0,cur='w',val={w:'',n:'',d:''},shown=false,nextT=0;
  window.__lv={kind:'sheet',g,answer:()=>ws[g.i]&&ws[g.i].ans,form:()=>ws[g.i]&&ws[g.i].form};
  frame(host,'sheet',`<div class="paper label"><p class="qn" id="qn"></p><p class="ask" id="ask"></p>
    <div class="eqrow" dir="ltr"><span id="ex"></span><em>=</em><span class="ansbox" id="ab"></span></div>

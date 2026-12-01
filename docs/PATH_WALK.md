@@ -83,8 +83,14 @@ diorama too, at the same stone points.
 
 ## As built (client engineer 2, 2026-11-29)
 
-- English islands only for now. Fraction Bay has no path screen yet (its islands are js/math.js screens), so its 12
-  clips and its diorama wait for one; the art list already names the diorama (`path/island-math`).
+- Fraction Bay (2026-11-30, the owner's yes): its four islands open on the same path, on `path/island-math`, with its
+  12 clips (`math-<character>-12`, `-23`). The island 4 (the exam) has two levels, so only its leg 1 to 2. Its levels,
+  names and sub-lines come from `js/math.js` `pathLevels()` (the same as its list, the exam sheet's own sub-line
+  included) and open at `mplay/`. The device remembers its stones under `m1` to `m4` (`wi_walk`), apart from the
+  English islands. Its map fetches the diorama, the stones and the path's code ahead when the page is idle (`js/main.js`
+  `mathWarm`, `js/islandpath.js` `warm`); `tests/weight.py` counts them apart from the map, as for English. The
+  Fraction Bay map does not load `css/avatar.css`, so its island waits for it (and the art, 300 ms at most) before the
+  labels are placed; otherwise the list stays for that visit. Flag off: its list as today, nothing of the path fetched.
 - On the diorama the level stones are drawn at the stone points above, not at `PATHS` (those are the old backdrop's,
   and do not match the diorama's platforms). An island with n levels uses the first n points, so English island 6 has
   stones 1 and 2. The labels alternate sides, because the stones climb close together, and a label that would cross

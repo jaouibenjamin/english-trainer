@@ -34,7 +34,7 @@ KB = 1024
 BUDGET_ON = {'requests': 64, 'bytes': 860 * KB, 'usable_s': 21.0}
 # the next screen's art, fetched on purpose from the map once the map is in (the island path's backdrop and its stones,
 # client engineer 1's #74): not part of what the map needs, so counted apart with a small cap of its own
-PATH_ART = re.compile(r'assets/al/(bg/english\.|ui/stone-|path/island-english\.)')
+PATH_ART = re.compile(r'assets/al/(bg/english\.|ui/stone-|path/island-(english|math)\.)')   # Fraction Bay's map fetches its own diorama the same way
 PATH_CAP = {'requests': 3, 'bytes': 160 * KB}   # the island diorama (docs/PATH_WALK.md, 142 KB at 540 x 965) replaced bg/english on the path
 # the path's own code (js/islandpath.js), fetched with its art so the island opens on its path at once: code, counted apart
 PATH_CODE = re.compile(r'js/(islandpath|worldpath)\.js')
@@ -47,6 +47,11 @@ CEIL_OFF = {'requests': 88, 'bytes': 1950 * KB}
 # 48 requests, 706 KB, usable in 15.9 s on the slow profile (26.11.2026); with the English islands in their place it was
 # 689 KB and 15.7 s, unencoded 778 KB and 17.3 s. The cap holds that with a little room.
 BUDGET_MATH = {'requests': 50, 'bytes': 725 * KB}
+# Fraction Bay's map fetches its island path ahead when idle (js/main.js mathWarm): the diorama and stones (PATH_ART, the
+# same cap) and the path's code, which there also brings world_art.js and avanim.js (the English map has them already,
+# for its dock): counted apart, as the English map's, not in the map's own budget
+MATH_CODE = re.compile(r'js/(islandpath|worldpath|world_art|avanim)\.js')
+MATH_CODE_CAP = {'requests': 4, 'bytes': 24 * KB}
 
 ROOT = P.ROOT
 
@@ -161,8 +166,14 @@ async def budget(b):
             check(f'flag off, map first load: {n} requests (ceiling {CEIL_OFF["requests"]}), {kb // KB} KB (ceiling {CEIL_OFF["bytes"] // KB}): not heavier than the live game', n <= CEIL_OFF['requests'] and kb <= CEIL_OFF['bytes'] and not pre, (own[:5], pre))
             check('flag off: the island path\'s code (js/islandpath.js, js/worldpath.js) is not fetched', not code, code)
     r = await N.measure(b, 'index.html#math', "()=>!!document.querySelector('.scr.mmap .isl')", True, throttle=False)
-    n, kb = r['requests'], r['bytes']
-    check(f'flag on, Fraction Bay\'s map first load: {n} requests (budget {BUDGET_MATH["requests"]}), {kb // KB} KB (budget {BUDGET_MATH["bytes"] // KB})', n <= BUDGET_MATH['requests'] and kb <= BUDGET_MATH['bytes'], r['top'][:5])
+    own = [x for x in r['all'] if not PATH_ART.search(x['file']) and not MATH_CODE.search(x['file'])]
+    pre = [x for x in r['all'] if PATH_ART.search(x['file'])]
+    code = [x for x in r['all'] if MATH_CODE.search(x['file'])]
+    n, kb = len(own), sum(x['bytes'] for x in own)
+    check(f'flag on, Fraction Bay\'s map first load: {n} requests (budget {BUDGET_MATH["requests"]}), {kb // KB} KB (budget {BUDGET_MATH["bytes"] // KB})', n <= BUDGET_MATH['requests'] and kb <= BUDGET_MATH['bytes'], own[:5])
+    pk, ck = sum(x['bytes'] for x in pre), sum(x['bytes'] for x in code)
+    check(f'flag on, Fraction Bay\'s island path fetched ahead from its map: art {len(pre)} requests, {pk // KB} KB (cap {PATH_CAP["requests"]}, {PATH_CAP["bytes"] // KB} KB), code {len(code)}, {ck // KB} KB (cap {MATH_CODE_CAP["requests"]}, {MATH_CODE_CAP["bytes"] // KB} KB)',
+          len(pre) <= PATH_CAP['requests'] and pk <= PATH_CAP['bytes'] and len(code) <= MATH_CODE_CAP['requests'] and ck <= MATH_CODE_CAP['bytes'], (pre, code))
     if not QUICK:
         for ds in (True, False):
             r = await N.measure(b, 'index.html#map', "()=>!!document.querySelector('.scr.map .isl')", ds, throttle=True)
@@ -172,6 +183,26 @@ async def budget(b):
                 print(f'INFO flag off, map usable in {r["usable_s"]} s on the slow profile (reported, not checked: the live game is measured, not changed)')
 
 
+async def rotate(b):
+    """the "turn the phone" picture (index.html #rotate) is lazy: never fetched while the page stands upright, and shown,
+    loaded, as soon as a phone lies on its side (a 740x360 landscape screen), with and without the flag"""
+    for ds in (True, False):
+        c = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await c.new_page(); got = []
+        pg.on('request', lambda r: got.append(r.url) if r.url.endswith('/assets/sp/crab_wave.webp') else None)
+        await pg.goto(N.base_url() + 'index.html' + ('?ds=1#map' if ds else '#map')); await pg.wait_for_timeout(2500)
+        upright = [u for u in got]
+        await pg.set_viewport_size({'width': 740, 'height': 360})
+        for _ in range(50):
+            ok = await pg.evaluate("(()=>{const i=document.querySelector('#rotate img');return getComputedStyle(document.getElementById('rotate')).display!=='none'&&i.complete&&i.naturalWidth>0})()")
+            if ok: break
+            await pg.wait_for_timeout(100)
+        tag = 'flag on' if ds else 'flag off'
+        if ds:
+            check(f'{tag}: the "turn the phone" picture is not fetched while the page stands upright', upright == [], upright)
+        check(f'{tag}: on its side, the "turn the phone" screen shows its picture, loaded', ok)
+        await c.close()
+
+
 async def main():
     procs = P.start_servers(mock=True)
     errs = []
@@ -179,6 +210,7 @@ async def main():
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=P.CHROME, args=['--no-sandbox'])
             await budget(b)
+            await rotate(b)
             await structure(b, errs)
             await b.close()
     finally:

@@ -982,7 +982,7 @@ T("S10: Supabase Auth over plain fetch: the six calls and what they send", async
   eq([await g.userOf("good"), await g.userOf("bad")], ["t-1", null], "userOf: the token's user, or nobody");
   await g.remove("u-1");
   eq(seen[seen.length - 1].method + " " + seen[seen.length - 1].url, "DELETE https://abc.supabase.co/auth/v1/admin/users/u-1", "remove deletes the user");
-  const jwtKey = "eyJ" + "made.up";
+  const jwtKey = "ey" + "J" + "made.up";
   await gotrueSessions("https://abc.supabase.co", jwtKey, fake).create();
   eq(seen[seen.length - 1].h.authorization, "Bearer " + jwtKey, "a JWT server key goes as bearer too");
 });

@@ -215,8 +215,12 @@ export function forget(all){if(MODE==='sheet')return;
    The game still saves one record (pack() in js/state.js). Until every game reports its events itself, the adapter
    reads them off the difference between the last record the server took and this one. What it can see:
    word answers (st: [tries, wrong]), a level's stars going up (g.st, m.st), a text read perfectly (read + k.reads),
-   a finished mock exam (x.tries). What it cannot see is listed in docs/BACKEND.md section 8 (the gap per source). */
+   a finished mock exam (x.tries), and a fractions skill's answers out of the learning history (h.i['m:<skill>']: its n
+   and wrong, as st's tries and wrong; only on a device that records a history; docs/TEACHER_INSIGHTS.md 1b). What it
+   cannot see is listed in docs/BACKEND.md section 8 (the gap per source). */
 const num=x=>+x||0,obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+/* a fractions skill in S.h.i (js/hist.js: [box, last, dueIn, okDays, okAgo, n, wrong]): its answers and the wrong ones */
+const MK=/^m:[a-z0-9-]{1,24}$/,HN=5,HW=6,hi=x=>obj(obj(obj(x).h).i);
 /* After a long wait (the server said wait, daycap or brake) many answers build up. They are all kept (review of #39,
    3) and sent in batches of BATCH; the caps only stop a counter that jumped absurdly (a broken or edited record). */
 const BATCH=200,MAX_PER_WORD=600,MAX_EVENTS=4000;
@@ -226,6 +230,10 @@ export function events(prev,next){
  for(const w in ns){const a=Array.isArray(ns[w])?ns[w]:[],b=Array.isArray(ps[w])?ps[w]:[];
   const tries=Math.min(MAX_PER_WORD,Math.max(0,num(a[0])-num(b[0]))),wrong=Math.min(tries,Math.max(0,num(a[1])-num(b[1])));
   for(let i=0;i<tries;i++)ev.push({type:'answer',game:'en',item:w,correct:true,first_try:i>=wrong,t:now})}
+ const ph=hi(p),nh=hi(n);
+ for(const k of Object.keys(nh)){if(!MK.test(k))continue;const a=Array.isArray(nh[k])?nh[k]:[],b=Array.isArray(ph[k])?ph[k]:[];
+  const tries=Math.min(MAX_PER_WORD,Math.max(0,num(a[HN])-num(b[HN]))),wrong=Math.min(tries,Math.max(0,num(a[HW])-num(b[HW])));
+  for(let i=0;i<tries;i++)ev.push({type:'answer',game:'math',item:k.slice(2),correct:true,first_try:i>=wrong,t:now})}
  for(const[g,key]of[['en','g'],['math','m']]){const a=obj(obj(n[key]).st),b=obj(obj(p[key]).st);
   for(const l in a){const s=Math.min(3,Math.floor(num(a[l])));if(s>Math.floor(num(b[l])))ev.push({type:'level',game:g,level:l,stars:s})}}
  if(num(obj(n.k).reads)>num(obj(p.k).reads)){const a=obj(n.read),b=obj(p.read);for(const id in a)if(num(a[id])>num(b[id]))ev.push({type:'read',text:id})}
@@ -238,9 +246,14 @@ const partId=(id,i)=>i?id.slice(0,-4)+((parseInt(id.slice(-4),16)+i)&0xffff).toS
 
 /* the larger of two records, field by field, for what events() reads: a base never goes down */
 const arr=x=>Array.isArray(x)?x:[];
+/* a base's entry for a skill: only its n and wrong are read (events above) */
+const hpair=(n,w)=>{const e=[0,0,0,0,0,0,0];e[HN]=n;e[HW]=w;return e};
 function mx(a,b){a=obj(a);b=obj(b);const r={...a};
  r.st={...obj(a.st)};for(const w in obj(b.st)){const x=arr(r.st[w]),y=arr(b.st[w]);if(num(y[0])>num(x[0])||num(y[1])>num(x[1]))r.st[w]=[Math.max(num(x[0]),num(y[0])),Math.max(num(x[1]),num(y[1]))]}
  for(const k of['g','m']){const st={...obj(obj(a[k]).st)};for(const l in obj(obj(b[k]).st))st[l]=Math.max(num(st[l]),num(b[k].st[l]));r[k]={...obj(a[k]),st}}
+ {const i={...hi(a)},y=hi(b);for(const k of Object.keys(y)){if(!MK.test(k))continue;const x=arr(i[k]),z=arr(y[k]);
+   if(num(z[HN])>num(x[HN])||num(z[HW])>num(x[HW]))i[k]=hpair(Math.max(num(x[HN]),num(z[HN])),Math.max(num(x[HW]),num(z[HW])))}
+  r.h={...obj(a.h),i}}
  r.read={...obj(a.read)};for(const id in obj(b.read))r.read[id]=Math.max(num(r.read[id]),num(b.read[id]));
  r.k={...obj(a.k),reads:Math.max(num(obj(a.k).reads),num(obj(b.k).reads))};
  const ta=arr(obj(a.x).tries),at=new Set(ta.map(t=>t&&t.at));r.x={...obj(a.x),tries:[...ta,...arr(obj(b.x).tries).filter(t=>t&&!at.has(t.at))]};
@@ -252,6 +265,9 @@ function mx(a,b){a=obj(a);b=obj(b);const r={...a};
 function lift(b,sh,ref){b=obj(b);sh=obj(sh);ref=obj(ref);const r={...b},up=(x,y,z)=>num(x)+Math.max(0,num(y)-num(z));
  r.st={...obj(b.st)};for(const w in obj(sh.st)){const y=arr(sh.st[w]),z=arr(obj(ref.st)[w]),x=arr(r.st[w]);if(num(y[0])>num(z[0]))r.st[w]=[up(x[0],y[0],z[0]),up(x[1],y[1],z[1])]}
  for(const k of['g','m']){const st={...obj(obj(b[k]).st)},y=obj(obj(sh[k]).st),z=obj(obj(ref[k]).st);for(const l in y)if(num(y[l])>num(z[l]))st[l]=Math.max(num(st[l]),num(y[l]));r[k]={...obj(b[k]),st}}
+ {const i={...hi(b)},y=hi(sh),z=hi(ref);for(const k of Object.keys(y)){if(!MK.test(k))continue;const u=arr(y[k]),v=arr(z[k]),x=arr(i[k]);
+   if(num(u[HN])>num(v[HN]))i[k]=hpair(up(x[HN],u[HN],v[HN]),up(x[HW],u[HW],v[HW]))}
+  r.h={...obj(b.h),i}}
  r.read={...obj(b.read)};for(const id in obj(sh.read))r.read[id]=up(r.read[id],sh.read[id],obj(ref.read)[id]);
  r.k={...obj(b.k),reads:up(obj(b.k).reads,obj(sh.k).reads,obj(ref.k).reads)};
  const known=new Set([...arr(obj(ref.x).tries),...arr(obj(b.x).tries)].map(t=>t&&t.at));
@@ -377,7 +393,8 @@ function sentDone(x,ok,e){const h=owners.get(ownerKey(x.d));if(!h)return;
  const c=get(K.sending);if(c&&c.id===x.id&&c.own===h)op().put(K.sending,null)}
 const sentRef=owner=>{const a=get(K.sent),b=get(K.sending),x=a&&a.own===owner?a.s:null,y=b&&b.own===owner?b.s:null;return x&&y?mx(x,y):x||y}
 /* only what events() and lift() read: the counters, never the rest of the record */
-const core=x=>{x=obj(x);return{st:obj(x.st),g:{st:obj(obj(x.g).st)},m:{st:obj(obj(x.m).st)},read:obj(x.read),k:{reads:num(obj(x.k).reads)},x:{tries:arr(obj(x.x).tries).map(t=>({at:t&&t.at}))}}}
+const core=x=>{x=obj(x);const i={};for(const[k,e]of Object.entries(hi(x)))if(MK.test(k))i[k]=hpair(num(arr(e)[HN]),num(arr(e)[HW]));
+ return{st:obj(x.st),g:{st:obj(obj(x.g).st)},m:{st:obj(obj(x.m).st)},h:{i},read:obj(x.read),k:{reads:num(obj(x.k).reads)},x:{tries:arr(obj(x.x).tries).map(t=>({at:t&&t.at}))}}}
 function shadow(a,d,r){
  if(!r||!r.ok||displaced)return;                       // the Sheet refused (or this tab gave the device up): nothing to copy
  if(a!=='login'&&a!=='register'&&a!=='save')return;     // the board, the teacher screen and reset stay on the Sheet

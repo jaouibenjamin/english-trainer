@@ -18,6 +18,7 @@ JLM = ZoneInfo('Asia/Jerusalem')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'db'))
 import pg
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASS = FAIL = 0
 
 
@@ -105,7 +106,9 @@ PUBLIC_TABLES = ['classes', 'roster', 'teachers', 'pupils', 'items', 'levels', '
 VIEWS = ['class_board', 'teacher_view', 'teacher_items', 'backend_health']
 PRIVATE_TABLES = ['class_codes', 'pupil_secrets', 'reset_codes', 'pupil_devices', 'legacy_import', 'auth_attempts', 'auth_buckets',
                   'auth_lock_events', 'ip_salts', 'answer_batches', 'pupil_days', 'settings', 'deletions', 'maintenance_log', 'class_misses',
-                  'teacher_resets', 'limbo', 'removed_pupils', 'schools', 'grades', 'pupil_carry']
+                  'teacher_resets', 'limbo', 'removed_pupils', 'schools', 'grades', 'pupil_carry',
+                  'content_requests', 'content_request_files', 'content_request_events', 'content_levels', 'content_level_versions', 'content_releases',
+                  'content_sweep']
 PUPIL_KEYED = ['pupil_totals', 'progress', 'answers', 'points', 'flags', 'answer_daily', 'level_best']
 PUPIL_KEYED_PRIVATE = ['pupil_secrets', 'reset_codes', 'pupil_devices', 'legacy_import', 'answer_batches', 'pupil_days', 'removed_pupils', 'pupil_carry']
 
@@ -122,7 +125,8 @@ def test_catalogue(db):
     ALLP = "'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'"
     eq('anon: no right on any table or view', db.admin(rel % f"has_table_privilege('anon', c.oid, {ALLP})"), [])
     eq('anon: no right on any sequence', db.admin(seq % 'anon'), [])
-    eq('anon: may run exactly two functions, the keep-alive and the token-guarded encrypted export', db.admin(fn % 'anon'), [['public.backup_export'], ['public.ping']])
+    eq('anon: may run exactly four functions: the keep-alive, the token-guarded encrypted export and the token-guarded builder\'s two',
+       db.admin(fn % 'anon'), [['public.backup_export'], ['public.builder_attach'], ['public.builder_next'], ['public.ping']])
     eq('anon: no usage on schema private or app', db.admin("select has_schema_privilege('anon', 'private', 'USAGE') or has_schema_privilege('anon', 'app', 'USAGE')"), [['f']])
     eq('authenticated: no usage on schema private', db.admin("select has_schema_privilege('authenticated', 'private', 'USAGE')"), [['f']])
     eq('authenticated: no right on any private table',
@@ -132,8 +136,9 @@ def test_catalogue(db):
     eq('authenticated: no right on any sequence', db.admin(seq % 'authenticated'), [])
     eq('authenticated: may run exactly the listed functions', [r[0] for r in db.admin(fn % 'authenticated')],
        ['app.class_id', 'app.name_chars_ok', 'app.name_key', 'app.name_ok', 'app.obj', 'app.pupil_id', 'app.reads_class', 'app.reads_pupil', 'app.safe_int', 'app.shadow', 'app.teaches', 'app.teaches_pupil', 'app.week_start',
-        'public.grade_board', 'public.ping', 'public.record_events', 'public.save_progress', 'public.teacher_delete_pupil', 'public.teacher_remove_pupil',
-        'public.teacher_removed', 'public.teacher_restore_pupil'])
+        'public.grade_board', 'public.level_items', 'public.my_levels', 'public.my_requests', 'public.my_scopes', 'public.ping', 'public.record_events',
+        'public.request_cancel', 'public.save_progress', 'public.teacher_delete_pupil', 'public.teacher_insights', 'public.teacher_level', 'public.teacher_level_confirm', 'public.teacher_level_fix',
+        'public.teacher_remove_pupil', 'public.teacher_removed', 'public.teacher_restore_pupil'])
     eq('row level security is on for every table in public and private',
        db.admin("""select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                    where n.nspname in ('public', 'private') and c.relkind = 'r' and not c.relrowsecurity"""), [])
@@ -994,13 +999,495 @@ def test_grades(db):
     eq('a real class named "removed" does not stop a removal: the hidden class is made as limbo', [err, (v or {}).get('ok')], [None, True])
 
 
+def test_insights(db):
+    """Teacher insights, slice 1 (docs/TEACHER_INSIGHTS.md; migration 0018): who reads it, and each threshold at its edge.
+    A class of its own (C3, teacher T3), invented names, answers placed by day so every rule is hit exactly."""
+    print('\n== teacher insights: her classes only; the thresholds at their edges ==')
+    C3, T3, LB = U(0x1C3), U(0x1F3), U(0x1CB)          # ids no other test uses
+    T = ('authenticated', T3)
+    P = {k: U(0x1E00 + i) for i, k in enumerate(['ok', 'low', 'p60', 'rep3', 'rep2', 'few', 'items', 'day', 'none', 'min', 'str', 'nostr', 'thin', 'raw', 'raw2', 'gone', 'lb'])}
+    NM = dict(ok='אורי', low='בר', p60='גלי', rep3='דור', rep2='הדר', few='ורד', items='זיו', day='חן', none='טליה', min='יעל', str='כרמל',
+              nostr='ליאור', thin='מור', raw='נגה', raw2='סהר', gone='עדי', lb='פז')
+    sql = [f"insert into auth.users (id, email) values ('{T3}', '{T3}@test.invalid');",
+           f"insert into public.classes (id, name, grade, name_form) values ('{C3}', 'test class 3', '5', 'first');",
+           f"insert into public.classes (id, name, grade, name_form, kind) values ('{LB}', 'removed', '5', 'first', 'limbo');",
+           f"insert into public.teachers values ('{T3}', '{C3}'), ('{T3}', '{LB}');",   # even a teacher row on a limbo class reads nothing there
+           "insert into public.items (game, item_key, skill) values " + ', '.join(f"('en', 'i{t}_{i}', 'part-{t}')" for t in (1, 2) for i in range(10)) + ';']
+    for k, p in P.items():
+        sql.append(f"insert into public.pupils (id, class_id, display_name) values ('{p}', '{LB if k == 'lb' else C3}', '{NM[k]}');")
+    D = lambda ago: f"((now() at time zone 'Asia/Jerusalem')::date - {ago})"
+    item = lambda key: f"(select id from public.items where game = 'en' and item_key = '{key}')"
+    def daily(k, ago, key, tries, rf):
+        sql.append(f"insert into public.answer_daily (pupil_id, day, item_id, tries, correct, first_try) values ('{P[k]}', {D(ago)}, {item(key)}, {tries}, {rf}, {rf});")
+    def raw(k, ago, key, n, rf):
+        for i in range(n):
+            sql.append(f"insert into public.answers (pupil_id, item_id, correct, first_try, at) values ('{P[k]}', {item(key)}, {str(i < rf).lower()}, {str(i < rf).lower()}, "
+                       f"(({D(ago)})::timestamp + interval '12 hours' + interval '{i} minutes') at time zone 'Asia/Jerusalem');")
+    for i in range(5):                                   # 10 answers, 5 words, 2 days, all right: fine
+        daily('ok', 1, f'i1_{i}', 1, 1); daily('ok', 2, f'i1_{i}', 1, 1)
+    daily('ok', 20, 'i1_9', 5, 0)                         # outside 14 days, inside 28
+    for i in range(5):                                   # 5 of 10 right: could use more practice
+        daily('low', 1, f'i1_{i}', 1, 1); daily('low', 2, f'i1_{i}', 1, 0)
+    for i in range(5):                                   # 6 of 10, exactly 60%: fine (the rule is "under 60%")
+        daily('p60', 1, f'i1_{i}', 1, 1); daily('p60', 2, f'i1_{i}', 1, 1 if i == 0 else 0)
+    for i in range(3):                                   # 80%, but 3 words wrong on 2 days: could use more practice
+        daily('rep3', 1, f'i1_{i}', 1, 0); daily('rep3', 2, f'i1_{i}', 1, 0)
+    for i in range(3, 9):
+        daily('rep3', 1, f'i1_{i}', 2, 2); daily('rep3', 2, f'i1_{i}', 2, 2)
+    for i in range(2):                                   # 80% and only 2 such words: fine
+        daily('rep2', 1, f'i1_{i}', 1, 0); daily('rep2', 2, f'i1_{i}', 1, 0)
+    for i in range(2, 6):
+        daily('rep2', 1, f'i1_{i}', 2, 2); daily('rep2', 2, f'i1_{i}', 2, 2)
+    for i in range(4):                                   # 7 answers: not enough yet, however many wrong
+        daily('few', 1, f'i1_{i}', 1, 0); daily('few', 2, f'i1_{i}', 1, 0) if i < 3 else None
+    for i in range(3):                                   # 8 answers on 3 words: not enough yet
+        daily('items', 1, f'i1_{i}', 2 if i == 0 else 1, 0); daily('items', 2, f'i1_{i}', 2 if i == 1 else 1, 0)
+    for i in range(4):                                   # 8 answers on one day: not enough yet
+        daily('day', 1, f'i1_{i}', 2, 0)
+    for i in range(4):                                   # exactly 8 answers, 4 words, 2 days, all wrong: enough, more practice
+        daily('min', 1, f'i1_{i}', 1, 0); daily('min', 2, f'i1_{i}', 1, 0)
+    for i in range(5):                                   # part 2: the older half 10 of 20, the newer 13 of 20 (+15 exactly): stronger
+        daily('str', 10, f'i2_{i}', 4, 2); daily('str', 2, f'i2_{i}', 4, 3 if i < 3 else 2)
+        daily('nostr', 10, f'i2_{i}', 4, 2); daily('nostr', 2, f'i2_{i}', 4, 3 if i < 2 else 2)   # 12 of 20 (+10): not
+        daily('thin', 2, f'i2_{i}', 4, 4)                # the newer half all right, but 3 answers in the older: not shown
+    daily('thin', 10, 'i2_0', 3, 0)
+    raw('raw', 3, 'i2_0', 6, 3); daily('raw', 3, 'i2_0', 4, 2)     # 6 raw rows and 4 rolled up on the same day and word
+    raw('raw2', 20, 'i2_1', 6, 6)                                  # 20 days ago, raw
+    daily('gone', 1, 'i1_0', 8, 0); daily('gone', 2, 'i1_1', 8, 0)
+    daily('lb', 1, 'i1_0', 8, 0); daily('lb', 2, 'i1_1', 8, 0)
+    db.admin('\n'.join(sql))
+
+    def ins(who, subject='en', days=14):
+        return db._json(who, f"select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights({db.lit(subject)}, {db.lit(days)}) t")
+    def by(rows):
+        return {(r['display_name'], r['skill']): r for r in rows}
+
+    # ---- who reads it
+    denied('anon: teacher_insights refused', ins(ANON))
+    rows, err = ins(T)
+    check('teacher 3 reads insights: her class only', err is None and rows and {r['class_id'] for r in rows} == {C3}, err or rows[:2])
+    for who, label in [(TEACHER1, 'teacher 1 (another class)'), (TEACHER2, 'teacher 2 (another class)')]:
+        r1, e1 = ins(who)
+        check(f'{label}: nothing of class 3', e1 is None and all(r['class_id'] != C3 for r in r1), e1 or r1[:2])
+    rows_n("a pupil's session: no row", ins(kid('A')), 0)
+    rows_n('a user who teaches nothing: no row', ins(NOBODY), 0)
+    rows_n('a subject the function does not know: no row, no error', ins(T, 'science'), 0)
+    rows_n('a window that is not 7, 14 or 28: no row', ins(T, 'en', 15), 0)
+    rows_n('no window at all: no row', ins(T, 'en', None), 0)
+    check('a pupil in a limbo class, even one with a teacher row: absent', all(r['pupil_id'] != P['lb'] for r in rows))
+
+    # ---- the rules
+    g = by(rows)
+    st = lambda k, part=1: g[(NM[k], f'part-{part}')]['status']
+    eq('status by the rules (part 1): fine, under 60%, exactly 60%, 3 repeating words, 2, 7 answers, 3 words, 1 day, no answers, the minimum',
+       [st(k) for k in ('ok', 'low', 'p60', 'rep3', 'rep2', 'few', 'items', 'day', 'none', 'min')],
+       ['fine', 'more', 'fine', 'more', 'fine', 'unknown', 'unknown', 'unknown', 'unknown', 'more'])
+    eq('a pupil with no answers in a topic of the class still has a row: 0 answers, no words',
+       [g[(NM['none'], 'part-1')][x] for x in ('n', 'right_first', 'items', 'stronger')], [0, 0, [], False])
+    eq('the words that went wrong: at most 4, the most missed first', [g[(NM['low'], 'part-1')]['items'], g[(NM['rep3'], 'part-1')]['items']],
+       [['i1_0', 'i1_1', 'i1_2', 'i1_3'], ['i1_0', 'i1_1', 'i1_2']])
+    eq('n and right_first in the 14-day window (the answers 20 days ago left out)', [g[(NM['ok'], 'part-1')][x] for x in ('n', 'right_first')], [10, 10])
+    eq('getting stronger: +15 points yes, +10 no, too few answers in the older half no',
+       [g[(NM[k], 'part-2')]['stronger'] for k in ('str', 'nostr', 'thin')], [True, False, False])
+    eq('worth a lesson (part 1): 3 of 6 with enough practice could use more, so yes (defaults 3 pupils, 30%)',
+       {r['lesson'] for r in rows if r['skill'] == 'part-1'}, {True})
+    def lesson(setting):
+        db.admin(f'update private.settings set {setting}')
+        out = {r['lesson'] for r in ins(T)[0] if r['skill'] == 'part-1'}
+        db.admin('update private.settings set ins_lesson_pupils = 3, ins_lesson_pct = 30')
+        return out
+    eq('worth a lesson at the edges, by settings only (no migration): 3 pupils needed yes, 4 no; 50% yes, 51% no',
+       [lesson('ins_lesson_pupils = 3'), lesson('ins_lesson_pupils = 4'), lesson('ins_lesson_pct = 50'), lesson('ins_lesson_pct = 51')],
+       [{True}, {False}, {True}, {False}])
+    db.admin('update private.settings set ins_weak_pct = 61')
+    eq('the settings move the rule: at 61%, exactly 60% could use more practice', by(ins(T)[0])[(NM['p60'], 'part-1')]['status'], 'more')
+    db.admin('update private.settings set ins_weak_pct = 60')
+
+    # ---- the window and the two stores
+    g28 = by(ins(T, 'en', 28)[0])
+    eq('28 days: the answers 20 days ago are in', [g28[(NM['ok'], 'part-1')]['n'], g28[(NM['raw2'], 'part-2')]['n']], [15, 6])
+    eq('7 days: the answers 10 days ago are out', by(ins(T, 'en', 7)[0])[(NM['str'], 'part-2')]['n'], 20)
+    eq('raw answers and the roll-up together, each once', [g[(NM['raw'], 'part-2')][x] for x in ('n', 'right_first')], [10, 5])
+    db.admin('update private.settings set raw_days = 14')
+    db.rpc(SERVER, 'maintenance')
+    eq('raw_days 14, after the roll-up: the answers of 20 days ago still counted once in 28 days, now from answer_daily',
+       [by(ins(T, 'en', 28)[0])[(NM['raw2'], 'part-2')]['n'], db.one(f"select count(*) from public.answers where pupil_id = '{P['raw2']}'")], [6, '0'])
+    db.admin('update private.settings set raw_days = 0')
+    db.rpc(SERVER, 'maintenance')
+    eq('raw_days 0, everything rolled up: the same numbers', [by(ins(T)[0])[(NM['raw'], 'part-2')][x] for x in ('n', 'right_first')], [10, 5])
+    db.admin('update private.settings set raw_days = 90')
+
+    # ---- a pupil removed from the class (to its limbo class) drops out
+    v, err = db.rpc(T, 'teacher_remove_pupil', dict(p_pupil=P['gone']))
+    check('teacher 3 removes a pupil', err is None, err)
+    check('the removed pupil is gone from her insights', all(r['pupil_id'] != P['gone'] for r in ins(T)[0]))
+    # its answers were written straight into the tables (no ledger): take the whole class away, so the later checks of
+    # the ledgers against pupil_totals (test_load) see only pupils made through the API
+    ids = ', '.join(f"'{p}'" for p in P.values())
+    db.admin(f"""delete from public.pupils where id in ({ids});
+                 delete from public.classes where id in ('{C3}', '{LB}') or id in (select limbo_id from private.limbo where class_id = '{C3}');
+                 delete from auth.users where id = '{T3}';""")
+    eq('the insights class is gone again', db.one(f"select count(*) from public.pupils where id in ({ids})"), '0')
+def test_math(db):
+    """Teacher insights 1b (docs/TEACHER_INSIGHTS.md; migration 0021): a fractions skill's answers go into answer_daily with
+    no points and none of the words' caps; teacher_insights('math') by island, with the common slip. Invented names."""
+    print('\n== fractions skills: answers counted per day, no points; insights by island ==')
+    MU, MP, C4, T4 = U(0x2A1), U(0x2B1), U(0x2C4), U(0x2F4)
+    PM = {k: U(0x2E00 + i) for i, k in enumerate(['cv', 'ad', 'few'])}
+    NM = dict(cv='שקד', ad='תמר', few='אלה')
+    skills = [('m2i', 'conv'), ('i2m', 'conv'), ('add-ff', 'add'), ('add-ff-c', 'add'), ('add-mf', 'add'), ('add-mf-c', 'add'), ('add-mm', 'add'),
+              ('add-mm-c', 'add'), ('sub-ff', 'sub'), ('sub-mf', 'sub'), ('sub-mf-b', 'sub'), ('sub-mm', 'sub'), ('sub-mm-b', 'sub'), ('sub-wm', 'sub')]
+    sql = ["insert into public.items (game, item_key, skill) values " + ', '.join(f"('math', '{k}', '{i}')" for k, i in skills) + " on conflict do nothing;",
+           f"insert into auth.users (id, email) values ('{MU}', '{MU}@test.invalid'), ('{T4}', '{T4}@test.invalid');",
+           f"insert into public.pupils (id, class_id, display_name, auth_user_id) values ('{MP}', '{C1}', 'רז', '{MU}');",
+           f"insert into public.classes (id, name, grade, name_form) values ('{C4}', 'test class 4', '5', 'first');",
+           f"insert into public.teachers values ('{T4}', '{C4}');"]
+    for k, p in PM.items():
+        sql.append(f"insert into public.pupils (id, class_id, display_name) values ('{p}', '{C4}', '{NM[k]}');")
+    db.admin('\n'.join(sql))
+    M = ('authenticated', MU)
+    ev = lambda key, first=True, n=1, minute=0: [dict(type='answer', game='math', item=key, correct=True, first_try=first, t=BASE + minute * 60000 + i * 1000) for i in range(n)]
+    tot = lambda: db.admin(f"select points, answers, first_try, wrong from public.pupil_totals where pupil_id = '{MP}'")[0]
+
+    # ---- record_events
+    r, err = record_as(db, M, ev('add-ff') + ev('add-ff', first=False) + ev('i2m'))
+    check('three skill answers: all taken', err is None and r['added'] == 3 and r['flagged'] == 0, err or r)
+    eq('counted per day and skill in answer_daily: tries, right at the first try; no points; no raw row',
+       [db.admin(f"select i.item_key, d.tries, d.first_try, d.pts from public.answer_daily d join public.items i on i.id = d.item_id "
+                 f"where d.pupil_id = '{MP}' order by 1"), db.one(f"select count(*) from public.answers where pupil_id = '{MP}'")],
+       [[['add-ff', '2', '1', '0'], ['i2m', '1', '1', '0']], '0'])
+    eq("not in the pupil's totals (the teacher table's answers and error % stay the words'); the totals check stays clean",
+       [tot(), db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")], [['0', '0', '0', '0'], []])
+    r, err = record_as(db, M, ev('add-mf', n=25, minute=5))
+    check("25 skill answers in one minute: all taken, none flagged (the words' rate limit is not theirs)", err is None and r['added'] == 25 and r['flagged'] == 0, err or r)
+    r, err = record_as(db, M, [dict(type='answer', game='en', item='cat', correct=True, first_try=True, t=BASE + 5 * 60000 + 30000)])
+    check("a word in that same minute still earns its points (10, and the day's first-points bonus of 20: skill answers did not take it)",
+          err is None and tot()[0] == '30', err or tot())
+    r, err = record_as(db, M, ev('not-a-skill') + [dict(type='answer', game='math', item='m:add-ff', correct=True, first_try=True)])
+    check('a skill the catalogue does not have (or written with its m: prefix): flagged, nothing stored', err is None and r['added'] == 0 and r['flagged'] == 2, err or r)
+    db.admin('update private.settings set max_rows_day = 30')
+    r, err = record_as(db, M, ev('sub-ff', n=5, minute=8))
+    check('its own cap: 28 of 30 used that day, so 2 of 5 taken, 3 flagged daycap', err is None and r['added'] == 2 and r['flagged'] == 3, err or r)
+    yday = lambda n: [dict(type='answer', game='math', item='sub-mf', correct=True, first_try=True, t=NOW - h * 3600000) for h in (1, 25, 40)[:n]]
+    r, err = record_as(db, M, yday(3))
+    check('the cap counts the day an answer arrives: back-dated to yesterday and the day before, still none taken (LESSONS 20)',
+          err is None and r['added'] == 0 and r['flagged'] == 3, err or r)
+    db.admin('update private.settings set max_rows_day = 300')
+    record_as(db, M, ev('add-mm', first=False, n=3, minute=9))
+    rows_t, e_t = db._json(TEACHER1, "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_items t where t.item_key = 'add-mm'")
+    check("teacher_items holds the skills with game 'math', so her hard-words list asks for game=en (js/teacher.js)",
+          e_t is None and rows_t and {r['game'] for r in rows_t} == {'math'}, e_t or rows_t)
+    eq('the totals check is still clean, the one word counted', [tot()[1], db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")], ['1', []])
+    db.admin(f"insert into public.answer_daily (pupil_id, day, item_id, tries, correct, first_try, pts) values "
+             f"('{MP}', current_date - 400, (select id from public.items where game = 'en' and item_key = 'dog'), 2, 2, 2, 0), "
+             f"('{MP}', current_date - 400, (select id from public.items where game = 'math' and item_key = 'add-ff'), 5, 5, 5, 0); "
+             f"update public.pupil_totals set answers = answers + 2 where pupil_id = '{MP}';")
+    db.one("select private.fold_history(now())")
+    eq("the yearly fold: old rows of both go, only the word's tries are carried; the totals check stays clean",
+       [db.one(f"select count(*) from public.answer_daily where pupil_id = '{MP}' and day < current_date - 300"),
+        db.one(f"select tries from private.pupil_carry where pupil_id = '{MP}'"), db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")],
+       ['0', '2', []])
+
+    # ---- teacher_insights('math')
+    D = lambda ago: f"((now() at time zone 'Asia/Jerusalem')::date - {ago})"
+    item = lambda key: f"(select id from public.items where game = 'math' and item_key = '{key}')"
+    sql = []
+    def daily(k, ago, key, tries, rf):
+        sql.append(f"insert into public.answer_daily (pupil_id, day, item_id, tries, correct, first_try) values ('{PM[k]}', {D(ago)}, {item(key)}, {tries}, {tries}, {rf});")
+    for key in ('m2i', 'i2m'):                      # conversion has 2 skills: 8 answers on both, 2 days, all wrong
+        daily('cv', 1, key, 2, 0); daily('cv', 2, key, 2, 0)
+    for key in ('add-ff', 'add-mf', 'add-mm', 'add-ff-c'):   # 4 adding skills, 2 days, all right
+        daily('ad', 1, key, 1, 1); daily('ad', 2, key, 1, 1)
+    daily('few', 1, 'add-ff', 3, 0)
+    today = "((now() at time zone 'Asia/Jerusalem')::date - date '2026-01-01')"
+    sql.append(f"""update public.progress set state = jsonb_build_object('h', jsonb_build_object('v', 1, 'i', '{{}}'::jsonb, 'mx', jsonb_build_object(
+                     'add-dens', jsonb_build_array(5, {today} - 1), 'add-whole', jsonb_build_array(2, {today}), 'sub-borrow', jsonb_build_array(9, {today} - 40),
+                     'i2m-swap', jsonb_build_array(3, {today} - 2), 'constructor', jsonb_build_array(50, {today}), 'add-bad', 'x',
+                     'add-you-are-fired', jsonb_build_array(999, {today}), 'w-count', jsonb_build_array(4, {today}))))
+                   where pupil_id = '{PM['cv']}';""")
+    db.admin('\n'.join(sql))
+    rows, err = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
+    g = {(r['display_name'], r['skill']): r for r in rows or []}
+    check('teacher 4 reads the fractions insights of her class: the islands practised as topics', err is None and {r['skill'] for r in rows} == {'conv', 'add'}, err or rows)
+    eq('conversion (2 skills): 8 answers on both skills, 2 days, all wrong: could use more practice (the topic has only 2 items)',
+       g[(NM['cv'], 'conv')]['status'], 'more')
+    eq('adding: 8 right on 4 skills over 2 days: fine; 3 answers: not enough yet', [g[(NM['ad'], 'add')]['status'], g[(NM['few'], 'add')]['status']], ['fine', 'unknown'])
+    eq('the common slip: the most frequent tag of that island seen in the window; none outside it or for another pupil',
+       [g[(NM['cv'], 'add')]['slip'], g[(NM['cv'], 'conv')]['slip'], g[(NM['ad'], 'add')]['slip']], ['add-dens', 'i2m-swap', None])
+    check('only tags the game writes: a made-up key with a big count is never a slip', all(r['slip'] != 'add-you-are-fired' for r in rows))
+    import re as _re
+    src = open(os.path.join(ROOT, 'js', 'mdata.js'), encoding='utf-8').read()
+    fns = [(m.group(1), m.start()) for m in _re.finditer(r'export function (m2i|i2m|add|sub)\(', src)]
+    ends = [f[1] for f in fns[1:]] + [src.index('/* plain-text fraction', fns[-1][1])]
+    want = sorted({(t, {'m2i': 'conv', 'i2m': 'conv', 'add': 'add', 'sub': 'sub'}[n]) for (n, a), b in zip(fns, ends)
+                   for t in _re.findall(r",'([a-z0-9]+-[a-z0-9-]{1,30})'\]", src[a:b])})
+    eq('app.math_tags() is the tags of js/mdata.js, by island (a new tag in the game needs a migration)',
+       [tuple(r) for r in db.admin('select tag, island from app.math_tags() order by 1, 2')], want)
+    for what, state in [('mx a list', "'{\"h\": {\"mx\": [1, 2]}}'"), ('h a text', "'{\"h\": \"x\"}'"), ('a count of 1e400 and nested values', "'{\"h\": {\"mx\": {\"add-dens\": [1e400, {\"a\": 1}], \"i2m-swap\": [[1], 3]}}}'"),
+                        ('an empty record', "'{}'")]:
+        db.admin(f"update public.progress set state = {state}::jsonb where pupil_id = '{PM['ad']}'")
+        r1, e1 = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
+        check(f'a crafted record ({what}): the class still reads its insights, no slip from it', e1 is None and len(r1) == len(rows)
+              and all(r['slip'] is None for r in r1 if r['pupil_id'] == PM['ad']), e1 or r1[:2])
+    rows, err = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('en', 14) t")
+    check('English rows carry no slip', err is None and all(r['slip'] is None for r in rows), err or rows[:2])
+    for who, label in [(TEACHER1, 'teacher 1 (another class)'), (kid('A'), "a pupil's session"), (M, 'the pupil who answered')]:
+        r1, e1 = db._json(who, "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
+        check(f'{label}: nothing of class 4', e1 is None and all(r['class_id'] != C4 for r in r1), e1 or r1[:2])
+    denied('anon: refused', db._json(ANON, "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t"))
+    # written straight into the tables: take class 4 and the made-up pupil away again, so the later ledger checks
+    # (test_load) see only pupils made through the API
+    db.admin(f"""delete from public.pupils where id in ('{MP}', {', '.join(f"'{p}'" for p in PM.values())});
+                 delete from public.classes where id = '{C4}'; delete from auth.users where id in ('{MU}', '{T4}');""")
+
+
+def test_content(db):
+    """the content engine, phase 1 (0015): requests, the builder's token, the level check, versions, releases"""
+    print('\n== content engine: requests, builder, level check, releases (0015) ==')
+    import glob, hashlib
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import level_check as LC
+    G, C3, C4, C5, T3, T4 = U(0xE0), U(0xC3), U(0xC4), U(0xC5), U(0x73), U(0x74)
+    K3, K4, K5 = U(0xD03), U(0xD04), U(0xD05)        # auth users of three pupils: one in each class
+    P3, P4, P5 = U(0xE03), U(0xE04), U(0xE05)
+    G2 = U(0xE1)
+    db.admin(f"""insert into private.schools (id, name) values ('{U(0xE9)}', 'test school');
+      insert into private.grades (id, school_id, label, school_year) values ('{G}', '{U(0xE9)}', 'ק׳', 2026), ('{G2}', '{U(0xE9)}', 'ר׳', 2026);
+      insert into public.classes (id, name, grade_id, name_form) values ('{C3}', 'ק׳1', '{G}', 'first'), ('{C4}', 'ק׳2', '{G}', 'first'), ('{C5}', 'ר׳1', '{G2}', 'first');
+      insert into auth.users (id, email) values ('{T3}', 't3@test.invalid'), ('{T4}', 't4@test.invalid'), ('{K3}', 'k3@test.invalid'), ('{K4}', 'k4@test.invalid'), ('{K5}', 'k5@test.invalid');
+      insert into public.teachers values ('{T3}', '{C3}'), ('{T4}', '{C4}');
+      insert into public.pupils (id, class_id, display_name, auth_user_id) values ('{P3}', '{C3}', 'ליה', '{K3}'), ('{P4}', '{C4}', 'יואב', '{K4}'), ('{P5}', '{C5}', 'אורי', '{K5}');""")
+    TE3, TE4, KD3, KD4, KD5 = ('authenticated', T3), ('authenticated', T4), ('authenticated', K3), ('authenticated', K4), ('authenticated', K5)
+    J = lambda sql: json.loads(db.one(sql))
+    def rpcn(who, fn, args):   # a call whose answer may be SQL null (nothing for this caller): as JSON null
+        a = ', '.join(f'{k} => {db.lit(v)}' for k, v in args.items())
+        return db._json(who, f"select coalesce(to_jsonb(public.{fn}({a})), 'null'::jsonb)")
+    sunday = db.one("select to_char(d - extract(dow from d)::int, 'YYYY-MM-DD') from (select (now() at time zone s.tz)::date d from private.settings s) x")
+    def open_(user, kind, scope, files, week=None, pages='Unit 2, p.12', note=''):
+        return J(f"select private.request_open('{user}', '{kind}', '{scope}', 'en', '{week or sunday}', {db.lit(pages)}, {db.lit(note)}, {db.lit(files)})::text")
+    F2 = [dict(n=1, type='application/pdf', bytes=200000), dict(n=2, type='image/png', bytes=90000)]
+    # ---- scopes ----
+    sc, err = db.rpc(TE3, 'my_scopes')
+    eq('my_scopes: her class and its grade, English only', sorted((x['kind'], x['label'], tuple(x['subjects'])) for x in sc or []),
+       [('class', 'ק׳1', ('en',)), ('grade', 'ק׳', ('en',))])
+    eq('my_scopes: a pupil has none', db.rpc(KD3, 'my_scopes')[0], [])
+    denied('anon: my_scopes', db.rpc(ANON, 'my_scopes'))
+    # ---- opening a request ----
+    r1 = open_(T3, 'class', C3, F2)
+    check('request_open: a draft with one incoming path per file', r1.get('ok') and [x['path'] for x in r1['paths']] == [f"incoming/{r1['request_id']}/1", f"incoming/{r1['request_id']}/2"], r1)
+    eq('request_open: by grade, from a class of hers in it', open_(T3, 'grade', G, [], pages='p.3').get('ok'), True)
+    for what, args, e in (('another teacher\'s class', (T4, 'class', C3, F2), 'scope'), ('a grade she has no class in', (T3, 'grade', G2, F2), 'scope'),
+                          ('a stranger', (STRAY, 'class', C3, F2), 'scope'), ('a GIF', (T3, 'class', C3, [dict(n=1, type='image/gif', bytes=10)]), 'type'),
+                          ('a file over 10 MB', (T3, 'class', C3, [dict(n=1, type='application/pdf', bytes=10485761)]), 'size'),
+                          ('six files', (T3, 'class', C3, [dict(n=i, type='image/png', bytes=10) for i in range(1, 7)]), 'count'),
+                          ('no file and no pages', (T3, 'class', C3, []), 'empty'),
+                          ('file numbers not 1..n', (T3, 'class', C3, [dict(n=3, type='image/png', bytes=10)]), 'input')):
+        got = open_(*args, pages='' if e == 'empty' else 'p.1')
+        eq(f'request_open refuses {what}: {e}', got.get('e'), e)
+    monday = db.one(f"select to_char('{sunday}'::date + 1, 'YYYY-MM-DD')")
+    eq('request_open refuses a week that is not a Sunday', open_(T3, 'class', C3, F2, week=monday).get('e'), 'week')
+    eq('request_open refuses a week 9 weeks ahead', open_(T3, 'class', C3, F2, week=db.one(f"select to_char('{sunday}'::date + 63, 'YYYY-MM-DD')")).get('e'), 'week')
+    db.admin('update private.settings set req_day_cap = 3;')
+    open_(T3, 'class', C3, [], pages='p.5')
+    eq('request_open: the day cap (3 here) stops the fourth', open_(T3, 'class', C3, [], pages='p.6').get('e'), 'day_cap')
+    last = db.one(f"select id from private.content_requests where created_by = '{T3}' and pages = 'p.5'")
+    eq('request_cancel of a draft, then open again: still the day cap (a cancelled request counts; review of #238, 1)',
+       [db.rpc(TE3, 'request_cancel', dict(p_id=last))[0], open_(T3, 'class', C3, [], pages='p.7').get('e')], [{'ok': True}, 'day_cap'])
+    # the brake (second review of #238, B1): the reviewer's probe. The bucket holds just under 600 MB once every upload
+    # link still valid is counted at the 10 MB file cap; five requests that each declare a 1-byte file
+    MB = 1048576
+    reserved = int(db.one("select count(*) from private.content_request_files x join private.content_requests r on r.id = x.request_id where r.created_at > now() - interval '120 minutes'")) * 10 * MB
+    stored = 600 * MB - reserved - 10 * MB          # room for exactly one more file at the cap
+    db.admin(f"update private.settings set req_day_cap = 50, req_month_cap = 500; insert into storage.objects (bucket_id, name, metadata) values ('inbox', 'checked/x/1', '{{\"size\": {stored}}}');")
+    probe = [open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=1)], pages='') for _ in range(5)]
+    got = [x.get('e', 'ok') for x in probe]
+    eq('the brake: a file declared as 1 byte reserves the full 10 MB while its link is valid: of five such requests one fits, four are refused', got, ['ok', 'brake', 'brake', 'brake', 'brake'])
+    eq('the brake: cancelling the one that fitted frees nothing while its link is still valid', [db.rpc(TE4, 'request_cancel', dict(p_id=probe[0]['request_id']))[0],
+       open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=1)], pages='').get('e')], [{'ok': True}, 'brake'])
+    db.admin(f"update private.content_requests set created_at = now() - interval '3 hours' where id = '{probe[0]['request_id']}';")
+    eq('the brake: once the link has expired its reservation is gone (the bucket holds what was really uploaded)',
+       open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=1)], pages='').get('ok'), True)
+    db.admin("delete from storage.objects where name = 'checked/x/1'; update private.settings set req_day_cap = 5, req_month_cap = 20;")
+    db.admin(f"update private.content_requests set created_at = now() - interval '25 hours' where created_by = '{T4}' and status = 'draft' and pages = '';")
+    for what, files in (('a file with no number', [dict(type='image/png', bytes=10)]), ('a file with no size', [dict(n=1, type='image/png')])):
+        eq(f'request_open refuses {what}, without an error (second review of #238, S2)', open_(T3, 'class', C3, files).get('e'), 'input')
+    for what, files in (('a size that is not a whole number', [dict(n=1, type='image/png', bytes=1.5)]), ('a file number that is not a whole number', [dict(n=1.5, type='image/png', bytes=10)])):
+        eq(f'request_open refuses {what}, without an error (review of #238, 6)', open_(T4, 'class', C4, files).get('e'), 'input')
+    # ---- submitting it ----
+    rid = r1['request_id']
+    sha = hashlib.sha256(b'x').hexdigest()
+    sub = lambda user, req, checked: J(f"select private.request_submit('{user}', '{req}', {db.lit(checked)})::text")
+    eq('request_submit: not hers', sub(T4, rid, []).get('e'), 'forbidden')
+    got = sub(T3, rid, [dict(n=1, ok=True, sha256=sha, bytes=200000), dict(n=2, ok=False, e='type'), 'junk', dict(n='x', ok='yes')])
+    files = db.admin(f"select n, path, checked, deleted_at is not null from private.content_request_files where request_id = '{rid}' order by n")
+    check('request_submit: new; the good file moved to checked/ with its sha256, the bad one marked deleted',
+          got == {'ok': True, 'status': 'new'} and files == [['1', f'checked/{rid}/1', 't', 'f'], ['2', f'incoming/{rid}/2', 'f', 't']], [got, files])
+    eq('request_submit: only once', sub(T3, rid, []).get('e'), 'state')
+    r5 = open_(T4, 'class', C4, [dict(n=1, type='application/pdf', bytes=1000)], pages='')
+    eq('request_submit: a file bigger than declared is refused (the brake counted the declared size): the request stays a draft',
+       sub(T4, r5['request_id'], [dict(n=1, ok=True, sha256=sha, bytes=9000000)]).get('e'), 'empty')
+    r2 = open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=10)], pages='')
+    eq('request_submit: every file failed and no pages: refused, stays a draft', [sub(T4, r2['request_id'], [dict(n=1, ok=False)]).get('e'),
+       db.one(f"select status from private.content_requests where id = '{r2['request_id']}'")], ['empty', 'draft'])
+    mine, _ = db.rpc(TE3, 'my_requests')
+    check('my_requests: hers only, no drafts, newest first; can cancel while new', mine and mine[0]['id'] == rid and mine[0]['status'] == 'new'
+          and mine[0]['can_cancel'] and mine[0]['files'] == 1 and all(x['status'] != 'draft' for x in mine), mine)
+    eq('my_requests: another teacher sees none of hers', [x for x in (db.rpc(TE4, 'my_requests')[0] or []) if x['id'] == rid], [])
+    # ---- the builder ----
+    tok = 'b' * 40 + 'uilder-token-for-tests'
+    db.admin(f"update private.settings set builder_token_hash = '{hashlib.sha256(tok.encode()).hexdigest()}';")
+    eq('builder_next: a wrong token gets nothing', db.rpc(ANON, 'builder_next', dict(p_token='x' * 40))[0], {'ok': False, 'e': 'token'})
+    nx, _ = db.rpc(ANON, 'builder_next', dict(p_token=tok))
+    req = (nx or {}).get('request') or {}
+    check('builder_next: the oldest new request, marked seen; files by number, type, size and sha256 (no path); her grade, not her class or name',
+          req.get('id') == rid and req.get('grade') == 'ק׳' and req.get('files') == [dict(n=1, type='application/pdf', bytes=200000, sha256=sha)]
+          and set(req) == {'id', 'subject', 'week', 'scope_kind', 'pages', 'note', 'grade', 'files', 'fix'} and req['fix'] is None
+          and db.one(f"select status from private.content_requests where id = '{rid}'") == 'seen', nx)
+    eq('builder_next: a pupil cannot call it', db.rpc(KD3, 'builder_next', dict(p_token=tok))[1] is not None, True)
+    rows, _ = db.psql(f"begin; delete from private.settings; set local role anon; select to_jsonb(public.builder_next('{'z' * 40}')); rollback;")
+    eq('builder_next: with no settings row, a wrong token still gets nothing (review of #238, 2)', [json.loads(r[0]) for r in rows if r and r[0].startswith('{')], [{'ok': False, 'e': 'token'}])
+    att = lambda url, req=rid, t=tok: db.rpc(ANON, 'builder_attach', dict(p_token=t, p_id=req, p_pr_url=url))[0]
+    eq('builder_attach: only a GitHub pull request address', att('https://evil.example/pull/1').get('e'), 'input')
+    eq('builder_attach: a wrong token', att('https://github.com/o/r/pull/7', t='y' * 40).get('e'), 'token')
+    eq('builder_attach: building, with the PR', [att('https://github.com/o/r/pull/7').get('ok'),
+       db.admin(f"select status, pr_url from private.content_requests where id = '{rid}'")], [True, [['building', 'https://github.com/o/r/pull/7']]])
+    eq('request_cancel: not any more once building', db.rpc(TE3, 'request_cancel', dict(p_id=rid))[0].get('e'), 'state')
+    # ---- the level check: the same fixtures as tools/level_check.py ----
+    agree, info = True, []
+    for p in sorted(glob.glob(os.path.join(ROOT, 'content/fixtures/*/*.json'))):
+        n = os.path.basename(p)
+        if n.startswith(('json__', 'size__')):
+            continue    # not JSON, or only whitespace: what reaches the database is already parsed (tools/level.py runs check_file)
+        with open(p, encoding='utf-8') as f:
+            body = json.load(f)
+        got = db.one(f"select coalesce(app.level_problem({db.lit(body)}), 'ok')")
+        want = {c for c, _, _ in LC.check_level(body)} or {'ok'}
+        if got not in want:
+            agree = False; info.append((n, got, sorted(want)))
+    check('app.level_problem agrees with tools/level_check.py on every fixture (good: none; bad: one of the checker\'s rules)', agree, info)
+    # ---- a version, the teacher's check, the release ----
+    with open(os.path.join(ROOT, 'content/fixtures/good/sample_unit1.json'), encoding='utf-8') as f:
+        lv = json.load(f)
+    lv['id'], lv['week'] = 'lvl_test_content', sunday
+    add = J(f"select private.level_add({db.lit(lv)}, '{rid}')::text")
+    eq('level_add: the version, its rows in levels and items (game tw), the request at check', [add, db.one("select size from public.levels where game = 'tw' and level_key = 'lvl_test_content'"),
+       db.one("select count(*) from public.items where game = 'tw' and item_key like 'lvl_test_content/%'"), db.one(f"select status from private.content_requests where id = '{rid}'")],
+       [{'ok': True, 'id': 'lvl_test_content', 'ver': 1}, '11', '11', 'check'])
+    eq('level_add: the same version twice', J(f"select private.level_add({db.lit(lv)})::text").get('e'), 'exists')
+    bad = dict(lv, ver=2, items=lv['items'] + [dict(lv['items'][0], id='zz')])
+    eq('level_add: a level the check refuses is not stored', J(f"select private.level_add({db.lit(bad)})::text").get('e'), 'dup_en')
+    eq('teacher_level: the teacher of the request reads it to check', (rpcn(TE3, 'teacher_level', dict(p_id='lvl_test_content', p_ver=1))[0] or {}).get('id'), 'lvl_test_content')
+    eq('teacher_level: another teacher gets nothing', rpcn(TE4, 'teacher_level', dict(p_id='lvl_test_content', p_ver=1))[0], None)
+    rel = lambda kind, scope, opens=sunday: J(f"select private.level_release('lvl_test_content', 1, '{kind}', '{scope}', '{opens}', null)::text")
+    eq('level_release: not before the teacher confirmed', rel('grade', G).get('e'), 'unconfirmed')
+    eq('teacher_level_confirm: another teacher cannot', db.rpc(TE4, 'teacher_level_confirm', dict(p_id='lvl_test_content', p_ver=1))[0].get('e'), 'forbidden')
+    eq('teacher_level_confirm: hers', db.rpc(TE3, 'teacher_level_confirm', dict(p_id='lvl_test_content', p_ver=1))[0], {'ok': True})
+    ml = lambda who: [x['id'] for x in (db.rpc(who, 'my_levels')[0] or {}).get('levels', [])]
+    eq('my_levels: nothing before a release', ml(KD3), [])
+    tomorrow = db.one(f"select to_char((now() at time zone s.tz)::date + 1, 'YYYY-MM-DD') from private.settings s")
+    r_future = rel('grade', G, tomorrow)
+    eq('my_levels: a release that opens tomorrow is not there today', ml(KD3), [])
+    r_grade = rel('grade', G)
+    check('level_release: to the grade, today: both classes of the grade get it, another grade does not',
+          r_grade.get('ok') and ml(KD3) == ['lvl_test_content'] and ml(KD4) == ['lvl_test_content'] and ml(KD5) == [], [r_grade, ml(KD3), ml(KD4), ml(KD5)])
+    ix = db.rpc(KD3, 'my_levels')[0]
+    check('my_levels: the release index of docs/CONTENT_FORMAT.md, which tools/level_check.py accepts', ix['v'] == 1 and not LC._validate(LC.schema('released.v1.json'), ix, '$', []) and
+          ix['levels'][0] == {k: lv[k] for k in ('id', 'ver', 'grade', 'subject', 'week', 'title')}, ix)
+    eq('level_items: the pupil gets the released body', (rpcn(KD3, 'level_items', dict(p_id='lvl_test_content', p_ver=1))[0] or {}).get('items', [])[:1], lv['items'][:1])
+    eq('level_items: another grade\'s pupil gets nothing', rpcn(KD5, 'level_items', dict(p_id='lvl_test_content', p_ver=1))[0], None)
+    eq('my_levels: a teacher (no pupil) gets none', ml(TE3), [])
+    denied('anon: my_levels', db.rpc(ANON, 'my_levels'))
+    eq('the request is released', db.one(f"select status from private.content_requests where id = '{rid}'"), 'released')
+    tt = db.psql("update private.content_level_versions set title = 'HACKED' where level_id = 'lvl_test_content'")[1]
+    tr = db.psql("begin; set local role service_role; truncate private.content_level_versions cascade; rollback;")[1]
+    check('a version\'s title, week and grade are its body\'s (they cannot be set); nobody truncates the versions (review of #238, 3)', bool(tt) and bool(tr), [tt, tr])
+    rid0 = r_grade['release']
+    probes = {'released set by hand on an unconfirmed version': f"insert into private.content_levels (id) values ('lvl_unconf') on conflict do nothing; insert into private.content_level_versions (level_id, ver, body) values ('lvl_unconf', 1, {db.lit(dict(lv, id='lvl_unconf'))}); update private.content_level_versions set released = true where level_id = 'lvl_unconf'",
+              'a release\'s opening day moved': f"update private.content_releases set opens_on = opens_on - 30 where id = {rid0}",
+              'a release\'s scope moved': f"update private.content_releases set grade_id = '{G2}' where id = {rid0}",
+              'a release deleted': f"delete from private.content_releases where id = {rid0}"}
+    errs = {k: db.psql('begin; ' + q + '; rollback;')[1] for k, q in probes.items()}
+    check('second review of #238, S1: only a confirmed version is released; a release changes only by being withdrawn, and is never deleted', all(errs.values()), errs)
+    C6 = U(0xC6)
+    db.admin(f"insert into public.classes (id, name, grade_id, name_form) values ('{C6}', 'ק׳9', '{G}', 'first');")
+    r6 = rel('class', C6)
+    db.admin(f"delete from public.classes where id = '{C6}';")
+    eq('a class deleted by hand takes its releases with it (the one delete allowed)', [r6.get('ok'), db.one(f"select count(*) from private.content_releases where id = {r6['release']}")], [True, '0'])
+    lv2 = dict(lv, ver=2, title='אי התחביבים: מילים 2')
+    J(f"select private.level_add({db.lit(lv2)})::text")
+    db.rpc(TE3, 'teacher_level_confirm', dict(p_id='lvl_test_content', p_ver=2))
+    r_v2 = rel_v = J(f"select private.level_release('lvl_test_content', 2, 'grade', '{G}', '{sunday}', null)::text")
+    check('a second version released: my_levels lists v2 (with its own title); a pupil still in the middle of v1 can still get v1 (review of #238, 5)',
+          (db.rpc(KD3, 'my_levels')[0]['levels'][0]['ver'], db.rpc(KD3, 'my_levels')[0]['levels'][0]['title']) == (2, lv2['title'])
+          and (rpcn(KD3, 'level_items', dict(p_id='lvl_test_content', p_ver=1))[0] or {}).get('ver') == 1, [r_v2, db.rpc(KD3, 'my_levels')[0]])
+    frozen = db.psql("update private.content_level_versions set body = jsonb_set(body, '{title}', '\"x\"') where level_id = 'lvl_test_content'")[1]
+    gone = db.psql("delete from private.content_level_versions where level_id = 'lvl_test_content'")[1]
+    check('a released version never changes and is never deleted', bool(frozen) and 'never changes' in frozen and bool(gone) and 'never deleted' in gone, [frozen, gone])
+    for r in (r_grade['release'], r_future['release'], r_v2['release']):
+        J(f"select private.level_withdraw({r}, null)::text")
+    eq('level_withdraw: gone from my_levels; the request is withdrawn; answers keep their items', [ml(KD3), db.one(f"select status from private.content_requests where id = '{rid}'"),
+       db.one("select count(*) from public.items where game = 'tw' and item_key like 'lvl_test_content/%'")], [[], 'withdrawn', '11'])
+    eq('level_add: a withdrawn request is not reopened by a new version', J(f"select private.level_add({db.lit(dict(lv, ver=3))}, '{rid}')::text").get('e'), 'state')
+    # ---- nightly: old drafts and the inbox's retention; nothing is marked gone before the sweep confirms it ----
+    r3 = open_(T4, 'class', C4, [dict(n=1, type='image/png', bytes=10)], pages='')   # opened, never submitted
+    db.admin(f"update private.content_requests set created_at = now() - interval '25 hours' where id in ('{r2['request_id']}', '{r3['request_id']}');")
+    db.admin(f"update private.content_requests set closed_at = now() - interval '31 days' where id = '{rid}';")
+    mt = J("select private.content_maintenance(now())::text")
+    check('content_maintenance: a draft never submitted is cancelled; the queue has the submitted request\'s incoming/ and the long-closed one\'s two prefixes',
+          mt['drafts_cancelled'] >= 2 and {f'incoming/{rid}/', f'checked/{rid}/'} <= set(mt['sweep'])
+          and db.one(f"select status from private.content_requests where id = '{r3['request_id']}'") == 'cancelled'
+          and db.one(f"select count(*) from private.content_request_files where request_id = '{rid}' and deleted_at is null") == '1', mt)
+    eq('content_maintenance again, before any sweep: the same prefixes again (a failed sweep is retried)', set(J("select private.content_maintenance(now())::text")['sweep']) >= set(mt['sweep']), True)
+    for pre in (f'incoming/{rid}/', f'checked/{rid}/'):
+        J(f"select private.content_swept('{pre}')::text")
+    eq('content_swept for both prefixes: its files are gone, the request purged, pages and note blanked, out of the queue',
+       db.admin(f"select (select count(*) from private.content_request_files where request_id = r.id and deleted_at is null), purged_at is not null, pages, note from private.content_requests r where id = '{rid}'")
+       + [[str(any(p.endswith(f'{rid}/') for p in J("select private.content_maintenance(now())::text")['sweep']))]], [['0', 't', '', ''], ['False']])
+    db.admin(f"update private.content_requests set closed_at = now() - interval '2 days' where id = '{r3['request_id']}';")
+    eq('a cancelled request is swept after a day', f"checked/{r3['request_id']}/" in J("select private.content_maintenance(now())::text")['sweep'], True)
+    db.admin(f"delete from private.content_requests where id = '{r5['request_id']}';")
+    eq('a request deleted outright leaves its two prefixes in the queue (review of #238, 4d)',
+       db.admin(f"select count(*) from private.content_sweep where prefix in ('incoming/{r5['request_id']}/', 'checked/{r5['request_id']}/') and request_id is null"), [['2']])
+    eq('content_swept: an unknown prefix', J("select private.content_swept('checked/00000000-0000-0000-0000-000000000000/')::text").get('e'), 'unknown')
+    # ---- 0019: the builder's token in the header; confirmed_by frozen; the link floor; the sweep throttle; purge in any order ----
+    rows, _ = db.psql(f"""begin; select set_config('request.headers', '{json.dumps({"x-builder-token": tok})}', true); set local role anon;
+                          select to_jsonb(public.builder_next(null)); rollback;""")
+    answers = lambda rows: [x for x in (json.loads(r[0]) for r in rows if r and r[0].startswith('{')) if 'ok' in x]   # not the set_config row
+    eq('0019: builder_next with the token only in the x-builder-token header', [x['ok'] for x in answers(rows)], [True])
+    rows, _ = db.psql(f"""begin; select set_config('request.headers', '{json.dumps({"x-builder-token": "w" * 40})}', true); set local role anon;
+                          select to_jsonb(public.builder_next(null)); rollback;""")
+    eq('0019: a wrong token in the header gets nothing', answers(rows), [{'ok': False, 'e': 'token'}])
+    cb = db.psql("update private.content_level_versions set confirmed_by = null where level_id = 'lvl_test_content' and ver = 1")[1]
+    eq('0019: who confirmed is frozen with when', bool(cb) and 'confirmation' in cb, True)
+    eq('0019: upload_link_min never below Storage\'s 2-hour links', bool(db.psql('update private.settings set upload_link_min = 60')[1]), True)
+    db.admin('update private.settings set last_sweep_at = null;')
+    eq('0019: sweep_slot: once, then not again within 10 minutes, then again after', [db.one('select private.sweep_slot(now())'), db.one('select private.sweep_slot(now())'),
+       db.one("select private.sweep_slot(now() + interval '11 minutes')")], ['t', 'f', 't'])
+    db.admin('update private.settings set req_day_cap = 50, req_month_cap = 500;')
+    r7 = open_(T3, 'class', C3, [], pages='p.70')
+    db.admin(f"update private.content_requests set status = 'declined', closed_at = now() - interval '40 days' where id = '{r7['request_id']}';")
+    q = J("select private.content_maintenance(now())::text")['sweep']
+    for pre in (f"checked/{r7['request_id']}/", f"incoming/{r7['request_id']}/"):      # checked/ first, as the queue lists them
+        J(f"select private.content_swept('{pre}')::text")
+    eq('0019: a request is purged when its last prefix is swept, whichever comes last', [f"incoming/{r7['request_id']}/" in q,
+       db.one(f"select purged_at is not null from private.content_requests where id = '{r7['request_id']}'")], [True, 't'])
+    db.admin('update private.settings set req_day_cap = 5, req_month_cap = 20;')
+    # ---- the backup knows every table: each one is backed up or left out on purpose (review of #238, 7) ----
+    NOT_BACKED = set(db.one("select array_to_string(private.backup_excluded(), ',')").split(','))   # the database's own list (tests/ops.py checks the same)
+    backed = set(db.one("select array_to_string(private.backup_tables(), ',')").split(','))
+    every = {r[0] for r in db.admin("select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'private') and c.relkind = 'r'")}
+    eq('every table is in private.backup_tables() or in the list of tables left out on purpose', sorted(every - backed - NOT_BACKED), [])
+    eq('the private bucket: not public, 10 MB, PDF, JPEG and PNG only', db.admin("select public, file_size_limit, allowed_mime_types::text from storage.buckets where id = 'inbox'"),
+       [['f', '10485760', '{application/pdf,image/jpeg,image/png}']])
+
+
 def main():
     args = sys.argv[1:]
     db = pg.start()
     try:
         if '--load' not in args:
             fixture(db)
-            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db)
+            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db); test_content(db); test_insights(db); test_math(db)
         if '--no-load' not in args:
             test_load(db)
     finally:

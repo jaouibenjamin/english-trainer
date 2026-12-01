@@ -206,9 +206,10 @@ let pending=null,lineWords=[],waiter=null;
 /* the green 'next' buttons (station card, rule card, after a revealed answer) */
 const waitNext=()=>new Promise(r=>{waiter=r});
 export function next(){if(waiter){const f=waiter;waiter=null;f()}}
+const TYPED=it=>!['choice','who','read','order'].includes(it.type);   // the typed field: recall (js/hist.js)
 function answer(it,mode,ctx,tries=0){lineWords=tries?lineWords:[];
  curIt=it;return new Promise(res=>{pending=r=>{pending=null;
-  if(!tries&&r&&typeof ST.recordAnswer==='function')ST.recordAnswer('x:'+it.k,{ok:!!r.ok});res(r)}})}
+  if(!tries&&r&&typeof ST.recordAnswer==='function')ST.recordAnswer('x:'+it.k,{ok:!!r.ok,mode:TYPED(it)?'r':'c'});res(r)}})}
 export const MOCK_A={
  pick(d){const it=curItem();if(!pending||!it)return;const v=it.o[+d.j],ok=v===it.a,b=view.querySelectorAll('.xo')[+d.j];
   view.querySelectorAll('.xo').forEach(e=>e.disabled=true);b.classList.add(ok?'good':'bad');if(!ok){b.classList.add('shake')}

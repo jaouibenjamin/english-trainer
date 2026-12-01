@@ -8,8 +8,8 @@ const INK='#5a4534',FONT="'Playpen Sans Hebrew','Varela Round','Rubik','Arial He
 const SKYLINE=1020;   // in the 752x1344 island art nothing is drawn above this row, so targets stay over clear sky
 
 export async function start(host,cfg,api){
- const pool=wordsOf(cfg.part),ws=weakest(pool,Math.min(T.slingWords,pool.length));warm(ws.map(w=>w.en));
- const voiced=ready(ws[0].en);   // the level opens when its first word can be spoken (or after 3 s)
+ const lw=cfg.words,pool=lw||wordsOf(cfg.part),ws=weakest(pool,Math.min(T.slingWords,pool.length));if(!lw)warm(ws.map(w=>w.en));   // lw: a released level's words, no voice
+ const voiced=lw?0:ready(ws[0].en);   // the level opens when its first word can be spoken (or after 3 s)
  const [fork,crabI,crabH,crabO,ballI,...bal]=await Promise.all([SP('fork'),SP('crab_wave'),SP('crab_happy'),SP('crab_oops'),SP('ball_'+(S.g.ball||0)),SP('balloon_0'),SP('balloon_1'),SP('balloon_2'),SP('balloon_3')].map(img));
  try{await document.fonts.load("700 16px 'Playpen Sans Hebrew'","goal שער")}catch(e){}
  await voiced;
@@ -48,6 +48,7 @@ export async function start(host,cfg,api){
  function reset(){g.fly=0;g.gone=0;g.bx=AX;g.by=AY+REST;g.vx=g.vy=0;if(g.trail.length)g.last=g.trail;g.trail=[]}
  function pose(p,ms){g.pose=p;g.poseT=performance.now()+ms}
  function caption(html,bad,ms){clearTimeout(capT);cap.innerHTML=html;cap.classList.toggle('bad',!!bad);cap.hidden=false;capT=setTimeout(()=>{cap.hidden=true},ms)}
+ function capWord(pre,e,h,bad,ms){caption(pre+en('')+' <span class="eq">=</span> ',bad,ms);cap.querySelector('bdi').textContent=e;cap.append(h)}   // the words as text
 
  /* ----- input: grab the ball, or drag anywhere in the lower part of the screen ----- */
  const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -60,14 +61,14 @@ export async function start(host,cfg,api){
   g.vx=dx*T.launchK;g.vy=dy*T.launchK;g.fly=1;g.ft=0;g.trail=[];SND.shoot()};
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
- function hitOK(b,by){b.pop=1;g.gone=1;g.lock=1;SND.pop();say(b.w.en);pose('h',1100);
+ function hitOK(b,by){b.pop=1;g.gone=1;g.lock=1;SND.pop();if(!lw)say(b.w.en);pose('h',1100);
   const ok1=!g.wrongNow;if(ok1)g.first++;mark(b.w,ok1);g.results.push({w:b.w,ok:ok1});
-  caption(`${en(b.w.en)} <span class="eq">=</span> ${esc(b.w.he)}`,false,1000);
+  capWord('',b.w.en,b.w.he,false,1000);
   if(!reduced())for(let i=0;i<18;i++)g.fx.push({x:b.x,y:by,vx:(Math.random()-.5)*7,vy:-Math.random()*5-1,l:46,r:3+Math.random()*4,c:['#F7D774','#A9C58F','#EF8F7A','#D7C2E6','#9CCBE0'][i%5]});
   setTimeout(()=>{if(!alive)return;g.lock=0;g.i++;reset();g.last=[];
    if(g.i>=ws.length)finish();else round()},1050)}
  function hitBad(b){if(!b.bad){g.miss++;if(!g.wrongNow)g.bad++;g.wrongNow++;hudUp()}b.bad=1;b.cool=g.t+45;b.shake=g.t+26;g.vx*=-.45;g.vy=Math.abs(g.vy)*.35+1.2;SND.bad();pose('o',2000);
-  caption(`כמעט! ${en(b.w.en)} <span class="eq">=</span> ${esc(b.w.he.split(',')[0])}`,true,2200)}
+  capWord('כמעט! ',b.w.en,b.w.he.split(',')[0],true,2200)}
  function finish(){alive=false;api.done({stars:starsFor(g.first,ws.length,g.hint),first:g.first,total:ws.length,hint:g.hint,review:g.results.filter(r=>!r.ok).map(r=>r.w)})}
 
  function step(k){g.t+=k;

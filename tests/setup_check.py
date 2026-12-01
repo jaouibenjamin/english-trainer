@@ -299,7 +299,7 @@ def fresh():
         check('the log says which migrations this run added, after a stable start the docs quote',
               f'migrations {w[0]} to {w[-1]} applied; new in this run: {", ".join(w)}' in out, [l for l in out.splitlines() if 'migrations' in l])
         n = db.psql('select (select count(*) from public.items), (select count(*) from public.levels), (select raw_days from private.settings)', user='supabase_admin')[0][0]
-        check('catalog seeded (88 items, 39 levels) and raw_days 30', n == ['88', '39', '30'], n)
+        check('catalog seeded (102 items: 88 words and the 14 fractions skills; 39 levels) and raw_days 30', n == ['102', '39', '30'], n)
         pep = fake.secrets.get('PUPIL_PEPPER', '')
         check('PUPIL_PEPPER set: 32 random bytes, base64', len(pep) == 44 and pep.endswith('='), len(pep))
         check('ALLOWED_ORIGINS is the game\'s origin only', fake.secrets.get('ALLOWED_ORIGINS') == 'https://jaouibenjamin.github.io', fake.secrets.get('ALLOWED_ORIGINS'))
@@ -607,7 +607,7 @@ def main():
     refused('an organization on a paid plan', {'plan': 'pro'})
     refused('a public schema with someone else\'s table', prep='create table public.orders (id int)')
     refused('an empty public but auth users', prep="insert into auth.users (id) values (gen_random_uuid())")
-    refused('an empty public but a storage bucket', prep='create schema storage; create table storage.buckets (id text); insert into storage.buckets values (\'b\')')
+    refused('an empty public but a storage bucket', prep='create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text); insert into storage.buckets (id, name) values (\'b\', \'b\')')   # the stand-in's storage (tests/db/stub.sql) may be there already
     refused('a wrong confirmation', confirm='setup', silent=True)
     refused('no project ref yet (supabase/project_ref not set, or not a ref)', ref='notaref', silent=True)
     refused('an unexpected answer (an unexpected stop, like a timeout)', {'garbage': True})

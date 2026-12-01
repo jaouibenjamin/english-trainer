@@ -1,0 +1,45 @@
+{
+ "v": 1,
+ "id": "lvl_fixture_good",
+ "ver": 1,
+ "kind": "words",
+ "grade": 5,
+ "subject": "en",
+ "week": "2026-11-29",
+ "title": "מילים לבדיקה",
+ "items": [
+  {
+   "id": "a",
+   "en": "goal",
+   "he": "שַׁעַר",
+   "sentence": "He kicks the ball into the goal.",
+   "src": "p.12",
+   "ours": false
+  },
+  {
+   "id": "b",
+   "en": "I'm sorry",
+   "he": "אני מצטער",
+   "ours": false
+  },
+  {
+   "id": "c",
+   "en": "twenty-five",
+   "he": "25",
+   "ours": false
+  },
+  {
+   "id": "d",
+   "en": "hobby",
+   "he": "תחביב",
+   "sentence": "My hobby is: \"music\"; and you?",
+   "ours": true
+  },
+  {
+   "id": "e",
+   "en": "for",
+   "he": "למשך, עבור, ל־ / (זמן)",
+   "ours": false
+  }
+ ]
+}

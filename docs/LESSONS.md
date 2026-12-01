@@ -108,3 +108,33 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **What happened:** `mergeHist` joined two devices' mistake tags with `mx[t] ? max(mx[t], e) : e` on a fresh `{}`. The tag names come from the saved record, which anyone can edit. A tag named `constructor` found `Object.prototype.constructor` (a function, so truthy) and the merge wrote `[NaN, NaN]`, which JSON saves as `[null, null]`.
 - **Rule:** a key that comes from data (a saved record, a server answer, an address) is looked up with `Object.prototype.hasOwnProperty.call(o, k)` (or on an `Object.create(null)` map), never by truthiness or `in`. Keys that could be `__proto__` are refused by their format before they are used at all.
 - **How to test it:** put `constructor` (and any name the key format allows that an object inherits) into the random inputs of the merge test, and check a merge of one side with such a key and of two sides without it (`tests/hist_check.mjs`).
+
+## 20. A cap counted on a status or a size the caller controls (review of #238, B1)
+
+- **What happened:** the content inbox counted a teacher's requests per day only when not `cancelled`, and she could cancel her own draft: open, cancel, open again, without end. The bucket's brake added the sizes the teacher *declared*, while the signed upload URL does not bind a size. Both caps were one call away from meaning nothing, and the free plan's 1 GB bucket could be filled.
+- **Rule:** a cap counts what the caller cannot undo (every request opened, whatever became of it) and what the server measured (Storage's own object sizes), never a status the caller can change or a number the caller sent. A size the caller declared is compared with the size measured, and a mismatch is refused.
+- **How to test it:** for every cap, the test first does what the caller can do to lower the count (cancel, delete, declare less) and then checks the cap still stops the next call.
+
+## 21. A migration's suites picked by guess (#238 broke tests/ops.py on game)
+
+- **What happened:** #238 added a table and ran the database suites its author thought it touched (`db`, `functions`, `migrations_check`, `setup_check`), not `ops`, which checks every table is backed up or left out on purpose. The new sweep queue was in neither list, and `game` went red until #243.
+- **Rule:** a change under `supabase/` runs every suite that starts the local database: `grep -l "db/pg\|import pg" tests/*.py` (today `db`, `functions`, `migrations_check`, `ops`, `setup_check`).
+
+## 22. An error read as absence, then a delete (review of #244, S1)
+
+- **What happened:** the content inbox's Storage `read()` answered `null` for any failed call (a 503, a 429), and `request-submit` took `null` for "the file is not there" and deleted the copy. A Storage hiccup during a retried submit would have deleted her good, already recorded file, and nobody would have been told.
+- **Rule:** "not there" comes only from the answer that says so (404, or Storage's `not_found`); every other failure throws and the whole call is retried. A delete follows only a positive finding (the bytes were read and judged bad), never a failure to look.
+- **How to test it:** for every read whose "not found" leads to a delete or a purge, a stand-in answers 503 and 429: the call fails, and nothing is deleted.
+
+## 23. A safety check that cannot read its input let it through (review of #247, S1)
+
+- **What happened:** `tools/level.py` compared a level's grade with the scope's grade label (ה׳ is 5) before a release. A label it could not read ("כיתה ו", "5") gave "unknown", and unknown counted as "the same": a grade-5 level was released to a grade-6 class without a word. The year was not compared at all, so last year's grade of the same name passed too.
+- **Rule:** a guard that cannot read what it checks refuses, and says why. A flag such as `--grade-differs` is how the owner says "meant"; silence never is. A check covers every part of the identity (grade and school year), not only the one that is easy to read.
+- **How to test it:** for every guard, one case per thing it compares, plus one input it cannot parse. The unparseable one must be refused.
+
+## 24. A new kind of answer joined views that never filtered by game (review of the fractions history, B1 and B2)
+
+- **What happened:** fractions skill answers were added as answers like the words'. Two places that had only ever seen English summed every answer: the pupil's totals (the teacher table's answers and error %) and `teacher_items` (her hard-words list). Fraction skills would have shown up as English words, and fractions practice would have moved the English error %.
+- **Rule:** before a new source writes into a shared table (`answers`, `answer_daily`, `pupil_totals`), list every reader of that table (`grep -rn <table> supabase/migrations js`) and decide for each one whether it should see the new rows. A reader that should not see them filters by game in so many words.
+- **How to test it:** with rows of the new source present, every existing reader's output is the same as before (the totals check, the teacher table, the hard-words list), plus one test that shows the new rows are there.
+

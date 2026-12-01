@@ -54,3 +54,14 @@ alter default privileges for role postgres in schema public grant all on tables 
 alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges for role postgres in schema public grant all on functions to anon, authenticated, service_role;
 grant create on database :"DBNAME" to postgres;
+
+-- Supabase Storage's two tables, as far as the migrations use them (0015 makes the private bucket `inbox`). The real
+-- service writes objects; here nothing does: the bucket's settings are what is checked.
+create schema storage;
+create table storage.buckets (id text primary key, name text not null unique, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[], created_at timestamptz default now());
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id),
+  name text, metadata jsonb, created_at timestamptz default now());   -- metadata.size: the bytes Storage measured
+grant usage on schema storage to postgres, service_role;
+grant select, insert, update on storage.buckets to postgres;
+grant all on storage.buckets, storage.objects to service_role;

@@ -3,6 +3,8 @@
 // database or a chat. SUPABASE_URL, SUPABASE_DB_URL and the server key are provided by the platform.
 import postgres from "npm:postgres@3.4.7";
 import type { Deps, Sql } from "./core.ts";
+import type { ContentDeps } from "./content.ts";
+import { storageApi } from "./storage.ts";
 import { gotrueSessions } from "./gotrue.ts";
 import { installPgGuard } from "./pgguard.ts";
 
@@ -25,3 +27,9 @@ export function prodDeps(): Deps {
   return cached;
 }
 export const ORIGINS = Deno.env.get("ALLOWED_ORIGINS") ?? undefined;
+
+/** the content functions: the same, plus the Storage API with the server key */
+export function contentDeps(): ContentDeps {
+  const d = prodDeps();
+  return { ...d, store: storageApi(need("SUPABASE_URL"), d.serverKey!) };
+}
