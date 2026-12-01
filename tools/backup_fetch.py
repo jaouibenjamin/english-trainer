@@ -7,7 +7,9 @@ by the owner by hand. Needs only the PUBLIC key and the export token, never the 
 Writes OUT_DIR/manifest.json (tables, chunks, row counts: no data) and one OUT_DIR/NNN-<table>-<offset>.asc per chunk,
 each encrypted by the database to the owner's public key. Only the owner's private key opens them (tools/restore.py).
 Exit 0 and a note when none of the three is set (the project is not set up yet), so the scheduled job stays green
-until then; exit 1 when only some are set or the address is not a Supabase project, so a mistake shows red."""
+until then; exit 0 and a note too when the address and the public key are right and only BACKUP_TOKEN is missing (the
+owner set up the ping first: the backup waits for its keys); exit 1 when the address or the public key is missing or
+the address is not a Supabase project, so a mistake shows red."""
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 
@@ -46,6 +48,9 @@ def main(argv=None):
         print('backup: not set up yet (SUPABASE_URL, SUPABASE_ANON_KEY, BACKUP_TOKEN); nothing fetched')
         return 0
     base, key, token = base_url(), raw['SUPABASE_ANON_KEY'], raw['BACKUP_TOKEN']
+    if base and key and not token:            # the ping is set up, the backup's keys are not yet (gpg on the owner's laptop)
+        print('backup: not set up yet (BACKUP_TOKEN missing): ping only, nothing fetched')
+        return 0
     if not base or not key or not token:      # half set up is a mistake, not "not yet" (review S-g): fail, contact nothing
         missing = [k for k, v in raw.items() if not v] + ([] if base or not raw['SUPABASE_URL'] else ['SUPABASE_URL (not https://<project>.supabase.co)'])
         raise SystemExit('backup: set up only in part, nothing fetched. Missing or wrong: ' + ', '.join(missing))

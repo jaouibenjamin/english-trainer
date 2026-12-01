@@ -2,7 +2,8 @@
 # backup export (docs/BACKEND.md section 6). Twice a week. Uses only the PUBLIC key and the export token: never the
 # server key, the database password, the pepper or the backup private key.
 # Repository secrets (checklist step 18): SUPABASE_URL, SUPABASE_ANON_KEY, BACKUP_TOKEN. Until they exist the job
-# contacts nothing and stays green.
+# contacts nothing and stays green. With only the first two set, it pings and sweeps and the backup step says
+# "BACKUP_TOKEN missing: ping only" (green); the address without the public key, or a wrong address, is red.
 name: keepalive
 on:
   schedule:
