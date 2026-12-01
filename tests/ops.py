@@ -188,6 +188,13 @@ try:
     check('an address that is not a Supabase project: not contacted, and the job goes red (review S-g)', r.returncode != 0 and 'in part' in r.stderr and not os.path.exists(out_dir), r.stdout + r.stderr)
     r = tool(['tools/backup_fetch.py', out_dir], {'SUPABASE_URL': 'https://abcdefgh.supabase.co', 'SUPABASE_ANON_KEY': '', 'BACKUP_TOKEN': ''})
     check('only the address set: red, nothing contacted', r.returncode != 0 and 'SUPABASE_ANON_KEY' in r.stderr and not os.path.exists(out_dir), r.stdout + r.stderr)
+    r = tool(['tools/backup_fetch.py', out_dir], {'SUPABASE_URL': 'https://abcdefgh.supabase.co', 'SUPABASE_ANON_KEY': 'made-up-public-key', 'BACKUP_TOKEN': ''})
+    check('the address and the public key, no BACKUP_TOKEN yet (the ping set up first): green, says so, nothing contacted',
+          r.returncode == 0 and 'BACKUP_TOKEN missing' in r.stdout and 'ping only' in r.stdout and not os.path.exists(out_dir), r.stdout + r.stderr)
+    r = tool(['tools/backup_fetch.py', out_dir], {'SUPABASE_URL': 'https://abcdefgh.supabase.co.evil.example', 'SUPABASE_ANON_KEY': 'made-up-public-key', 'BACKUP_TOKEN': ''})
+    check('the same with an address that is not a Supabase project: still red, nothing contacted', r.returncode != 0 and 'in part' in r.stderr and not os.path.exists(out_dir), r.stdout + r.stderr)
+    r = tool(['tools/backup_fetch.py', out_dir], {'SUPABASE_URL': '', 'SUPABASE_ANON_KEY': '', 'BACKUP_TOKEN': 'made-up-token-only'})
+    check('only the token set: still red, nothing contacted', r.returncode != 0 and 'in part' in r.stderr and not os.path.exists(out_dir), r.stdout + r.stderr)
     fenv = {'SUPABASE_URL': f'http://127.0.0.1:{srv.server_port}', 'SUPABASE_ANON_KEY': 'made-up-public-key', 'BACKUP_TOKEN': token, 'WI_LOCAL_TEST': '1'}
     r = tool(['tools/backup_fetch.py', out_dir], fenv)
     check('backup_fetch.py: every table, in chunks', r.returncode == 0 and 'encrypted chunks' in r.stdout, r.stdout + r.stderr)
