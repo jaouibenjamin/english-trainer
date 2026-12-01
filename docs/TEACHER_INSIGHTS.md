@@ -29,7 +29,8 @@ the word. Fractions: the 14 skills of `js/review.js` (`m:add-mf-c`, `m:sub-mm-b`
   `sub`). `events()` sends a skill's answers out of `S.h` (`m:<skill>`: its n and wrong), so **only devices that record a
   history send them** (`?hist=1`; nothing is switched on for the class). `record_events` counts them per pupil, day and
   skill straight into `answer_daily`: no points, none of the words' caps (their own cap of `max_rows_day` a day,
-  counted on the day they arrive), and
+  counted on the day they arrive; past it they raise `daycap`, the same flag as the words' row cap, so a `daycap` in
+  her flag count can come from either), and
   not in `pupil_totals` (the teacher table's answers and error % stay the words'; `totals_check` and the yearly fold
   leave them out). `teacher_insights('math')`
   gives the islands as topics with `slip`: the pupil's most frequent mistake tag of that island seen in the window

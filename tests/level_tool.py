@@ -207,6 +207,15 @@ try:
        [one(f"select private.request_set('{fxx}', 'declined', {v}, null)->>'e'") for fxx in [request(c5)]
         for v in ["'a' || chr(8232) || 'b'", "'a' || chr(917569) || 'b'", "'a' || chr(65039) || 'b'", "'a' || chr(173) || 'b'"]],
        ['input'] * 4)
+    eq('and the invisible filler letters, and an address without its scheme (0022)',
+       [one(f"select private.request_set('{fxx}', 'declined', {v}, null)->>'e'") for fxx in [request(c5)]
+        for v in ["'a' || chr(12644) || 'b'", "'a' || chr(4447) || 'b'", "'a' || chr(10240) || 'b'", "'a' || chr(65440) || 'b'", "'see x.com/abc'", "'see EXAMPLE.org/x'"]],
+       ['input'] * 6)
+    eq('Hebrew with its marks, a page number and a time still pass', [one(f"select app.plain_text({v}, 300)") for v in
+       ["'העמוד מכיל שם של ילד'", "'עמ׳ 12, p.12 ו־3.5 שעות'", "'\"goal\" היא \"שער\"'"]], ['t', 't', 't'])
+    for bad, what in [('a\u3164b', 'a filler letter'), ('see x.com/abc', 'an address without its scheme')]:
+        r = tool(['decline', fxx_d := request(c5), '--reason', bad], E)
+        check(f'the tool refuses a reason with {what} too', r.returncode != 0 and 'the reason' in r.stderr, r.stderr)
 
     # ------------------------------------------------------------------ a level file that tries to drive the terminal (review of #247, S3)
     evil = os.path.join(tmp, 'evil.json')
@@ -270,6 +279,20 @@ try:
     check('a second level for the same request: refused by the database (one level per request)', r.returncode != 0
           and 'content_levels_one_per_request' in r.stderr, r.stderr)
     eq('a fix on a declined request: refused', db.rpc(T, 'teacher_level_fix', dict(p_id='lvl_declined_t', p_ver=1, p_note='x'))[0], {'ok': False, 'e': 'state'})
+
+    # ------------------------------------------------------------------ level_add waits for the request row (0022, N5)
+    lk = request(c5, status='seen')
+    holder = subprocess.Popen([os.path.join(db.bin, 'psql'), '-X', '-q', '-h', db.sock, '-p', str(db.port), '-U', 'postgres', '-d', pg.DB],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+    holder.stdin.write(f"begin; select 1 from private.content_requests where id = '{lk}' for update;\n"); holder.stdin.flush()
+    import time as _t; _t.sleep(1.0)
+    with open(level_file('lvl_lock_test.v1.json', id='lvl_lock_test'), encoding='utf-8') as f:
+        body = f.read()
+    _, err = db.psql(f"set lock_timeout = '500ms'; select private.level_add($b${body}$b$::jsonb, '{lk}');")
+    check('a version for a request whose row another session holds (her fix, her confirm) waits for it: it never crosses them',
+          err is not None and 'lock timeout' in err, err)
+    holder.stdin.write('rollback;\n'); holder.stdin.close(); holder.wait(timeout=10)
+    eq('and once the row is free it goes in', json.loads(one(f"select private.level_add($b${body}$b$::jsonb, '{lk}')::text")).get('ok'), True)
 
     # ------------------------------------------------------------------ the password is never printed
     pw = 'made-up-password-' + 'q7'
