@@ -208,3 +208,26 @@ A free project pauses after 7 days with no activity. **Today the keepalive does 
 The flows are tested only against local stand-ins (`tests/supabase_mode.py`, `tests/signin.py`, `tests/teacher.py`).
 On the real project only your own sign-in of 29 Nov. A teacher's Google sign-in has never happened for real (T6 is
 the first). Phones: iOS 15.4 or later, or an up-to-date Chrome (`docs/LIVE_STAGE.md` E6).
+
+## 8. After ship 19: the database up to 0021 (📱, about 10 minutes)
+
+Only after the lead says ship 19 is on `main`: the button runs only from `main`, and before ship 19 `main` stops at
+`0017`.
+
+1. ⚠ Actions → supabase-setup → Run workflow → branch `main`, confirm `setup trial`, mode `real`. (If you want a look
+   first, run the same with mode `dry-run`: it touches nothing.)
+2. Wait for green (5 to 8 minutes). In the log, look for these four lines:
+   - `migrations 0001 to 0021 applied; new in this run: …` (the ones that were missing, ending with `0021`);
+   - `catalog seeded (102 items)`;
+   - `raw_days = 14`;
+   - `daily_days = 60`.
+3. In step 8: `register: PASS`, `sign in: PASS`, `I forgot my code: PASS`, and "the throwaway class … deleted".
+4. Anything red: stop. Send the lead the red line and the `Next:` line under it, nothing else. Do not run it again,
+   and do not fix anything by hand.
+5. Afterwards: a QA phone signs in and plays one level; `teacher.html` opens and shows the class.
+
+**Not now: the content functions.** The button does not deploy the four Edge Functions of the content engine
+(`request-upload`, `request-submit`, `builder-file`, `content-sweep`), and until they are deployed the keepalive's
+sweep step answers 404, which is fine. When the lead says the content engine goes live, deploy them from the laptop,
+in the repository folder: `for f in request-upload request-submit builder-file content-sweep; do supabase functions
+deploy "$f"; done`. `supabase/config.toml` already turns their JWT check off, as their own code checks the caller.

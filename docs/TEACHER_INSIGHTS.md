@@ -25,9 +25,22 @@ the word. Fractions: the 14 skills of `js/review.js` (`m:add-mf-c`, `m:sub-mm-b`
   first-try answers. `teacher_items` (0002) already joins the two, so the window works whatever `raw_days` is.
   Caveat from the code: these events are rebuilt from the record's word counters (`events()` in `js/api.js`), so only
   word answers are there; the mock exam, Beach Run and reading are not per item.
-- Fractions: **nothing reaches the server per skill today.** The catalogue has only the 87 `en` items, and `events()`
-  sends only level stars for math. The per-skill counts exist only in `S.h` (`m:<skill>`: box, n, wrong) on devices
-  with `?hist=1`. Section 5 says what that needs.
+- Fractions (1b, migration 0021): the 14 skills are `math` items (item key the skill, `skill` its island: `conv`, `add`,
+  `sub`). `events()` sends a skill's answers out of `S.h` (`m:<skill>`: its n and wrong), so **only devices that record a
+  history send them** (`?hist=1`; nothing is switched on for the class). `record_events` counts them per pupil, day and
+  skill straight into `answer_daily`: no points, none of the words' caps (their own cap of `max_rows_day` a day,
+  counted on the day they arrive; past it they raise `daycap`, the same flag as the words' row cap, so a `daycap` in
+  her flag count can come from either), and
+  not in `pupil_totals` (the teacher table's answers and error % stay the words'; `totals_check` and the yearly fold
+  leave them out). `teacher_insights('math')`
+  gives the islands as topics with `slip`: the pupil's most frequent mistake tag of that island seen in the window
+  (`S.h.mx` in the record), only among the tags the game writes (`app.math_tags()`, compared with `js/mdata.js` by
+  `tests/db.py`; a new tag needs a migration). "Enough practice" never asks for more different items than the topic
+  has (this also applies to English parts with fewer than 4 words).
+  Known gaps, by design: answers are never counted twice, but some can go uncounted. When two devices' histories are
+  joined, the entry with the later day wins whole, so a device's `n` can go down and its next answers go unsent until
+  it passes the old count (a right answer may then be sent as wrong). Answers past `n` = 999 (`CAP` in `js/hist.js`)
+  are not sent.
 - The learning history `S.h` (box, days answered right) when the record has one (`progress.state -> 'h'`): used as a
   second signal, never as the only one, since only switched devices record it.
 

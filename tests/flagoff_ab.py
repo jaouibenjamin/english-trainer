@@ -41,10 +41,7 @@ from csp_wait import csp_wait
 from playwright.async_api import async_playwright
 
 # (check, key, 'PR #n: what changed and why'): empty unless a PR changes the live game on purpose
-EXPECTED = [
-    ('view', 'fraction sheet result', 'PR #215: the exercise answered wrong twice is in the list to go over again'),
-    ('helper', 'sheet: the exercise answered wrong twice (its solution shown) is in the list to go over again', 'PR #215: its check; the live version does not have the fix yet'),
-]
+EXPECTED = []
 
 SAVED = 700   # ms after a level's result (saves no longer depend on it: see HOLD)
 # A save waits 2.5 s after the last change (js/state.js touch(): setTimeout(push, 2500)), so how many saves a walk makes,

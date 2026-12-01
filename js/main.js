@@ -443,6 +443,7 @@ function route(){navId++;if(HUB)document.documentElement.classList.toggle('wi-hu
  switch(V.name){case'map':map();break;case'island':island(a);break;case'play':play(a,b);break;case'collection':collection();break;case'settings':settings();break;
   case'math':M.map();mathWarm();break;case'misland':M.island(a,go);worldMath(a);break;case'mplay':{const my=navId;loader();M.play(a,b,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
   case'mock':X.hub();break;case'mockrun':{const my=navId;X.run({go,live:()=>my===navId,setLevel:l=>{level=l}});break}case'mockprac':{const my=navId;X.prac(a,{go,live:()=>my===navId,setLevel:l=>{level=l}});break}
+  case'cplay':{if(SET.content!==true)return go('');const my=navId;import('./cplay.js').then(m=>m.cplay(a,{live:()=>my===navId,go,loader,setV:v=>{V=v},setLevel:l=>{level=l}})).catch(()=>{if(my===navId)go('')});break}   // a released level (js/cplay.js)
   case'help':help();break;case'card':if(!cardOn())return go('settings');setBg('paper','center');cardScreen(top);break;
   /* extra practice games (js/extra.js): only on a device that was given the switch, only for an open island */
   case'extra':{const i=isl(a),G=extraGame(b);if(!extraOn()||!i||!isOpen(i)||!G)return go('map');const my=navId;setBg('paper','center');loader();

@@ -137,8 +137,8 @@ Then in Supabase → SQL editor: open `supabase/seed/catalog.sql` from the repos
 run this, in the SQL editor too:
 
 ```sql
-update private.settings set raw_days = 30;
-select raw_days from private.settings;
+update private.settings set raw_days = 14, daily_days = 60;
+select raw_days, daily_days from private.settings;
 ```
 
 **Done when** the seed ran without an error and the last query shows `30`.

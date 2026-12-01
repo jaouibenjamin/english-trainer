@@ -74,11 +74,15 @@ W.__mount();
 NO = {'apple': 1, 'banana': 2, 'watermelon': 3, 'cactus': 4, 'grapes': 5, 'flower': 6, 'umbrella': 7, 'kite': 8, 'drum': 9, 'hat': 10}
 
 
-async def page(b, w=390, h=844, touch=False):
-    # a laptop (fine pointer, the on-screen keypad) unless touch: a phone, where the system keyboard types the code
-    c = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, has_touch=touch, locale='he-IL')
+async def page(b, w=390, h=844, touch=False, clock=None):
+    # a laptop (fine pointer, the on-screen keypad) unless touch: a phone, where the system keyboard types the code.
+    # clock: a datetime the page's clock starts at (Playwright's clock, in Jerusalem's zone); it then runs on
+    c = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, has_touch=touch, locale='he-IL',
+                            **({'timezone_id': 'Asia/Jerusalem'} if clock else {}))
     errs = []
     pg = await c.new_page()
+    if clock:
+        await pg.clock.install(time=clock)
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     await pg.route(PAGE, lambda r: r.fulfill(content_type='text/html', body=HTML))
@@ -221,18 +225,49 @@ WAITS = [
 ]
 
 
+# the clock time an hour from now, as the page shows it (HH:MM, the page's own zone)
+IN_AN_HOUR = "(()=>{const at=new Date(Date.now()+3600e3);return String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0')})()"
+
+
+async def waits(pg, step_ms=0, tag=''):
+    """each wait answer shows its own message, with the time an hour on. The time is read just before the answer and
+    just after its message: the message is right if it shows either (a run that crosses a minute, or an hour, in between).
+    step_ms: the page's clock is moved on that much before each answer (with a pinned clock, to cross a minute)."""
+    for ans, want in WAITS:
+        if step_ms:
+            await pg.clock.fast_forward(step_ms)
+        before = await pg.evaluate(IN_AN_HOUR)
+        await pg.evaluate(f"__next.push({json.dumps(dict(ans, ok=False, e='locked'))})")
+        await keys(pg, '1111'); await main_btn(pg)
+        got = await err(pg)
+        after = await pg.evaluate(IN_AN_HOUR)
+        check(f'wait {ans["by"]}/{ans["help"]} {ans["wait"]}{tag}: its own message', got in {want.replace('{T}', before), want.replace('{T}', after)},
+              (got, want, before, after))
+
+
+async def waits_minute_edge(b):
+    """the same messages while the clock crosses a minute and an hour: 04:59:58 in Jerusalem, so an hour on is 05:59:58,
+    then 06:00 (the run of b2b8d34 failed when its clock went from 05:19 to 05:20 in the middle of this loop)"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    c, pg, errs = await page(b, clock=datetime(2026, 12, 1, 4, 59, 58, tzinfo=ZoneInfo('Asia/Jerusalem')))
+    await tap(pg, '[data-si="start"][data-f="in"]')
+    await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה')
+    first = await pg.evaluate(IN_AN_HOUR)
+    await waits(pg, step_ms=700, tag=' (clock crossing a minute and an hour)')
+    last = await pg.evaluate(IN_AN_HOUR)
+    check('the pinned clock did cross the hour during those messages (05:59 to 06:00)', (first, last) == ('05:59', '06:00'), (first, last))
+    check('no page errors with the pinned clock', not errs, errs[:3])
+    await c.close()
+
+
 async def sign_in(b):
     c, pg, errs = await page(b)
     await tap(pg, '[data-si="start"][data-f="in"]')
     check('sign in: "נכנסים", class code, name, code and keypad on one screen', await scr(pg) == 'b' and await pg.inner_text('.si-h') == 'נכנסים' and await pg.locator('.si-key').count() == 11 and await pg.locator('.si-pad').is_visible())
     await typ(pg, 'c', CLASS); await typ(pg, 'n', 'דנה'); await keys(pg, '1111'); await shot(pg, '10-b'); await main_btn(pg)
     check('a wrong code: "השם או הקוד לא נכונים", the code emptied', await err(pg) == 'השם או הקוד לא נכונים. נסו שוב.' and await pg.input_value('#si-p') == '')
-    T = await pg.evaluate("(()=>{const at=new Date(Date.now()+3600e3);return String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0')})()")
-    for ans, want in WAITS:
-        await pg.evaluate(f"__next.push({json.dumps(dict(ans, ok=False, e='locked'))})")
-        await keys(pg, '1111'); await main_btn(pg)
-        got = await err(pg)
-        check(f'wait {ans["by"]}/{ans["help"]} {ans["wait"]}: its own message', got in (want.replace('{T}', T), want.replace('{T}', T[:-1] + str((int(T[-1]) + 1) % 10))), (got, want))
+    await waits(pg)
     for e, want in (('server', 'משהו השתבש בשרת. נסו שוב מאוחר יותר.'), ('many', 'השרת עמוס כרגע. נסו שוב בעוד כמה דקות.'), ('net', 'לא הצלחנו להתחבר לשרת המשחק. נסו שוב בעוד רגע.')):
         await pg.evaluate(f"__next.push({{ok:false,e:'{e}'}})"); await pg.fill('#si-p', ''); await keys(pg, '1111'); await main_btn(pg)
         check(f'e:{e}: the code is kept for the retry', await pg.input_value('#si-p') == '1111', await pg.input_value('#si-p'))
@@ -688,7 +723,7 @@ async def main():
             if VIDEO:
                 await record(b)
             else:
-                await unit(b); await register_flow(b); await register_refusals(b); await sign_in(b); await recover(b); await letter_form(b); await secrets_gone(b); await quiet_names(b); await sizes(b)
+                await unit(b); await register_flow(b); await register_refusals(b); await sign_in(b); await waits_minute_edge(b); await recover(b); await letter_form(b); await secrets_gone(b); await quiet_names(b); await sizes(b)
             await b.close()
     finally:
         for p in procs: p.terminate()

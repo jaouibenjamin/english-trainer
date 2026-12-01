@@ -102,6 +102,9 @@ export function mount(o){
     d.sent.add(k+1)}
    const s2=await auth.write('/functions/v1/request-submit',{request_id:d.id});if(e!==epoch||!s2)return;
    if(s2.status!==0)draft=null;   // the server answered: this draft is done (sent, or refused for good)
+   /* nothing usable arrived and no pages (docs/CONTENT_API.md): which files, and why */
+   if(s2.status===200&&s2.j&&s2.j.ok===false&&s2.j.e==='empty'&&Array.isArray(s2.j.files)&&s2.j.files.length)
+    return say('לא קיבלנו אף קובץ: '+s2.j.files.filter(x=>x&&x.ok===false).map(x=>{const f=picked[(+x.n||0)-1];return(f?f.file.name:'קובץ '+x.n)+' ('+(FILE_ERR[x.e]||'נדחה')+')'}).join(', ')+'. אפשר לבחור קבצים אחרים ולשלוח שוב.');
    if(!(s2.status===200&&s2.j&&s2.j.ok===true))return say(fail(s2));
    const badf=(Array.isArray(s2.j.files)?s2.j.files:[]).filter(x=>x&&x.ok===false);
    say(badf.length?'הבקשה נשלחה, אבל '+badf.map(x=>{const f=picked[(+x.n||0)-1];return(f?f.file.name:'קובץ '+x.n)+' ('+(FILE_ERR[x.e]||'נדחה')+')'}).join(', ')+' לא התקבלו.':'הבקשה נשלחה. נעדכן כאן כשהשלב יהיה מוכן לבדיקה שלך.');
@@ -119,6 +122,17 @@ export function mount(o){
   if(q.pages)c.append(el('p','rqp',txt(q.pages)));
   c.append(el('p','rqf',(+q.files||0)?`${+q.files} קבצים`:'בלי קבצים'));
   if(q.message)c.append(el('p','rqm',txt(q.message)));
+  /* status 'check': the level built from it is ready for her to read and confirm (js/teacher_preview.js, loaded now) */
+  const lv=q.level;
+  /* level {id, ver, confirmed} (docs/CONTENT_API.md): confirmed, it waits for the owner to release it; not yet, she can check it */
+  if(q.status==='check'&&lv&&lv.confirmed===true)c.append(el('p','rqok','אישרת את המילים. השלב ייפתח לכיתה כשמנהל המערכת ישחרר אותו.'));
+  else if(q.status==='check'&&!lv)c.append(el('p','rqf','השלב עוד לא מוכן לבדיקה.'));   // review of #249, N1: no level, nothing to claim
+  else if(q.status==='check'&&lv&&typeof lv.id==='string'&&/^lvl_[a-z0-9_]{3,30}$/.test(lv.id)&&Number.isInteger(lv.ver)&&lv.ver>0){
+   const b=el('button','small','לבדוק את השלב');b.type='button';let box=null;
+   b.addEventListener('click',()=>{if(box&&box.isConnected){box.remove();box=null;b.textContent='לבדוק את השלב';return}
+    const g=epoch;b.disabled=true;import('./teacher_preview.js').then(m=>{if(g!==epoch)return;b.disabled=false;b.textContent='לסגור את הבדיקה';
+     box=m.open(c,q,{auth,epoch:()=>epoch,done:msg=>loadList(msg)})}).catch(()=>{b.disabled=false;lsaid.textContent=ERR.net})});
+   c.append(b)}
   if(q.can_cancel===true){let armed=false;const x=el('button','small quiet','ביטול הבקשה');x.type='button';
    x.addEventListener('click',async()=>{if(!armed){armed=true;x.textContent='לבטל? לחצו שוב';setTimeout(()=>{if(x.isConnected&&armed){armed=false;x.textContent='ביטול הבקשה'}},4000);return}
     const e=epoch;x.disabled=true;const r=await auth.write('/rest/v1/rpc/request_cancel',{p_id:q.id});if(e!==epoch||!r)return;

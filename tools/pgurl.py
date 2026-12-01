@@ -5,6 +5,14 @@ import os, secrets, shutil, subprocess, tempfile, urllib.parse
 
 
 def env_for(url):
+    try:
+        return _env_for(url)
+    except ValueError:
+        # never the parser's own message: it can quote a piece of the password (review of #247, S4)
+        raise SystemExit('the database address cannot be read: in the password, write / # @ : ? as %2F %23 %40 %3A %3F') from None
+
+
+def _env_for(url):
     u = urllib.parse.urlsplit(url)
     if u.scheme not in ('postgres', 'postgresql'):
         raise SystemExit('the database address must start with postgresql://')

@@ -27,6 +27,14 @@
 <p id="note" role="status"></p>
 <section id="screen" hidden>
 <p id="health" class="warn" role="alert" hidden></p>
+<div id="tabs" class="tabs" role="group" aria-label="מה להציג" hidden><button id="tab-class" type="button" class="small" aria-pressed="true">הכיתה</button><button id="tab-ins" type="button" class="small" aria-pressed="false">מה כדאי לחזק</button></div>
+<section id="ins" hidden>
+<p class="note">תמונה של התרגול במשחק, לא ציון. ילד שתרגל מעט עוד לא נמדד.</p>
+<div class="subj" role="group" aria-label="המקצוע"><button type="button" class="small" data-subject="en" aria-pressed="true">אנגלית</button><button type="button" class="small" data-subject="math" aria-pressed="false">שברים</button></div>
+<div class="days" role="group" aria-label="התקופה"><button type="button" class="small" data-days="7" aria-pressed="false">שבוע</button><button type="button" class="small" data-days="14" aria-pressed="true">שבועיים</button><button type="button" class="small" data-days="28" aria-pressed="false">4 שבועות</button></div>
+<p id="ins-load" role="status"></p>
+<div id="ins-body"></div>
+</section>
 <div class="bar"><h2>הכיתה</h2><button id="reload" type="button" class="small">רענון</button></div>
 <p id="quota" class="note"></p>
 <div class="scroll"><table id="class">

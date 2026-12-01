@@ -246,6 +246,21 @@ try:
                          capture_output=True, text=True, env=genv)
     json.dump({'at': 'x', 'tables': {'public.classes': 1}, 'chunks': [{'file': '001-public.classes-0.asc', 'table': 'public.classes', 'offset': 0, 'rows': 1}]},
               open(os.path.join(bad_dir, 'manifest.json'), 'w'))
+    # a backup taken before a later migration: its rows lack a column added since (classes.kind, 0010; the same for
+    # pupil_days.math, 0021). The column takes its default; jsonb_populate_record alone would give NULL, which NOT NULL
+    # refuses (the review of #253)
+    old_dir = os.path.join(tmp, 'old-export')
+    os.mkdir(old_dir)
+    enc2 = subprocess.run(['gpg', '--batch', '--yes', '--armor', '--trust-model', 'always', '--encrypt', '-r', 'drill@example.invalid', '-o', os.path.join(old_dir, '001-public.classes-0.asc')],
+                          input=json.dumps([{'id': '00000000-0000-4000-8000-0000000001d0', 'name': 'old class', 'grade': '5', 'roster_only': True, 'max_pupils': 60,
+                                             'name_form': 'first', 'created_at': '2026-11-01T00:00:00Z'}]),
+                          capture_output=True, text=True, env=genv)
+    json.dump({'at': 'x', 'tables': {'public.classes': 1}, 'chunks': [{'file': '001-public.classes-0.asc', 'table': 'public.classes', 'offset': 0, 'rows': 1}]},
+              open(os.path.join(old_dir, 'manifest.json'), 'w'))
+    empty_db('wi_drill3')
+    r = tool(['tools/restore.py', old_dir], {'WI_RESTORE_DATABASE_URL': f'postgresql://postgres@/wi_drill3?host={db.sock}&port={db.port}', 'GNUPGHOME': gnupg})
+    eq('a backup from before a later migration restores: the column it lacks takes its default (classes.kind)',
+       (enc2.returncode, r.returncode, 'restore drill passed' in r.stdout, q('wi_drill3', "select kind from public.classes where name = 'old class'")), (0, 0, True, 'class'))
     empty_db('wi_drill2')
     r = tool(['tools/restore.py', bad_dir], {'WI_RESTORE_DATABASE_URL': f'postgresql://postgres@/wi_drill2?host={db.sock}&port={db.port}', 'GNUPGHOME': gnupg})
     check('a restore that meets a refused row stops, naming the table only', enc.returncode == 0 and r.returncode != 0 and 'a row of public.classes was refused' in r.stderr and marker not in r.stderr, (r.returncode, r.stdout[-300:], r.stderr[-300:], enc.returncode, enc.stderr[-200:]))

@@ -263,40 +263,38 @@ async def play(b, w, h, tag, qs=''):
     await pg.wait_for_timeout(1200)
     await shot(pg, f'{tag}_02_running')
     if qs: await ds_targets(pg, tag, 'the HUD and the touch pad')
-    seen = 0; wrong_done = False; shot_gate = False; t0 = time.time()
-    while time.time() - t0 < 240:
-        st = await pg.evaluate('(()=>{const G=__run.G();return G?{ended:G.ended,gate:!!G.gate,z:G.gateObj?G.gateObj.position.z:null,asked:G.asked}:null})()')
+    # The gates are answered inside the page, in the frame a new gate appears (it comes at z -82 and is judged at 0, many
+    # frames later): the first one wrong on purpose, every other one right. Polling from here could miss a gate on a
+    # loaded runner (a poll slower than the gate's whole run: the GitHub runner answered 2 wrong instead of 1), so the
+    # choice is not left to this side's timing. The game is not changed: the driver uses the same test hooks as before
+    # (__run.G, lanes, answer, goLane). This loop only takes the screenshots, keyed on the game's own count of gates.
+    await pg.evaluate("""(()=>{const D=window.__drive={n:0,wrong:0,cur:null,picks:[]};
+      (function tick(){if(D.stop)return;requestAnimationFrame(tick);const G=__run.G();if(!G||G.ended){D.stop=true;return}if(!G.gate||G.gate===D.cur)return;
+       const lanes=__run.lanes(),a=__run.answer();if(!lanes||a==null||!lanes.includes(a))return;D.cur=G.gate;
+       let i;if(!D.wrong){i=lanes.findIndex(t=>t!==a&&t!=null);D.wrong=1}else i=lanes.indexOf(a);
+       __run.goLane(i);D.n++;D.picks.push(lanes[i]===a)})()})()""")
+    # no limit on the run's total time (a loaded runner plays it slowly: 3 runs at once on one core took over 240 s):
+    # it gives up only when the game stops moving (its distance unchanged) for 90 s
+    seen = 0; shot_gate = False; moved = time.time(); last = None
+    while time.time() - moved < 90:
+        st = await pg.evaluate('(()=>{const G=__run.G();return G?{ended:G.ended,gate:!!G.gate,z:G.gateObj?G.gateObj.position.z:null,asked:G.asked,dist:G.dist}:null})()')
         if st['ended']: break
-        if st['gate'] and st['z'] is not None:
-            if not shot_gate and st['z'] > -50:
-                await shot(pg, f'{tag}_03_gate'); shot_gate = True
-                if qs: await ds_targets(pg, tag, 'the question card and the dash button')
-            # answered from z -50 (the gate comes at -82 and is judged at 0): on a loaded runner (CI, --jobs 2) a frame
-            # can move a gate 4 units and a poll take 100 ms or more, and from -12 a gate was judged before the lane changed
-            if st['z'] > -50:
-                # the gate's lanes and its answer in one read: two reads could straddle the gate passing (lanes of this
-                # gate, no answer any more), which a slow machine (all.py's parallel load) once did
-                lanes, a = await pg.evaluate('[__run.lanes(),__run.answer()]')
-                if lanes and a is not None and a in lanes:
-                    if not wrong_done:
-                        i = next(k for k, t in enumerate(lanes) if t != a and t is not None)
-                        wrong_done = True
-                    else:
-                        i = lanes.index(a)
-                    await pg.evaluate(f'__run.goLane({i})')
-                    while True:
-                        g = await pg.evaluate('!!__run.G().gate')
-                        if not g: break
-                        await pg.wait_for_timeout(40)
-                    seen += 1
-                    if seen == 1:
-                        await pg.wait_for_timeout(250); await shot(pg, f'{tag}_04_wrong')
-                        if qs:
-                            F = await pg.evaluate(FLASH)
-                            check(F['opaque'] and F['ratio'] >= 4.5 and F['w'] < F['stage'], f'{tag}: "almost" over the road sits on its own solid plate, 4.5:1 or more {F}')
-                    if seen == 2:
-                        await pg.wait_for_timeout(250); await shot(pg, f'{tag}_05_right')
+        if st['dist'] != last: last, moved = st['dist'], time.time()
+        if st['gate'] and st['z'] is not None and not shot_gate and st['z'] > -50:
+            await shot(pg, f'{tag}_03_gate'); shot_gate = True
+            if qs: await ds_targets(pg, tag, 'the question card and the dash button')
+        if st['asked'] > seen:
+            seen = st['asked']
+            if seen == 1:
+                await pg.wait_for_timeout(250); await shot(pg, f'{tag}_04_wrong')
+                if qs:
+                    F = await pg.evaluate(FLASH)
+                    check(F['opaque'] and F['ratio'] >= 4.5 and F['w'] < F['stage'], f'{tag}: "almost" over the road sits on its own solid plate, 4.5:1 or more {F}')
+            if seen == 2:
+                await pg.wait_for_timeout(250); await shot(pg, f'{tag}_05_right')
         await pg.wait_for_timeout(60)
+    D = await pg.evaluate('(window.__drive.stop=true,window.__drive)')   # the driver ends with the run: the checks below play by hand
+    check(D['picks'] == [False] + [True] * (len(D['picks']) - 1) and len(D['picks']) == 13, f'{tag}: the driver answered every gate, the first one wrong on purpose and the rest right ({len(D["picks"])} gates)')
     G = await pg.evaluate('(()=>{const G=__run.G();return {ended:G.ended,asked:G.asked,right:G.right,first:G.firstRight,total:G.total,missed:G.missed.length,pts:G.pts,shells:G.shells}})()')
     print('   ', G)
     check(G['ended'], f'{tag}: run reached the finish line')
@@ -304,7 +302,7 @@ async def play(b, w, h, tag, qs=''):
     check(G['total'] == 13 and G['asked'] == 13, f'{tag}: the missed question came back once (13 gates)')
     check(G['first'] == 11 and G['right'] == 12, f'{tag}: 11 right first time, plus the retry')
     check(G['pts'] == 11 * 3 + 1, f'{tag}: points 3 per first-time answer, 1 for the retry')
-    await pg.wait_for_selector('.miss li', timeout=5000)
+    await pg.wait_for_selector('.miss li', timeout=60000)   # the result screen, however slowly a loaded runner draws it
     await pg.wait_for_timeout(600)
     await shot(pg, f'{tag}_06_end')
     if qs: await ds_targets(pg, tag, 'the end menu')
@@ -320,22 +318,36 @@ async def play(b, w, h, tag, qs=''):
         check(not (st or {}).get('h'), f'{tag}: without the switch the run writes no history')
     # play again works
     await pg.click('[data-go="run"]'); await pg.wait_for_timeout(800)
+    # the new run's first frame has dt 0 (begin() sets last=0), and a frame with dt 0 cancels a jump started before it
+    # (y stays 0, so vy is reset). On a loaded runner that first frame can come after the key (the Actions run on ab4a38d:
+    # "space jumps" failed at 1366x640 while the lanes passed). So the keys wait until the new run has moved (dist > 0)
+    await pg.wait_for_function('__run.G()&&__run.G().dist>0', timeout=60000)
     check(await pg.evaluate('!__run.G().ended && __run.G().asked===0'), f'{tag}: run again starts fresh')
     # controls
     await pg.evaluate('__run.G().lane=1')
     await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('ArrowLeft')
     check(await pg.evaluate('__run.G().lane') == 0, f'{tag}: arrow keys change lane and stop at the edge')
-    # a wait on the jump itself, not a fixed 120 ms read: on a slow runner the first frame after the key can come later
-    await pg.evaluate('window.__runFast=1'); await pg.keyboard.press('Space')
-    try:
-        await pg.wait_for_function('__run.G().y>0', timeout=3000); up = True
-    except Exception:
-        up = False
-    check(up, f'{tag}: space jumps')
-    # dash: once a gate is up, ArrowDown makes it come fast
-    await pg.evaluate('window.__runFast=4')
+    # counted in the game's own frames, not in seconds: a watcher in the page notes every frame after the key and whether
+    # the crab left the ground. On a loaded runner the page can draw no frame at all for seconds (the Actions run
+    # on 0feedad: "space jumps" failed after a 3 s wait); the jump starts on the first frame after the key, so it must be
+    # seen within 120 frames, however long they take to come
+    await pg.evaluate('window.__runFast=1')
+    await pg.evaluate("""(()=>{const W=window.__jw={up:false,frames:0,y0:__run.G().y,on:false};
+      addEventListener('keydown',e=>{if(e.code==='Space')W.on=true},{capture:true,once:true});   // frames count from the key on
+      (function f(){if(W.up||W.frames>=120)return;if(W.on){W.frames++;if(__run.G().y>0)W.up=true}requestAnimationFrame(f)})()})()""")
+    await pg.keyboard.press('Space')
+    await pg.wait_for_function('window.__jw.up||window.__jw.frames>=120', timeout=120000)
+    J = await pg.evaluate('window.__jw')
+    check(J['up'] and J['y0'] == 0, f'{tag}: space jumps (seen in the air within {J["frames"]} frames of the key)')
+    # dash: once a gate is up, ArrowDown makes it come fast. Fast (x4) to the next gate, then, in the very frame it
+    # appears, the normal pace (in the page, not from here: at x4 a loaded runner's gate could pass before the key came)
+    await pg.evaluate("""(()=>{window.__runFast=4;(function f(){const G=__run.G();if(G&&G.gate){window.__runFast=1;return}requestAnimationFrame(f)})()})()""")
     await pg.wait_for_function('!!__run.G().gate', timeout=60000)
-    check(await pg.is_visible('#dash'), f'{tag}: the dash button shows while a question is up')
+    try:
+        await pg.wait_for_selector('#dash', state='visible', timeout=10000); shown = await pg.evaluate('!!__run.G().gate')
+    except Exception:
+        shown = False
+    check(shown, f'{tag}: the dash button shows while a question is up')
     await pg.keyboard.press('ArrowDown')
     check(await pg.evaluate('__run.G().dash'), f'{tag}: ArrowDown dashes to the gate')
     await pg.wait_for_function('!__run.G().gate', timeout=60000)
@@ -376,7 +388,7 @@ async def main():
             await b.close()
     finally:
         proc.terminate()
-    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED')
+    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED: ' + '; '.join(fails))
     sys.exit(1 if fails else 0)
 
 asyncio.run(main())
