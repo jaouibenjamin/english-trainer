@@ -3,7 +3,8 @@
 --      (the newest version reads null), they answer 'state' instead of letting a null comparison through.
 --   2. content_swept locks the request row before it deletes the sweep row. A decline (request_set) locks the request
 --      row and then queues the same prefixes; the sweep took the two rows in the other order, so the two could
---      deadlock (PostgreSQL then aborts one of them). Now both take the request row first.
+--      deadlock (PostgreSQL then aborts one of them). Now both take the request row first, and the sweep deletes only
+--      the row whose request it locked (looked up again if a tombstone or a decline changed it meanwhile).
 
 create or replace function public.teacher_level_fix(p_id text, p_ver int, p_note text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -59,10 +60,16 @@ declare v_req uuid;
 begin
   -- the request row is locked before the sweep row, the order request_set (a decline) and every other writer of a
   -- request use: a sweep and a decline of the same request wait for each other instead of deadlocking
-  select request_id into v_req from private.content_sweep where prefix = p_prefix;
-  if v_req is not null then perform 1 from private.content_requests where id = v_req for update; end if;
-  delete from private.content_sweep where prefix = p_prefix returning request_id into v_req;
-  if not found then return jsonb_build_object('ok', false, 'e', 'unknown'); end if;
+  -- Only the row whose request was locked is deleted: if the row's request changed meanwhile (a tombstone set it to
+  -- null, or a decline queued it after the lookup), it is looked up and locked again, at most twice.
+  for i in 1..3 loop
+    select request_id into v_req from private.content_sweep where prefix = p_prefix;
+    if not found then return jsonb_build_object('ok', false, 'e', 'unknown'); end if;
+    if v_req is not null then perform 1 from private.content_requests where id = v_req for update; end if;
+    delete from private.content_sweep where prefix = p_prefix and request_id is not distinct from v_req;
+    exit when found;
+    if i = 3 then return jsonb_build_object('ok', false, 'e', 'busy'); end if;
+  end loop;
   if v_req is null then return jsonb_build_object('ok', true); end if;
   update private.content_request_files set deleted_at = coalesce(deleted_at, now())
    where request_id = v_req and path like p_prefix || '%';

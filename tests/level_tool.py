@@ -350,6 +350,24 @@ try:
     check('a decline that holds the request and then queues the same prefix, while the sweep of that prefix waits: no deadlock, both finish (0023)',
           dec.returncode == 0 and 'deadlock' not in (err or '') and sw_err is None and any('"ok": true' in c for r in sw_rows for c in r), (dec.returncode, err, sw_err, sw_rows))
 
+    # ---- 0023: the request deleted outright while its sweep waits (the tombstone sets the row's request to null)
+    rq = request(c5, status='seen')
+    db.admin(f"insert into private.content_sweep (prefix, request_id) values ('incoming/{rq}/', '{rq}')")
+    hold = subprocess.Popen([os.path.join(db.bin, 'psql'), '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-h', db.sock, '-p', str(db.port), '-U', 'postgres', '-d', pg.DB],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    hold.stdin.write(f"begin; select 1 from private.content_requests where id = '{rq}' for update;\n"); hold.stdin.flush()
+    _t.sleep(1.0)
+    swept = {}
+    th = _th.Thread(target=lambda: swept.update(r=db.psql(f"select private.content_swept('incoming/{rq}/')"))); th.start(); _t.sleep(1.0)
+    hold.stdin.write(f"delete from private.content_requests where id = '{rq}'; commit;\n")
+    _, herr = hold.communicate(timeout=20); th.join(timeout=20)
+    sw_rows, sw_err = swept.get('r') or ([], 'no answer')
+    eq('the request deleted while its sweep waited: the sweep still ends ok, its prefix is done, the other prefix stays queued for the next run',
+       (hold.returncode, sw_err, any('"ok": true' in c for r in sw_rows for c in r),
+        one(f"select count(*) from private.content_sweep where prefix = 'incoming/{rq}/'"),
+        one(f"select count(*) from private.content_sweep where prefix = 'checked/{rq}/' and request_id is null")),
+       (0, None, True, '0', '1'))
+
     # ------------------------------------------------------------------ the password is never printed
     pw = 'made-up-password-' + 'q7'
     r = tool(['list'], {'WI_DATABASE_URL': f'postgresql://nosuchrole:{pw}@/{pg.DB}?host={db.sock}&port={db.port}'})
