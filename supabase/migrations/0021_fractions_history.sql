@@ -6,12 +6,16 @@
 --      switched on for the class).
 --   2. record_events: such an answer is counted per pupil, day and skill straight into answer_daily (never a raw row),
 --      earns no points, and counts against none of the words' caps; it has its own cap of max_rows_day answers a day.
---      It is an answer in the pupil's totals, so totals_check and the yearly fold stay as they are. The function is
---      0003's, with only that branch added (the 0004 wrapper public.record_events calls it).
+--      It is not in pupil_totals (the teacher table's answers and error % stay the words', the lead's decision), so
+--      totals_check and the yearly fold (fold_history: pupil_carry.tries) leave the math rows of answer_daily out. The
+--      function is 0003's, with only that branch added (the 0004 wrapper public.record_events calls it).
 --   3. teacher_insights(p_subject, p_days) also answers 'math': topics are the islands, items the skills; "enough
 --      practice" asks for at most as many different items as the topic has (conversion has 2 skills); and each row
 --      gives `slip`, the pupil's most frequent fraction-mistake tag of that island in the window (S.h.mx, the record),
 --      or null. The return type gains a column, so the function is dropped and created again with its grants.
+
+-- a fractions skill's answers that reached the server on this day (their own cap)
+alter table private.pupil_days add column math int not null default 0;
 
 create or replace function app.record_events(p_batch uuid, p_events jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -78,21 +82,19 @@ begin
       if v_game = 'math' then
         -- a fractions skill (0021): counted per pupil, day and skill in answer_daily, never as a raw row; no points,
         -- and not against the words' caps (rate, rows, item); its own cap of max_rows_day answers a day
-        select coalesce(sum(x.tries), 0) into n from public.answer_daily x join public.items i on i.id = x.item_id and i.game = 'math'
-         where x.pupil_id = v_pupil and x.day = v_day;
-        if n >= s.max_rows_day then
+        -- counted on the day it arrives, never the day the client claims (a back-dated answer buys no room;
+        -- docs/LESSONS.md entry 20)
+        if a.math >= s.max_rows_day then
           perform private.flag_add(v_pupil, 'daycap', v_today); flagged := flagged + 1; continue;
         end if;
+        update private.pupil_days set math = math + 1 where pupil_id = v_pupil and day = v_today;
         v_ok := (r -> 'correct') = 'true'::jsonb;
         v_first := (r -> 'first_try') = 'true'::jsonb;
         insert into public.answer_daily as t (pupil_id, day, item_id, tries, correct, first_try, pts)
           values (v_pupil, v_day, v_item, 1, v_ok::int, (v_ok and v_first)::int, 0)
           on conflict (pupil_id, day, item_id) do update
             set tries = t.tries + 1, correct = t.correct + excluded.correct, first_try = t.first_try + excluded.first_try;
-        added := added + 1;
-        tot.answers := tot.answers + 1;      -- an answer like any: the totals and their check (totals_check) count it
-        if v_ok and v_first then tot.first_try := tot.first_try + 1; else tot.wrong := tot.wrong + 1; end if;
-        tot.last_at := greatest(coalesce(tot.last_at, v_at), v_at);
+        added := added + 1;      -- not in pupil_totals: the teacher table's answers and error % stay the words' (below)
         continue;
       end if;
       if a.stored >= s.max_rows_day then      -- the day's rows are used up: count it, write nothing
@@ -209,6 +211,32 @@ begin
   return jsonb_build_object('ok', true, 'points', tot.points + gained, 'added', added, 'flagged', flagged);
 end $$;
 
+-- ---------- the fraction-mistake tags the game writes (js/mdata.js, the third element of each wrong answer) ----------
+-- by island; a tag used in two islands is in both. Only these are shown as a slip: S.h.mx is in the pupil's own record,
+-- so any other key is ignored (the second review of 1b, S2). tests/db.py compares this list with js/mdata.js.
+create function app.math_tags() returns table (tag text, island text) language sql immutable set search_path = '' as $$
+  values
+    ('add-dens', 'add'),
+    ('borrow-abs', 'sub'),
+    ('borrow-keep-w', 'sub'),
+    ('carry-lost', 'add'),
+    ('den-change', 'conv'),
+    ('i2m-rem-flip', 'conv'),
+    ('i2m-rem-off', 'conv'),
+    ('i2m-swap', 'conv'),
+    ('i2m-too-few-w', 'conv'),
+    ('i2m-too-many-w', 'conv'),
+    ('m2i-mult-n', 'conv'),
+    ('m2i-no-mult', 'conv'),
+    ('m2i-sub', 'conv'),
+    ('n-count', 'add'),
+    ('n-count', 'sub'),
+    ('w-count', 'add'),
+    ('w-count', 'sub'),
+    ('w-off', 'conv') $$;
+revoke all on function app.math_tags() from public, anon, authenticated;
+grant execute on function app.math_tags() to service_role;
+
 -- ---------- teacher_insights: English and fractions ----------
 -- p_subject 'en' or 'math'. As 0018, plus: `slip`; the topic's own number of items as the ceiling of ins_min_items.
 drop function public.teacher_insights(text, int);
@@ -268,10 +296,10 @@ language sql stable security definer set search_path = '' as $$
     from me join public.progress g on g.pupil_id = me.id cross join w
     cross join lateral jsonb_each(case when p_subject = 'math' and jsonb_typeof(g.state -> 'h' -> 'mx') = 'object'
                                        then g.state -> 'h' -> 'mx' else '{}'::jsonb end) m
-    cross join lateral (select case split_part(m.key, '-', 1) when 'add' then 'add' when 'sub' then 'sub'
-                                    when 'm2i' then 'conv' when 'i2m' then 'conv' end as skill, m.key as tag,
+    join app.math_tags() k on k.tag = m.key
+    cross join lateral (select k.island as skill, m.key as tag,
                                app.safe_int(m.value -> 0, 999) as cnt, app.safe_int(m.value -> 1, 99999) as last_day) t
-    where m.key ~ '^[a-z0-9-]{1,32}$' and jsonb_typeof(m.value) = 'array' and t.skill is not null and t.cnt > 0
+    where jsonb_typeof(m.value) = 'array' and t.cnt > 0
       and t.last_day >= w.d0 - date '2026-01-01'
     order by me.id, t.skill, t.cnt desc, t.tag
   ),
@@ -308,3 +336,51 @@ $$;
 
 revoke all on function public.teacher_insights(text, int) from public, anon, authenticated;
 grant execute on function public.teacher_insights(text, int) to authenticated;
+
+-- ---------- a fractions skill's answers are not in pupil_totals: the fold and the check leave them out ----------
+create or replace function private.fold_history(p_now timestamptz) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s private.settings; v_start date := private.year_start(p_now); v_daily date; n_daily int; n_year int := 0;
+begin
+  select * into s from private.settings;
+  v_daily := (p_now at time zone s.tz)::date - s.daily_days;
+  if s.year_end_delete and v_start > v_daily then v_daily := v_start; end if;
+  -- at most fold_per_run rows of each kind a night: a first night after a long time cannot run for hours
+  with old as (delete from public.answer_daily d using (select pupil_id, day, item_id from public.answer_daily where day < v_daily limit s.fold_per_run) x
+               where d.pupil_id = x.pupil_id and d.day = x.day and d.item_id = x.item_id returning d.pupil_id, d.pts, d.tries, d.item_id),
+  -- a fractions skill's rows (0021) go with the rest, but their tries are not carried: they were never in pupil_totals
+  agg as (select o.pupil_id, sum(o.pts)::bigint as pts, coalesce(sum(o.tries) filter (where i.game <> 'math'), 0)::bigint as tries
+          from old o join public.items i on i.id = o.item_id group by 1),
+  ins as (insert into private.pupil_carry as c (pupil_id, pts, tries) select * from agg
+          on conflict (pupil_id) do update set pts = c.pts + excluded.pts, tries = c.tries + excluded.tries returning 1)
+  select (select count(*) from old) into n_daily;
+  if s.year_end_delete then
+    with old as (delete from public.answers where id in (select id from public.answers where at < (v_start::timestamp at time zone s.tz) limit s.fold_per_run)
+                 returning pupil_id, pts),
+    agg as (select pupil_id, sum(pts)::bigint as pts, count(*)::bigint as tries from old group by 1),
+    ins as (insert into private.pupil_carry as c (pupil_id, pts, tries) select * from agg
+            on conflict (pupil_id) do update set pts = c.pts + excluded.pts, tries = c.tries + excluded.tries returning 1)
+    select (select count(*) from old) into n_year;
+  end if;
+  return jsonb_build_object('daily_folded', n_daily, 'answers_folded', n_year, 'year_start', v_start);
+end $$;
+
+create or replace function private.totals_check() returns table (pupil_id uuid, stored_points int, real_points bigint, stored_answers int, real_answers bigint)
+language sql security definer set search_path = '' as $$
+  select t.pupil_id, t.points, c.pts, t.answers, c.n
+  from public.pupil_totals t
+  cross join lateral (
+    select coalesce((select sum(a.pts) from public.answers a where a.pupil_id = t.pupil_id), 0)
+         + coalesce((select sum(d.pts) from public.answer_daily d where d.pupil_id = t.pupil_id), 0)
+         + coalesce((select k.pts from private.pupil_carry k where k.pupil_id = t.pupil_id), 0)
+         + coalesce((select sum(p.delta) from public.points p where p.pupil_id = t.pupil_id), 0) as pts,
+           coalesce((select count(*) from public.answers a where a.pupil_id = t.pupil_id), 0)
+         + coalesce((select sum(d.tries) from public.answer_daily d join public.items i on i.id = d.item_id and i.game <> 'math'
+                      where d.pupil_id = t.pupil_id), 0)
+         + coalesce((select k.tries from private.pupil_carry k where k.pupil_id = t.pupil_id), 0) as n
+  ) c
+  where t.points <> c.pts or t.answers <> c.n
+$$;
+
+revoke all on all functions in schema private from public, anon, authenticated;
+grant execute on all functions in schema private to service_role;

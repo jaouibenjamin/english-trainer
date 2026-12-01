@@ -28,10 +28,18 @@ the word. Fractions: the 14 skills of `js/review.js` (`m:add-mf-c`, `m:sub-mm-b`
 - Fractions (1b, migration 0021): the 14 skills are `math` items (item key the skill, `skill` its island: `conv`, `add`,
   `sub`). `events()` sends a skill's answers out of `S.h` (`m:<skill>`: its n and wrong), so **only devices that record a
   history send them** (`?hist=1`; nothing is switched on for the class). `record_events` counts them per pupil, day and
-  skill straight into `answer_daily`: no points, none of the words' caps (their own cap of `max_rows_day` a day), and
-  they are answers in the pupil's totals (the teacher table's answers and error % include them). `teacher_insights('math')`
+  skill straight into `answer_daily`: no points, none of the words' caps (their own cap of `max_rows_day` a day,
+  counted on the day they arrive), and
+  not in `pupil_totals` (the teacher table's answers and error % stay the words'; `totals_check` and the yearly fold
+  leave them out). `teacher_insights('math')`
   gives the islands as topics with `slip`: the pupil's most frequent mistake tag of that island seen in the window
-  (`S.h.mx` in the record). "Enough practice" never asks for more different items than the topic has.
+  (`S.h.mx` in the record), only among the tags the game writes (`app.math_tags()`, compared with `js/mdata.js` by
+  `tests/db.py`; a new tag needs a migration). "Enough practice" never asks for more different items than the topic
+  has (this also applies to English parts with fewer than 4 words).
+  Known gaps, by design: answers are never counted twice, but some can go uncounted. When two devices' histories are
+  joined, the entry with the later day wins whole, so a device's `n` can go down and its next answers go unsent until
+  it passes the old count (a right answer may then be sent as wrong). Answers past `n` = 999 (`CAP` in `js/hist.js`)
+  are not sent.
 - The learning history `S.h` (box, days answered right) when the record has one (`progress.state -> 'h'`): used as a
   second signal, never as the only one, since only switched devices record it.
 

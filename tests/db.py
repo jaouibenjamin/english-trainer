@@ -1156,8 +1156,8 @@ def test_math(db):
        [db.admin(f"select i.item_key, d.tries, d.first_try, d.pts from public.answer_daily d join public.items i on i.id = d.item_id "
                  f"where d.pupil_id = '{MP}' order by 1"), db.one(f"select count(*) from public.answers where pupil_id = '{MP}'")],
        [[['add-ff', '2', '1', '0'], ['i2m', '1', '1', '0']], '0'])
-    eq('in the pupil\'s totals as answers, with no points; the totals check stays clean', [tot(), db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")],
-       [['0', '3', '2', '1'], []])
+    eq("not in the pupil's totals (the teacher table's answers and error % stay the words'); the totals check stays clean",
+       [tot(), db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")], [['0', '0', '0', '0'], []])
     r, err = record_as(db, M, ev('add-mf', n=25, minute=5))
     check("25 skill answers in one minute: all taken, none flagged (the words' rate limit is not theirs)", err is None and r['added'] == 25 and r['flagged'] == 0, err or r)
     r, err = record_as(db, M, [dict(type='answer', game='en', item='cat', correct=True, first_try=True, t=BASE + 5 * 60000 + 30000)])
@@ -1168,8 +1168,25 @@ def test_math(db):
     db.admin('update private.settings set max_rows_day = 30')
     r, err = record_as(db, M, ev('sub-ff', n=5, minute=8))
     check('its own cap: 28 of 30 used that day, so 2 of 5 taken, 3 flagged daycap', err is None and r['added'] == 2 and r['flagged'] == 3, err or r)
+    yday = lambda n: [dict(type='answer', game='math', item='sub-mf', correct=True, first_try=True, t=NOW - h * 3600000) for h in (1, 25, 40)[:n]]
+    r, err = record_as(db, M, yday(3))
+    check('the cap counts the day an answer arrives: back-dated to yesterday and the day before, still none taken (LESSONS 20)',
+          err is None and r['added'] == 0 and r['flagged'] == 3, err or r)
     db.admin('update private.settings set max_rows_day = 300')
-    eq('the totals check is still clean', db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'"), [])
+    record_as(db, M, ev('add-mm', first=False, n=3, minute=9))
+    rows_t, e_t = db._json(TEACHER1, "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_items t where t.item_key = 'add-mm'")
+    check("teacher_items holds the skills with game 'math', so her hard-words list asks for game=en (js/teacher.js)",
+          e_t is None and rows_t and {r['game'] for r in rows_t} == {'math'}, e_t or rows_t)
+    eq('the totals check is still clean, the one word counted', [tot()[1], db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")], ['1', []])
+    db.admin(f"insert into public.answer_daily (pupil_id, day, item_id, tries, correct, first_try, pts) values "
+             f"('{MP}', current_date - 400, (select id from public.items where game = 'en' and item_key = 'dog'), 2, 2, 2, 0), "
+             f"('{MP}', current_date - 400, (select id from public.items where game = 'math' and item_key = 'add-ff'), 5, 5, 5, 0); "
+             f"update public.pupil_totals set answers = answers + 2 where pupil_id = '{MP}';")
+    db.one("select private.fold_history(now())")
+    eq("the yearly fold: old rows of both go, only the word's tries are carried; the totals check stays clean",
+       [db.one(f"select count(*) from public.answer_daily where pupil_id = '{MP}' and day < current_date - 300"),
+        db.one(f"select tries from private.pupil_carry where pupil_id = '{MP}'"), db.admin(f"select * from private.totals_check() where pupil_id = '{MP}'")],
+       ['0', '2', []])
 
     # ---- teacher_insights('math')
     D = lambda ago: f"((now() at time zone 'Asia/Jerusalem')::date - {ago})"
@@ -1185,7 +1202,8 @@ def test_math(db):
     today = "((now() at time zone 'Asia/Jerusalem')::date - date '2026-01-01')"
     sql.append(f"""update public.progress set state = jsonb_build_object('h', jsonb_build_object('v', 1, 'i', '{{}}'::jsonb, 'mx', jsonb_build_object(
                      'add-dens', jsonb_build_array(5, {today} - 1), 'add-whole', jsonb_build_array(2, {today}), 'sub-borrow', jsonb_build_array(9, {today} - 40),
-                     'i2m-swap', jsonb_build_array(3, {today} - 2), 'constructor', jsonb_build_array(50, {today}), 'add-bad', 'x')))
+                     'i2m-swap', jsonb_build_array(3, {today} - 2), 'constructor', jsonb_build_array(50, {today}), 'add-bad', 'x',
+                     'add-you-are-fired', jsonb_build_array(999, {today}), 'w-count', jsonb_build_array(4, {today}))))
                    where pupil_id = '{PM['cv']}';""")
     db.admin('\n'.join(sql))
     rows, err = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
@@ -1196,6 +1214,21 @@ def test_math(db):
     eq('adding: 8 right on 4 skills over 2 days: fine; 3 answers: not enough yet', [g[(NM['ad'], 'add')]['status'], g[(NM['few'], 'add')]['status']], ['fine', 'unknown'])
     eq('the common slip: the most frequent tag of that island seen in the window; none outside it or for another pupil',
        [g[(NM['cv'], 'add')]['slip'], g[(NM['cv'], 'conv')]['slip'], g[(NM['ad'], 'add')]['slip']], ['add-dens', 'i2m-swap', None])
+    check('only tags the game writes: a made-up key with a big count is never a slip', all(r['slip'] != 'add-you-are-fired' for r in rows))
+    import re as _re
+    src = open(os.path.join(ROOT, 'js', 'mdata.js'), encoding='utf-8').read()
+    fns = [(m.group(1), m.start()) for m in _re.finditer(r'export function (m2i|i2m|add|sub)\(', src)]
+    ends = [f[1] for f in fns[1:]] + [src.index('/* plain-text fraction', fns[-1][1])]
+    want = sorted({(t, {'m2i': 'conv', 'i2m': 'conv', 'add': 'add', 'sub': 'sub'}[n]) for (n, a), b in zip(fns, ends)
+                   for t in _re.findall(r",'([a-z0-9]+-[a-z0-9-]{1,30})'\]", src[a:b])})
+    eq('app.math_tags() is the tags of js/mdata.js, by island (a new tag in the game needs a migration)',
+       [tuple(r) for r in db.admin('select tag, island from app.math_tags() order by 1, 2')], want)
+    for what, state in [('mx a list', "'{\"h\": {\"mx\": [1, 2]}}'"), ('h a text', "'{\"h\": \"x\"}'"), ('a count of 1e400 and nested values', "'{\"h\": {\"mx\": {\"add-dens\": [1e400, {\"a\": 1}], \"i2m-swap\": [[1], 3]}}}'"),
+                        ('an empty record', "'{}'")]:
+        db.admin(f"update public.progress set state = {state}::jsonb where pupil_id = '{PM['ad']}'")
+        r1, e1 = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('math', 14) t")
+        check(f'a crafted record ({what}): the class still reads its insights, no slip from it', e1 is None and len(r1) == len(rows)
+              and all(r['slip'] is None for r in r1 if r['pupil_id'] == PM['ad']), e1 or r1[:2])
     rows, err = db._json(('authenticated', T4), "select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.teacher_insights('en', 14) t")
     check('English rows carry no slip', err is None and all(r['slip'] is None for r in rows), err or rows[:2])
     for who, label in [(TEACHER1, 'teacher 1 (another class)'), (kid('A'), "a pupil's session"), (M, 'the pupil who answered')]:
