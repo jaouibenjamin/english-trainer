@@ -29,6 +29,7 @@ names a phase or an item of it.
 - **School world:** illustrated, never photographed. No photos of the real school or of children, ever.
 - **Pupils:** class code + first name + 4-digit code; stay signed in on their own device; forgotten code recovered with
   a secret picture; teacher reset as the fallback. No email for pupils, ever. Kids do not sign in with Google.
+- **Content engine, phase 1 (2026-12-01):** English, grade ה׳ first. Other subjects and grades follow once it runs clean.
 - **Teacher:** Google sign-in, sees only her class. Parents' accounts are a later, separate proposal.
 - **Not copying:** browser speech for content; stars only (we keep answers); email as a condition for children.
 - **Content engine** (2026-11-30): a teacher's weekly material becomes a level for her grade (`docs/CONTENT_ENGINE.md`);
