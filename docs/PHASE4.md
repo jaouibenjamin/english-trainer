@@ -339,7 +339,7 @@ leaves out the save churn above, which is not steady growth but can take tens of
 
 The proposal is three settings and one roll-up, decided before the first answer:
 
-1. Raw answers kept **30 days** (not 90), then rolled into `answer_daily` (about 12 MB a class).
+1. Raw answers kept **14 days** (not 90; 30 before the capacity change of `docs/CONTENT_ENGINE.md` section 4), then rolled into `answer_daily`, kept 60 days.
 2. `answer_daily` kept **90 days**, then folded into one row per pupil and item (`answer_item`, a new table: about
    2 MB a class). That is all the game and the teacher need for "what is weak".
 3. **Item history deleted at the end of the school year**: `answers`, `answer_daily` and `answer_item` too, after
@@ -560,7 +560,7 @@ The first five gate code: step 2 cannot start without them.
 | 3 | A leaver's data | O | deleted within 30 days, by the home-class teacher |
 | 4 | The way back to the Sheet, accepting that what is played on the new backend in that time does not go back | O | two weeks |
 | 5 | The principal's written agreement | O | before the second class joins |
-| 6 | Raw answers | T | kept 30 days (14 days if about 15 classes join) |
+| 6 | Raw answers | T | kept 14 days, then a daily roll-up for 60 days, then points and tries only |
 | 7 | The grade board | O | classes only, not children's names; not in version 1 |
 | 8 | The group board | O | first names, with the class added when two share a name; not in version 1 |
 | 9 | Who is an admin | O | the owner only |

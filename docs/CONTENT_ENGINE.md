@@ -66,15 +66,15 @@ Today the units are code: `js/data.js` holds the word lists (`RAW`, `PARTS`) and
 
 | Limit (free plan) | What uses it, from the code | 420 pupils, a month of school | First hit? |
 |---|---|---|---|
-| **Database 500 MB** (our brake 350 MB, `backend_health` warns) | Raw answers kept `raw_days` = 30 (set at setup): about 12 MB a class (PHASE4 "Growth"); then `answer_daily`, folded into `pupil_carry` after `daily_days` = 120 (`0010`): about 12 MB a class; item history deleted when the school year ends (`year_end_delete`, `0010`), so it does not grow year on year; each pupil's record (≤ 40,000 characters, `0001`): about 17 MB for 420; the content tables, a few MB a year; the save churn of PHASE4 "Growth", tens of MB on a bad day | about 24 MB a class: **about 290 MB for 12 classes, plus records and churn: 310 to 340 MB** | **Yes, first**: at the brake at about 12 classes |
+| **Database 500 MB** (our brake 350 MB, `backend_health` warns) | Raw answers kept `raw_days` = 14 (set at setup; the numbers in this row were worked out at 30): about 12 MB a class (PHASE4 "Growth"); then `answer_daily`, folded into `pupil_carry` after `daily_days` = 60 (set at setup; 120 by default, `0010`): about 12 MB a class; item history deleted when the school year ends (`year_end_delete`, `0010`), so it does not grow year on year; each pupil's record (≤ 40,000 characters, `0001`): about 17 MB for 420; the content tables, a few MB a year; the save churn of PHASE4 "Growth", tens of MB on a bad day | about 24 MB a class: **about 290 MB for 12 classes, plus records and churn: 310 to 340 MB** | **Yes, first**: at the brake at about 12 classes |
 | Edge Function calls 500,000 a month | Only sign-in and its kin go through functions (`js/api.js` `fn()`: `pupil-register`, `pupil-login`, `pupil-recover`; `teacher-reset`). Saves, the board and the record are database calls (`save_progress`, `record_events`, `grade_board`), which are not function calls. Pupils stay signed in; the hourly token refresh goes to Auth, not to a function | a registration each, then a few sign-ins a month each: **under 5,000** | no (1%) |
 | Auth monthly active users 50,000 | every pupil and teacher is an Auth user (`0013`, `0014`) | **about 435** | no (1%) |
 | File storage 1 GB | uploads only (the game's art is on GitHub Pages); 30-day retention; brake at 600 MB | 12 teachers × 2 requests a week × 2 files × 2 MB, kept about a month: **about 400 MB at the peak**, flat over the year | no; the brake refuses uploads first |
 | Egress 5 GB a month | the record read at start-up (≤ 40 KB), small answers to saves and events, the board, a level download (5 to 20 KB once per version), token refreshes, upload reads | at most about 150 KB a pupil a school day: **about 1.4 GB** at the worst | no |
 
 **What we do before the database limit is reached (free only, never a raised cap):**
-1. **Before the grade's classes move** (two settings, no code): `raw_days` 14 instead of 30 and `daily_days` 60
-   instead of 120. That takes 12 classes to about **140 MB, plus records and churn about 200 MB**, well under the
+1. **Before the grade's classes move** (two settings, no code; done: `tools/supabase_setup.py` sets them): `raw_days`
+   14 instead of 30 and `daily_days` 60 instead of 120. That takes 12 classes to about **140 MB, plus records and churn about 200 MB**, well under the
    brake. What the game and the teacher need (weak items, totals) is kept in `answer_daily`, `pupil_carry` and the
    learning history inside each record.
 2. The auth clean-up of PHASE4 (old `auth.audit_log_entries`) in the nightly maintenance.

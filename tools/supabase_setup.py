@@ -13,7 +13,7 @@ so):
      else: stop before writing anything.
   1. Auth: sign-ups OFF first (before any table exists), then the rest of A3, A5 to A8 through the Management API.
   2. the API exposes schema public only (A9); pg_graphql off; pg_cron on; no table in the realtime publication.
-  3. supabase db push (0001 to 0009), the catalog seed, raw_days = 30.
+  3. supabase db push (every migration), the catalog seed, the history windows: raw_days = 14, daily_days = 60.
   4. function secrets: PUPIL_PEPPER (made here with openssl, set once, never shown, never replaced) and
      ALLOWED_ORIGINS.
   5. the five functions (not admin-wrap-legacy); already deployed ones are left alone unless --redeploy.
@@ -69,6 +69,7 @@ AUTH = {
     'site_url': GAME, 'uri_allow_list': GAME + 'teacher.html',
 }
 KEEP = {'external_google_enabled'}   # left as the owner set it; its client id is checked, its secret masked, never printed
+RAW_DAYS, DAILY_DAYS = 14, 60   # the history windows (step 3): raw answer rows, then the daily roll-up
 RATE_VERIFY = 150          # token verifications per 5 minutes: at least this (A7); a higher value is left as it is
 
 
@@ -286,7 +287,7 @@ class Setup:
         return [r['v'] for r in self.rows('select version as v from supabase_migrations.schema_migrations order by version')]
 
     def database(self):
-        self.say('3. migrations, catalog, raw answers window')
+        self.say('3. migrations, catalog, history windows')
         if self.history() == self.versions:
             self.say(f'  migrations {self.versions[0]} to {self.versions[-1]} already applied')
         else:
@@ -313,11 +314,16 @@ class Setup:
         else:
             self.sql(seed)
             self.change(f'catalog seeded ({self.one("select count(*) as n from public.items")} items)')
-        if self.one('select raw_days as n from private.settings') != 30:
-            self.sql('update private.settings set raw_days = 30')
-            self.change('raw_days = 30')
-        else:
-            self.say('  raw_days already 30')
+        # the history windows (docs/CONTENT_ENGINE.md section 4, "before the grade's classes move"): raw answer rows
+        # for 14 days, then one row per pupil, day and item for 60; that keeps 12 classes near 200 MB of the free
+        # plan's 500. raw_days stays at 7 or more (the weekly boards, week_guard below); the insights' 28-day window
+        # reads both stores, so it is whole with these
+        for col, want in (('raw_days', RAW_DAYS), ('daily_days', DAILY_DAYS)):
+            if self.one(f'select {col} as n from private.settings') != want:
+                self.sql(f'update private.settings set {col} = {want}')
+                self.change(f'{col} = {want}')
+            else:
+                self.say(f'  {col} already {want}')
 
     # ---------- 4. function secrets ----------
     def function_secrets(self):
@@ -445,7 +451,7 @@ class Setup:
                        'Next: tell the lead this line; do not add classes or teachers until it is fixed')
         if n < 7:
             raise Stop(f'raw_days is {n}, below 7: the weekly boards would miss points of this week. '
-                       'Next: run mode real (it sets raw_days back to 30), then run this again')
+                       f'Next: run mode real (it sets raw_days back to {RAW_DAYS}), then run this again')
 
     def add_class(self, name, grade):
         self.say(f'add a class: {name} in grade {grade}')
