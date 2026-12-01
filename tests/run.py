@@ -273,10 +273,13 @@ async def play(b, w, h, tag, qs=''):
        const lanes=__run.lanes(),a=__run.answer();if(!lanes||a==null||!lanes.includes(a))return;D.cur=G.gate;
        let i;if(!D.wrong){i=lanes.findIndex(t=>t!==a&&t!=null);D.wrong=1}else i=lanes.indexOf(a);
        __run.goLane(i);D.n++;D.picks.push(lanes[i]===a)})()})()""")
-    seen = 0; shot_gate = False; t0 = time.time()
-    while time.time() - t0 < 240:
-        st = await pg.evaluate('(()=>{const G=__run.G();return G?{ended:G.ended,gate:!!G.gate,z:G.gateObj?G.gateObj.position.z:null,asked:G.asked}:null})()')
+    # no limit on the run's total time (a loaded runner plays it slowly: 3 runs at once on one core took over 240 s):
+    # it gives up only when the game stops moving (its distance unchanged) for 90 s
+    seen = 0; shot_gate = False; moved = time.time(); last = None
+    while time.time() - moved < 90:
+        st = await pg.evaluate('(()=>{const G=__run.G();return G?{ended:G.ended,gate:!!G.gate,z:G.gateObj?G.gateObj.position.z:null,asked:G.asked,dist:G.dist}:null})()')
         if st['ended']: break
+        if st['dist'] != last: last, moved = st['dist'], time.time()
         if st['gate'] and st['z'] is not None and not shot_gate and st['z'] > -50:
             await shot(pg, f'{tag}_03_gate'); shot_gate = True
             if qs: await ds_targets(pg, tag, 'the question card and the dash button')
@@ -299,7 +302,7 @@ async def play(b, w, h, tag, qs=''):
     check(G['total'] == 13 and G['asked'] == 13, f'{tag}: the missed question came back once (13 gates)')
     check(G['first'] == 11 and G['right'] == 12, f'{tag}: 11 right first time, plus the retry')
     check(G['pts'] == 11 * 3 + 1, f'{tag}: points 3 per first-time answer, 1 for the retry')
-    await pg.wait_for_selector('.miss li', timeout=5000)
+    await pg.wait_for_selector('.miss li', timeout=60000)   # the result screen, however slowly a loaded runner draws it
     await pg.wait_for_timeout(600)
     await shot(pg, f'{tag}_06_end')
     if qs: await ds_targets(pg, tag, 'the end menu')
@@ -320,17 +323,27 @@ async def play(b, w, h, tag, qs=''):
     await pg.evaluate('__run.G().lane=1')
     await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('ArrowLeft')
     check(await pg.evaluate('__run.G().lane') == 0, f'{tag}: arrow keys change lane and stop at the edge')
-    # a wait on the jump itself, not a fixed 120 ms read: on a slow runner the first frame after the key can come later
-    await pg.evaluate('window.__runFast=1'); await pg.keyboard.press('Space')
-    try:
-        await pg.wait_for_function('__run.G().y>0', timeout=3000); up = True
-    except Exception:
-        up = False
-    check(up, f'{tag}: space jumps')
-    # dash: once a gate is up, ArrowDown makes it come fast
-    await pg.evaluate('window.__runFast=4')
+    # counted in the game's own frames, not in seconds: a watcher in the page notes every frame after the key and whether
+    # the crab left the ground. On a loaded runner the page can draw no frame at all for seconds (the Actions run
+    # on 0feedad: "space jumps" failed after a 3 s wait); the jump starts on the first frame after the key, so it must be
+    # seen within 120 frames, however long they take to come
+    await pg.evaluate('window.__runFast=1')
+    await pg.evaluate("""(()=>{const W=window.__jw={up:false,frames:0,y0:__run.G().y,on:false};
+      addEventListener('keydown',e=>{if(e.code==='Space')W.on=true},{capture:true,once:true});   // frames count from the key on
+      (function f(){if(W.up||W.frames>=120)return;if(W.on){W.frames++;if(__run.G().y>0)W.up=true}requestAnimationFrame(f)})()})()""")
+    await pg.keyboard.press('Space')
+    await pg.wait_for_function('window.__jw.up||window.__jw.frames>=120', timeout=120000)
+    J = await pg.evaluate('window.__jw')
+    check(J['up'] and J['y0'] == 0, f'{tag}: space jumps (seen in the air within {J["frames"]} frames of the key)')
+    # dash: once a gate is up, ArrowDown makes it come fast. Fast (x4) to the next gate, then, in the very frame it
+    # appears, the normal pace (in the page, not from here: at x4 a loaded runner's gate could pass before the key came)
+    await pg.evaluate("""(()=>{window.__runFast=4;(function f(){const G=__run.G();if(G&&G.gate){window.__runFast=1;return}requestAnimationFrame(f)})()})()""")
     await pg.wait_for_function('!!__run.G().gate', timeout=60000)
-    check(await pg.is_visible('#dash'), f'{tag}: the dash button shows while a question is up')
+    try:
+        await pg.wait_for_selector('#dash', state='visible', timeout=10000); shown = await pg.evaluate('!!__run.G().gate')
+    except Exception:
+        shown = False
+    check(shown, f'{tag}: the dash button shows while a question is up')
     await pg.keyboard.press('ArrowDown')
     check(await pg.evaluate('__run.G().dash'), f'{tag}: ArrowDown dashes to the gate')
     await pg.wait_for_function('!__run.G().gate', timeout=60000)
