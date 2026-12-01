@@ -376,6 +376,34 @@ async def insights(b, w, h, tag):
     await c.close()
 
 
+async def old_html(b, w, h, tag):
+    """the class's browser may hold the last ship's teacher.html (tests/cache_mix.py PREV_SHIP) next to this teacher.js:
+    no element of the insights tab on the page. Then, even with ?ins=1, the page signs in, draws the class, refreshes and
+    signs out with no page error, and shows no tab (review of the full run on bc7017e: clearScreen on #ins-body)"""
+    import subprocess
+    sys.path.insert(0, HERE_T)
+    import cache_mix
+    old = subprocess.run(['git', 'show', cache_mix.PREV_SHIP + ':teacher.html'], capture_output=True, text=True, cwd=os.path.dirname(HERE_T))
+    if old.returncode != 0:
+        check(f'[{tag}] the last ship\'s teacher.html is in this clone (run: git fetch origin main)', False, old.stderr[:200]); return
+    check(f'[{tag}] the last ship\'s teacher.html has no insights tab (what this check is about)', 'id="ins-body"' not in old.stdout)
+    log, errs, st = [], [], {}
+    c = await b.new_context(viewport={'width': w, 'height': h}, bypass_csp=True)
+    await c.route('**/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=f"window.API_URL='';window.BACKEND={{url:'{SB}',key:'{KEY}'}};"))
+    await c.route('**/teacher.html*', lambda r: r.fulfill(status=200, content_type='text/html; charset=utf-8', body=old.stdout))
+    await c.route(SB + '/**', standin(log, st))
+    pg = await c.new_page()
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto(PAGE + '?tsb=1&ins=1'); await pg.wait_for_selector('#in:not([hidden])'); await pg.click('#in')
+    await pg.wait_for_selector('#class tbody tr'); await drawn(pg)
+    await pg.click('#reload'); await drawn(pg); await pg.wait_for_timeout(300)
+    await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])'); await pg.wait_for_timeout(300)
+    check(f'[{tag}] the last ship\'s teacher.html with this teacher.js and ?ins=1: signed in, refreshed, signed out, no page error, no insights call',
+          not errs and not any(x['path'] == '/rest/v1/rpc/teacher_insights' for x in log), errs[:3])
+    await c.close()
+
+
 async def traces(pg):
     """Where else the code could still be read after it is wiped: the page's RegExp statics (RegExp.$_, lastMatch: what a
     regexp last ran on, readable from the console) and the whole JavaScript heap after a garbage collection (what any
@@ -582,6 +610,7 @@ async def main():
             await run(b, 1366, 768, 'laptop')
             await insights(b, 390, 844, 'phone')
             await insights(b, 1366, 768, 'laptop')
+            await old_html(b, 390, 844, 'phone')
             await b.close()
     finally:
         for x in procs: x.terminate()
