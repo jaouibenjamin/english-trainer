@@ -46,7 +46,7 @@ The per-address limit (`ip_hour` 3,000, `register_ip_hour` 1,500; shipped in mig
 one school address carries a whole grade. The per-(address, class) limits and the brakes against guessing (per name,
 per class, wrong class codes) are what hold. It is not a brake that was forgotten (ship review, 2026-11-27).
 
-**0014 room for about 10 classes.** `raw_days` is already 30. New settings: `daily_days` (120): `answer_daily` older
+**0014 room for about 10 classes.** `raw_days` is 14 (set at setup; 30 before the capacity change of `docs/CONTENT_ENGINE.md` section 4). New settings: `daily_days` (60 at setup, 120 by default): `answer_daily` older
 than that is folded into a per-pupil `pupil_carry` row (points and tries) that `totals_check` and the totals add, then
 deleted; and `year_end` (`08-31`) with `year_end_delete` (on): `maintenance()` deletes item history (`answers`,
 `answer_daily`) of the school year that ended, after folding it into `pupil_carry`. Points are kept for good. Steady
@@ -98,12 +98,12 @@ Both boards rank **this week's points**; nothing else about them changes.
 
 - **Where weekly points come from:** the points ledger that exists (`public.points`: `pupil_id`, `delta`, `at`),
   summed since the week began. No new column, no new counter to keep in step: the ledger is already what
-  `pupil_totals` adds up. The nightly roll-up only merges `day` and `run` rows older than `raw_days` (30 today), so
+  `pupil_totals` adds up. The nightly roll-up only merges `day` and `run` rows older than `raw_days` (14 today), so
   the last 7 days are whole rows; its merged rows (`ref = 'rolled'`) are left out of the week, so a `raw_days` below
   7 could only make a week smaller, never larger (no table check: the roll-up's own tests set it to 0). Seven days
   are enough, since a week is never more than 7 days old. (The comment at the top of 0012 says 8: a harmless
   overstatement, left as it is because migrations are never edited.) The setup tool keeps it: mode
-  `real` sets `raw_days` to 30, and `add-class` and `add-teacher` stop when it is below 7. Rows of reason
+  `real` sets `raw_days` to 14 and `daily_days` to 60, and `add-class` and `add-teacher` stop when it is below 7. Rows of reason
   `migrated` (a one-off import) are left out too; `fix` rows count (a correction is a correction). A point
   belongs to the week it reached the server (`at` is the server's time); a batch a device kept offline counts when it
   arrives. One index, `points (pupil_id, at)`, keeps the sum cheap (a grade is about 350 pupils).

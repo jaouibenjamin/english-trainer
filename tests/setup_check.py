@@ -9,7 +9,7 @@ same throw-away PostgreSQL as tests/db.py, started EMPTY (the stand-in for a new
 a stand-in Vault); tests/setup_fake_cli.py stands in for the Supabase CLI. Nothing is sent to any real project. It
 proves, on a fresh project:
   - sign-ups are switched off before anything else is written, and before any table exists;
-  - migrations 0001 to 0009, the catalog and raw_days 30 end up in the database; the five functions are deployed,
+  - migrations 0001 to 0009, the catalog, raw_days 14 and daily_days 60 end up in the database; the five functions are deployed,
     never admin-wrap-legacy; the pepper and ALLOWED_ORIGINS are set; the trial class with Test and Tester exists and its
     code is in the Vault;
   - no secret reaches the log: the access token, the database password (which the stand-in CLI echoes), the server
@@ -298,8 +298,8 @@ def fresh():
         w = want.split(',')
         check('the log says which migrations this run added, after a stable start the docs quote',
               f'migrations {w[0]} to {w[-1]} applied; new in this run: {", ".join(w)}' in out, [l for l in out.splitlines() if 'migrations' in l])
-        n = db.psql('select (select count(*) from public.items), (select count(*) from public.levels), (select raw_days from private.settings)', user='supabase_admin')[0][0]
-        check('catalog seeded (102 items: 88 words and the 14 fractions skills; 39 levels) and raw_days 30', n == ['102', '39', '30'], n)
+        n = db.psql('select (select count(*) from public.items), (select count(*) from public.levels), (select raw_days from private.settings), (select daily_days from private.settings)', user='supabase_admin')[0][0]
+        check('catalog seeded (102 items: 88 words and the 14 fractions skills; 39 levels); raw_days 14, daily_days 60 (docs/CONTENT_ENGINE.md section 4)', n == ['102', '39', '14', '60'], n)
         pep = fake.secrets.get('PUPIL_PEPPER', '')
         check('PUPIL_PEPPER set: 32 random bytes, base64', len(pep) == 44 and pep.endswith('='), len(pep))
         check('ALLOWED_ORIGINS is the game\'s origin only', fake.secrets.get('ALLOWED_ORIGINS') == 'https://jaouibenjamin.github.io', fake.secrets.get('ALLOWED_ORIGINS'))
@@ -488,7 +488,7 @@ def fresh():
               r12c.returncode == 1 and 'could not be read' in r12c.stdout and 'tell the lead' in r12c.stdout
               and db.psql('select count(*) from public.classes', user='supabase_admin')[0] == n_cls0
               and db.psql('select count(*) from private.settings', user='supabase_admin')[0] == [['1']], r12c.stdout[-300:])
-        db.psql('update private.settings set raw_days = 30', user='supabase_admin')
+        db.psql('update private.settings set raw_days = 14', user='supabase_admin')
         check('raw_days below 7 (the weekly boards would miss points): add-class and add-teacher stop, say to run mode real, '
               'nothing changed', r12.returncode == 1 and r12b.returncode == 1 and 'raw_days is 0' in r12.stdout and 'mode real' in r12.stdout
               and 'raw_days is 0' in r12b.stdout and db.psql('select count(*) from public.classes', user='supabase_admin')[0] == n_cls0,

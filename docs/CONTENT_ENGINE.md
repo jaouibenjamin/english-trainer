@@ -73,8 +73,8 @@ Today the units are code: `js/data.js` holds the word lists (`RAW`, `PARTS`) and
 | Egress 5 GB a month | the record read at start-up (≤ 40 KB), small answers to saves and events, the board, a level download (5 to 20 KB once per version), token refreshes, upload reads | at most about 150 KB a pupil a school day: **about 1.4 GB** at the worst | no |
 
 **What we do before the database limit is reached (free only, never a raised cap):**
-1. **Before the grade's classes move** (two settings, no code): `raw_days` 14 instead of 30 and `daily_days` 60
-   instead of 120. That takes 12 classes to about **140 MB, plus records and churn about 200 MB**, well under the
+1. **Before the grade's classes move** (two settings, no code; done: `tools/supabase_setup.py` sets them): `raw_days`
+   14 instead of 30 and `daily_days` 60 instead of 120. That takes 12 classes to about **140 MB, plus records and churn about 200 MB**, well under the
    brake. What the game and the teacher need (weak items, totals) is kept in `answer_daily`, `pupil_carry` and the
    learning history inside each record.
 2. The auth clean-up of PHASE4 (old `auth.audit_log_entries`) in the nightly maintenance.
