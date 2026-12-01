@@ -48,7 +48,7 @@ function requests(){if(!tsb||!tup||!auth||!auth.signedIn()||REQ)return;const g=e
 const STATUS=r=>[r.locked_today>0?`ננעל היום ${r.locked_today} פעמים`:'',r.code_status==='waiting'?'מחכה לקוד חדש':'',r.recovery_status==='closed'?'השחזור סגור':r.recovery_status==='locked'?'השחזור נעול לזמן קצר':'',r.flags_week>0?'לבדיקה':''].filter(Boolean).join(' · ');
 const num=x=>Number.isFinite(+x)?String(Math.round(+x)):'0';
 const txt=x=>x==null?'':String(x);                          // a missing name is empty, never "null"
-function clearScreen(){const sc=$('#screen');if(!sc)return;sc.hidden=true;insLoading++;$('#ins-body').replaceChildren();$('#ins-load').textContent='';$('#ins').dataset.busy='';$('#ins').hidden=true;sc.classList.remove('show-ins');$('#tab-class').setAttribute('aria-pressed','true');$('#tab-ins').setAttribute('aria-pressed','false');$('main').classList.remove('wide');$('#class tbody').replaceChildren();$('#hard').replaceChildren();$('#roster').replaceChildren();$('#removed').replaceChildren();$('#health').hidden=true;$('#health').textContent='';$('#quota').textContent='';$('#load').textContent='';$('#act').textContent=''}
+function clearScreen(){const sc=$('#screen');if(!sc)return;sc.hidden=true;insLoading++;if(insUI()){$('#ins-body').replaceChildren();$('#ins-load').textContent='';$('#ins').dataset.busy='';$('#ins').hidden=true;sc.classList.remove('show-ins');$('#tab-class').setAttribute('aria-pressed','true');$('#tab-ins').setAttribute('aria-pressed','false');}$('main').classList.remove('wide');$('#class tbody').replaceChildren();$('#hard').replaceChildren();$('#roster').replaceChildren();$('#removed').replaceChildren();$('#health').hidden=true;$('#health').textContent='';$('#quota').textContent='';$('#load').textContent='';$('#act').textContent=''}
 function cell(tr,text,cls){const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td);return td}
 function btn(text,onClick,cls){const b=document.createElement('button');b.type='button';b.className='small act'+(cls?' '+cls:'');b.textContent=text;b.disabled=busy;b.addEventListener('click',onClick);return b}
 const byName=(a,b)=>txt(a).localeCompare(txt(b),'he');
@@ -110,6 +110,9 @@ async function load(){
 
 /* ---- מה כדאי לחזק ---- */
 let insLoading=0,insDays=14;
+/* the tab's elements are all on the page: a browser may still hold an older teacher.html without them next to this file
+   (tests/cache_mix.py); then the tab is simply not there, and nothing here touches what is missing */
+const insUI=()=>!!($('#ins')&&$('#ins-body')&&$('#ins-load')&&$('#tabs')&&$('#tab-class')&&$('#tab-ins'));
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const topicName=s=>{const m=/^part-([0-9]{1,2})$/.exec(txt(s));return m?`חלק ${m[1]}`:txt(s)};
 const statusOf=r=>r.status==='more'||r.status==='fine'?r.status:'unknown';
@@ -149,7 +152,7 @@ function renderIns(rows,classes){
    li.append(tl);pl.append(li)}
   pd.append(pl);sec.append(pd);box.append(sec)}}
 async function loadIns(){
- if(!ins||!auth||!auth.signedIn())return;
+ if(!ins||!insUI()||!auth||!auth.signedIn())return;
  const my=++insLoading;$('#ins').dataset.busy='1';$('#ins-load').textContent='טוען…';
  const[r,c]=await Promise.all([auth.write('/rest/v1/rpc/teacher_insights',{p_subject:'en',p_days:insDays}),auth.read('/rest/v1/classes?select=id,name')]);
  if(my!==insLoading||!auth.signedIn()||!r||!c)return;     // signed out, left or another load since: nothing of it is shown
@@ -266,8 +269,8 @@ else{
   onOut:why=>show('out',null,why==='out'||why==='left'||why==='switch'?'':why)});
  $('#in').addEventListener('click',()=>{$('#in').disabled=true;auth.begin().then(r=>{if(r!=='going')show('out',null,r)})});
  $('#out').addEventListener('click',()=>{auth.signOut('out')});
- $('#reload').addEventListener('click',()=>{load();if(!$('#ins').hidden)loadIns()});
- if(ins){$('#tabs').hidden=false;$('#tab-class').addEventListener('click',()=>showTab('class'));$('#tab-ins').addEventListener('click',()=>showTab('ins'));
+ $('#reload').addEventListener('click',()=>{load();if(insUI()&&!$('#ins').hidden)loadIns()});
+ if(ins&&insUI()){$('#tabs').hidden=false;$('#tab-class').addEventListener('click',()=>showTab('class'));$('#tab-ins').addEventListener('click',()=>showTab('ins'));
   for(const b of document.querySelectorAll('#ins .days button'))b.addEventListener('click',()=>{insDays=+b.dataset.days;for(const x of document.querySelectorAll('#ins .days button'))x.setAttribute('aria-pressed',String(x===b));loadIns()})}
  $('#ask-yes').addEventListener('click',()=>$('#ask').close('yes'));
  $('#ask-no').addEventListener('click',()=>$('#ask').close('no'));
