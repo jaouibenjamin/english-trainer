@@ -126,3 +126,15 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **Rule:** "not there" comes only from the answer that says so (404, or Storage's `not_found`); every other failure throws and the whole call is retried. A delete follows only a positive finding (the bytes were read and judged bad), never a failure to look.
 - **How to test it:** for every read whose "not found" leads to a delete or a purge, a stand-in answers 503 and 429: the call fails, and nothing is deleted.
 
+## 23. A safety check that cannot read its input let it through (review of #247, S1)
+
+- **What happened:** `tools/level.py` compared a level's grade with the scope's grade label (ה׳ is 5) before a release. A label it could not read ("כיתה ו", "5") gave "unknown", and unknown counted as "the same": a grade-5 level was released to a grade-6 class without a word. The year was not compared at all, so last year's grade of the same name passed too.
+- **Rule:** a guard that cannot read what it checks refuses, and says why. A flag such as `--grade-differs` is how the owner says "meant"; silence never is. A check covers every part of the identity (grade and school year), not only the one that is easy to read.
+- **How to test it:** for every guard, one case per thing it compares, plus one input it cannot parse. The unparseable one must be refused.
+
+## 24. A new kind of answer joined views that never filtered by game (review of the fractions history, B1 and B2)
+
+- **What happened:** fractions skill answers were added as answers like the words'. Two places that had only ever seen English summed every answer: the pupil's totals (the teacher table's answers and error %) and `teacher_items` (her hard-words list). Fraction skills would have shown up as English words, and fractions practice would have moved the English error %.
+- **Rule:** before a new source writes into a shared table (`answers`, `answer_daily`, `pupil_totals`), list every reader of that table (`grep -rn <table> supabase/migrations js`) and decide for each one whether it should see the new rows. A reader that should not see them filters by game in so many words.
+- **How to test it:** with rows of the new source present, every existing reader's output is the same as before (the totals check, the teacher table, the hard-words list), plus one test that shows the new rows are there.
+
