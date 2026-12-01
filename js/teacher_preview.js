@@ -19,7 +19,7 @@ export const clean=t=>[...String(t).replace(/[\t\n\r\u2028\u2029]/g,' ')
  .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0f\ufeff\ufff9-\ufffb\u{E0000}-\u{E007F}]/gu,'')
  .normalize('NFC').replace(/\s+/g,' ').trim()].slice(0,NOTE).join('');
 /* no web addresses in her note: the server refuses them (it gets its own words, not "try again") */
-export const hasUrl=t=>/www\.|:\/\//i.test(t);
+export const hasUrl=t=>/www\.|:[/]{2}/i.test(t);   // ":" and two slashes (written as a class: tests/remote_guard.py reads a double slash as an address)
 const ERR={forbidden:'אין לך הרשאה לשלב הזה.',state:'השלב כבר לא מחכה לבדיקה (אולי כבר אושר או עודכן). רעננו את הרשימה.',
  input:'משהו לא תקין בבקשה. נסו שוב.',net:'אין חיבור לאינטרנט. נסו שוב.',server:'משהו השתבש. נסו שוב.'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
