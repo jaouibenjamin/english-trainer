@@ -211,6 +211,8 @@ try:
        [one(f"select private.request_set('{fxx}', 'declined', {v}, null)->>'e'") for fxx in [request(c5)]
         for v in ["'a' || chr(12644) || 'b'", "'a' || chr(4447) || 'b'", "'a' || chr(10240) || 'b'", "'a' || chr(65440) || 'b'", "'see x.com/abc'", "'see EXAMPLE.org/x'"]],
        ['input'] * 6)
+    eq('an address in fullwidth letters, or with a division slash: refused too (NFKC)',
+       [one(f"select app.plain_text({v}, 300)") for v in ["'ｈｔｔｐｓ：／／ｘ．ｃｏｍ'", "'ｗｗｗ．ｘ．ｃｏｍ'", "'x.com' || chr(8725) || 'abc'"]], ['f', 'f', 'f'])
     eq('Hebrew with its marks, a page number and a time still pass', [one(f"select app.plain_text({v}, 300)") for v in
        ["'העמוד מכיל שם של ילד'", "'עמ׳ 12, p.12 ו־3.5 שעות'", "'\"goal\" היא \"שער\"'"]], ['t', 't', 't'])
     for bad, what in [('a\u3164b', 'a filler letter'), ('see x.com/abc', 'an address without its scheme')]:

@@ -8,14 +8,15 @@
 --      statement after their lock, so a version added while they waited is seen (the review of #254, S1: in the
 --      same statement as the lock, the newest version came from the snapshot taken before the wait). request_set locks
 --      the row before it reads the status, as the others do.
---   3. The address check also reads the text in its compatibility form (NFKC), so a fullwidth dot or a division
---      slash does not get an address past it.
+--   3. The address checks (www., ://, and one without its scheme) also read the text in its compatibility form
+--      (NFKC), so fullwidth letters do not get an address past them; the division slashes (U+2215, U+2044, which NFKC
+--      keeps) count as slashes.
 
 create or replace function app.plain_text(p text, p_max int) returns boolean language sql immutable set search_path = '' as $$
   select p is not null and char_length(p) between 1 and p_max and app.text_problem(p) is null
      and p !~ '[\x01-\x1f\x7f-\x9f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff\ufff9-\ufffb\U000e0000-\U000e01ef\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0]'
      -- and no address without its scheme either ("x.com/abc"): a name with a dot and a letter-only ending, then a slash
-     and normalize(p, NFKC) !~* '[a-z0-9-]+\.[a-z]{2,}/' $$;
+     and normalize(p, NFKC) !~* '(www\.|://|[a-z0-9-]+\.[a-z]{2,}[/\u2215\u2044])' $$;
 
 create or replace function private.level_add(p_body jsonb, p_request uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
