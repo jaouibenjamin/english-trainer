@@ -84,6 +84,43 @@ token and delete the secrets afterwards.
 
 ---
 
+## T7. Her week's material: a request, then her check of the level (📱 or 💻, 5 minutes each time)
+
+Behind a second switch: the first time on each device she opens
+https://jaouibenjamin.github.io/english-trainer/teacher.html?tsb=1&tup=1 (`?tup=0` takes it away). The section
+**"בקשה לשלב חדש מהחומר של השבוע"** appears under her class.
+
+**Sending the material** (she does this):
+
+1. **כיתה או שכבה**, **מקצוע** (English only for now), **לאיזה שבוע**.
+2. **עמודים**: e.g. "Fantastic 5, עמודים 12 עד 14". Pages alone are enough; files are optional.
+3. **בחירת קבצים**: up to 5 files, PDF, JPEG or PNG, up to 10 MB each. A Word file: "Save as" → PDF first.
+   **Blank pages only**: no children's names, no photos of children, no handwriting. A page like that is refused
+   and deleted.
+4. She ticks **"בדקתי: הדפים ריקים…"** and taps **שליחת הבקשה**. If the connection drops, she taps it again: the
+   same request is used and it does not count again against her 5 a day (20 a month).
+5. **הבקשות שלי** shows each request and its status: נשלחה → נקראה → בבנייה → **מוכנה לבדיקה שלך**. Until it
+   is being built she can cancel it (**ביטול הבקשה**, asked twice).
+
+**Checking the level** (she does this, when the status is **מוכנה לבדיקה שלך**):
+
+1. **לבדוק את השלב**: the title and every word, exactly as the class will get them. Lines **we** wrote (an
+   example sentence, an extra word) are highlighted and marked **"נכתב על ידינו"**: those are the ones to read
+   most carefully.
+2. Every word and translation exactly as in her material → **המילים שלי נכונות** (tap twice). The request then says
+   it waits for you; nothing reaches the children yet.
+3. Something to change → **יש מה לתקן** → she writes what (plain words, no links) → **שליחת התיקון**. The request
+   goes back to נשלחה; a new version comes back to her to check again.
+
+**Then you** release the confirmed level to the class (the third gate, `docs/CONTENT_ENGINE.md`). A level she has
+not confirmed is never released.
+
+**If something looks wrong:** "השלב עוד לא מוכן לבדיקה" means it is being built; "השלב הזה כבר עודכן…" means a newer
+version came (the list refreshes by itself); any other message: she sends you a screenshot of it, never of the
+pages themselves.
+
+---
+
 ## Not verified yet, and how the first try shows it
 
 Sign-ups are off on the project. Her Google sign-in must therefore find the user made for her in T4 (same address)

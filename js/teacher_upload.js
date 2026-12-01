@@ -122,6 +122,17 @@ export function mount(o){
   if(q.pages)c.append(el('p','rqp',txt(q.pages)));
   c.append(el('p','rqf',(+q.files||0)?`${+q.files} קבצים`:'בלי קבצים'));
   if(q.message)c.append(el('p','rqm',txt(q.message)));
+  /* status 'check': the level built from it is ready for her to read and confirm (js/teacher_preview.js, loaded now) */
+  const lv=q.level;
+  /* level {id, ver, confirmed} (docs/CONTENT_API.md): confirmed, it waits for the owner to release it; not yet, she can check it */
+  if(q.status==='check'&&lv&&lv.confirmed===true)c.append(el('p','rqok','אישרת את המילים. השלב ייפתח לכיתה כשמנהל המערכת ישחרר אותו.'));
+  else if(q.status==='check'&&!lv)c.append(el('p','rqf','השלב עוד לא מוכן לבדיקה.'));   // review of #249, N1: no level, nothing to claim
+  else if(q.status==='check'&&lv&&typeof lv.id==='string'&&/^lvl_[a-z0-9_]{3,30}$/.test(lv.id)&&Number.isInteger(lv.ver)&&lv.ver>0){
+   const b=el('button','small','לבדוק את השלב');b.type='button';let box=null;
+   b.addEventListener('click',()=>{if(box&&box.isConnected){box.remove();box=null;b.textContent='לבדוק את השלב';return}
+    const g=epoch;b.disabled=true;import('./teacher_preview.js').then(m=>{if(g!==epoch)return;b.disabled=false;b.textContent='לסגור את הבדיקה';
+     box=m.open(c,q,{auth,epoch:()=>epoch,done:msg=>loadList(msg)})}).catch(()=>{b.disabled=false;lsaid.textContent=ERR.net})});
+   c.append(b)}
   if(q.can_cancel===true){let armed=false;const x=el('button','small quiet','ביטול הבקשה');x.type='button';
    x.addEventListener('click',async()=>{if(!armed){armed=true;x.textContent='לבטל? לחצו שוב';setTimeout(()=>{if(x.isConnected&&armed){armed=false;x.textContent='ביטול הבקשה'}},4000);return}
     const e=epoch;x.disabled=true;const r=await auth.write('/rest/v1/rpc/request_cancel',{p_id:q.id});if(e!==epoch||!r)return;
