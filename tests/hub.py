@@ -109,7 +109,7 @@ def time_files():
     names = re.findall(r"'([a-z-]+(?:-day|-sunset|-ball)(?:-loop)?\.hf_[^']+)'", js)
     missing = [n for n in names if not os.path.exists(os.path.join(root, 'assets/al/hero', n))]
     check('the hero by the time of day: all ten heroes have a morning and a sunset set', hero == timed and len(hero) == 10, sorted(hero ^ timed))
-    check('the hero by the time of day: every file named is in assets/al/hero (41: 20 posters, 20 loops, the night ball loop)', len(names) == 41 and not missing, (len(names), missing[:2]))
+    check('the hero by the time of day: every file named is in assets/al/hero (40: 20 posters, 20 loops)', len(names) == 40 and not missing, (len(names), missing[:2]))
 
 
 async def main():
@@ -293,7 +293,7 @@ async def main():
                 c, pg, hits, errs = await page(b, hour=hr)
                 m = await pg.evaluate("(()=>{const f=document.querySelector('.hub__fig');return {set:f.dataset.time||'',poster:(document.querySelector('.hub__hero')||{}).src||'',loop:f.dataset.loop||''}})()")
                 tag = {'day': '-day', 'sunset': '-sunset', 'night': ''}[want]
-                ok_art = f'/hero/girl-braids{tag}.hf_' in m['poster'] and (f'/hero/girl-braids{tag}-loop.hf_' in m['loop'] if want != 'night' else '/hero/girl-braids-ball-loop.hf_' in m['loop'])
+                ok_art = f'/hero/girl-braids{tag}.hf_' in m['poster'] and (f'/hero/girl-braids{tag}-loop.hf_' in m['loop'] if want != 'night' else '/hero/girl-braids-loop.hf_' in m['loop'])
                 other = [u for u in hits if '/assets/al/hero/' in u and (('-day' in u) != (want == 'day') or ('-sunset' in u) != (want == 'sunset'))]
                 check(f'{hr:02d}:30 on the device: the {want} set (poster and loop), and no art of another set fetched', m['set'] == want and ok_art and not other, (m, other[:2]))
                 await c.close()
@@ -309,10 +309,10 @@ async def main():
             c, pg, hits, errs = await page(b)
             await pg.wait_for_selector('.hub__loop.on', timeout=15000)
             m = await pg.evaluate("""(()=>{const v=document.querySelector('.hub__loop'),t=performance.getEntriesByType('resource'),
-              p=t.find(e=>/\\/hero\\/girl-braids\\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\\/hero\\/girl-braids-ball-loop\\..*mp4$/.test(e.name));
+              p=t.find(e=>/\\/hero\\/girl-braids\\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\\/hero\\/girl-braids-loop\\..*mp4$/.test(e.name));
               return {src:v.currentSrc,muted:v.muted,inline:v.playsInline,loop:v.loop,playing:!v.paused&&v.currentTime>0,after:!!(p&&l&&l.startTime>=p.responseEnd),poster:!!document.querySelector('.hub__hero')}})()""")
             check('the clip: fetched only after the poster arrived, muted, inline, NOT looping (the owner, 29.11); it plays over the poster (which stays under it)',
-                  '/hero/girl-braids-ball-loop.' in m['src'] and m['muted'] and m['inline'] and not m['loop'] and m['playing'] and m['after'] and m['poster'], m)
+                  '/hero/girl-braids-loop.' in m['src'] and m['muted'] and m['inline'] and not m['loop'] and m['playing'] and m['after'] and m['poster'], m)
             await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
             p1 = await pg.evaluate("document.querySelector('.hub__loop').paused")
             await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))")

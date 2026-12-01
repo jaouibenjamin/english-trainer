@@ -52,7 +52,7 @@ export const HERO_TIME={
  'boy-curls':{day:['boy-curls-day.hf_20261130_074938_6a0313fb-2c2f-4bc3-b44e-8fff526069ff.webp','boy-curls-day-loop.hf_20261130_080059_21f5ac5b-cd9a-486f-816e-23c531de7b2d.mp4'],sunset:['boy-curls-sunset.hf_20261130_074939_84e2a25a-97bf-4ef3-a4bb-5c68b7728b4a.webp','boy-curls-sunset-loop.hf_20261130_080101_bbadc00d-ee50-4fa8-93cd-6402d6e6a42e.mp4']},
  fox:{day:['fox-day.hf_20261130_074939_691adb5b-2e3d-453e-b550-7d191f1768a0.webp','fox-day-loop.hf_20261130_080103_30bd64b4-3296-491d-b5d6-592f40030f4c.mp4'],sunset:['fox-sunset.hf_20261130_074937_4c46fde2-a599-4f26-8c26-8350b9b554f4.webp','fox-sunset-loop.hf_20261130_080107_4d4a32ac-93a3-408c-80b1-b0d9ae806e12.mp4']},
  cat:{day:['cat-day.hf_20261130_074937_73fef092-4795-4e21-b2b9-ffcd539cb587.webp','cat-day-loop.hf_20261130_080110_9ac21c7d-ce95-4a9e-986d-c79e5fbc6040.mp4'],sunset:['cat-sunset.hf_20261130_074938_8d50a073-cbb3-4240-8e84-9ca8e5863021.webp','cat-sunset-loop.hf_20261130_080112_dd6903e4-76bb-4405-b87e-a6a3b1ef07c3.mp4']}};
-const NIGHT_LOOP={'girl-braids':'girl-braids-ball-loop.hf_20261130_080114_42c575ee-cda0-4f6c-92a1-a35870c38c13.mp4'};   // her new night loop (the ball juggled up into view)
+const NIGHT_LOOP={};   // a hero's night loop in place of HERO's. girl-braids' ball loop (assets/al/hero/girl-braids-ball-loop.hf_…) goes here once the owner has seen it (docs/HUB_TIME.md); until then her old one
 export const timeSet=(h=new Date().getHours())=>h>=5&&h<16?'day':h>=16&&h<19?'sunset':'night';
 /* [poster, loop] of a hero for a set */
 const heroArt=(av,set)=>{const n=HERO[av];if(!n)return null;const t=set!=='night'&&HERO_TIME[av]&&HERO_TIME[av][set];return t||[n[0],set==='night'&&NIGHT_LOOP[av]||n[1]]};
