@@ -20,7 +20,7 @@ not exposed by the API at all and no browser role has any right on it; only the 
 | `pupil_totals` | `pupil_id pk`, `points int`, `answers int`, `first_try int`, `wrong int`, `last_at` | Kept up to date by the same server function that writes `answers` and `points`. The board reads this, so it never scans `answers`. A check function recomputes it from the two ledgers and must match (tested). |
 | `progress` | `pupil_id pk`, `state jsonb` (at most 40,000 characters of JSON; the game's own limit stays 30,000), `updated_at` | Transitional: today's `pack()` blob, so the game changes little. `state.pts` is ignored by the board. |
 | `flags` | `id bigint pk`, `pupil_id`, `kind` (`rate`, `repeat`, `daycap`, `marathon`, `items`, `levels`, `unusual`, `bonus`), `day date`, `n int`, unique (`pupil_id`,`kind`,`day`) | Sanity-check findings for the teacher. One row per pupil, kind and day with a counter, so a cheater cannot fill the table. |
-| `answer_daily` | `pupil_id`, `day`, `item_id`, `tries`, `correct`, `first_try`, `pts` | Roll-up of `answers` older than 90 days (the raw rows are then deleted). Keeps the database inside the free 500 MB. |
+| `answer_daily` | `pupil_id`, `day`, `item_id`, `tries`, `correct`, `first_try`, `pts` | Roll-up of `answers` older than `raw_days` (14 at setup) (the raw rows are then deleted). Keeps the database inside the free 500 MB. |
 
 Views (section 2 explains how they are protected):
 

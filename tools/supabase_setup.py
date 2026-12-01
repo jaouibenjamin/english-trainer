@@ -13,7 +13,7 @@ so):
      else: stop before writing anything.
   1. Auth: sign-ups OFF first (before any table exists), then the rest of A3, A5 to A8 through the Management API.
   2. the API exposes schema public only (A9); pg_graphql off; pg_cron on; no table in the realtime publication.
-  3. supabase db push (0001 to 0009), the catalog seed, the history windows: raw_days = 14, daily_days = 60.
+  3. supabase db push (every migration), the catalog seed, the history windows: raw_days = 14, daily_days = 60.
   4. function secrets: PUPIL_PEPPER (made here with openssl, set once, never shown, never replaced) and
      ALLOWED_ORIGINS.
   5. the five functions (not admin-wrap-legacy); already deployed ones are left alone unless --redeploy.
