@@ -4,10 +4,15 @@
    says what to fix. Loaded by js/teacher_upload.js only when she opens a preview.
 
    The calls (docs/CONTENT_API.md): teacher_level {p_id, p_ver} returns the level (docs/CONTENT_FORMAT.md) or null;
-   teacher_level_confirm {p_id, p_ver} confirms it; teacher_level_fix {p_id, p_ver, p_note} sends her note (proposed to
-   the backend engineer; when the server does not have it yet, the button is not offered). Everything from the level is
+   teacher_level_confirm {p_id, p_ver} confirms it; teacher_level_fix {p_id, p_ver, p_note} sends her note and the request
+   goes back to 'new' for a new version (a server without it yet answers 404: she is told to write to the owner). Both
+   answer e:'state' when this is not the newest version or the request moved on: the list is refreshed then. Everything from the level is
    text: textContent only, never markup. */
 const NOTE=500;
+const STALE='השלב הזה כבר עודכן או שאינו מחכה לבדיקה. הנה הרשימה המעודכנת.';
+/* her note as the server takes it (docs/CONTENT_API.md): plain text, no control, direction or zero-width characters,
+   no double spaces, trimmed */
+export const clean=t=>String(t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,' ').replace(/\s+/g,' ').trim().slice(0,NOTE);
 const ERR={forbidden:'אין לך הרשאה לשלב הזה.',state:'השלב כבר לא מחכה לבדיקה (אולי כבר אושר או עודכן). רעננו את הרשימה.',
  input:'משהו לא תקין בבקשה. נסו שוב.',net:'אין חיבור לאינטרנט. נסו שוב.',server:'משהו השתבש. נסו שוב.'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -59,17 +64,19 @@ export function open(c,q,x){
    yes.disabled=fix.disabled=true;
    const w=await auth.write('/rest/v1/rpc/teacher_level_confirm',{p_id:lv.id,p_ver:lv.ver});if(e!==x.epoch()||!w)return;
    if(w.status===200&&w.j&&w.j.ok===true)return x.done('תודה! אישרת את המילים. מנהל המערכת יפתח את השלב לכיתה.');
+   if(w.status===200&&w.j&&w.j.e==='state')return x.done(STALE);
    yes.disabled=fix.disabled=false;armed=false;yes.textContent='המילים שלי נכונות';said.textContent=fail(w)});
   fix.addEventListener('click',()=>{fix.hidden=true;
    const f=el('div','fld'),lb=el('label',null,'מה לתקן? (למשל: "classroom" צריך להיות "כיתת לימוד")'),ta=el('textarea');
    ta.id='pv-fix-'+lv.id;lb.htmlFor=ta.id;ta.maxLength=NOTE;ta.rows=3;
    const go=el('button',null,'שליחת התיקון');go.type='button';go.disabled=true;
-   ta.addEventListener('input',()=>{go.disabled=!ta.value.trim()});
+   ta.addEventListener('input',()=>{go.disabled=!clean(ta.value)});
    f.append(lb,ta,go);row.after(f);ta.focus();
-   go.addEventListener('click',async()=>{const note=ta.value.trim().slice(0,NOTE);if(!note)return;go.disabled=yes.disabled=true;
+   go.addEventListener('click',async()=>{const note=clean(ta.value);if(!note)return;go.disabled=yes.disabled=true;
     const w=await auth.write('/rest/v1/rpc/teacher_level_fix',{p_id:lv.id,p_ver:lv.ver,p_note:note});if(e!==x.epoch()||!w)return;
     if(w.status===200&&w.j&&w.j.ok===true)return x.done('קיבלנו את התיקון. נעדכן כאן כשהשלב המתוקן יהיה מוכן לבדיקה.');
     if(w.status===404){f.remove();said.textContent='אי אפשר לשלוח תיקון מכאן עדיין. כתבו למנהל המערכת מה לתקן.';yes.disabled=false;return}
+    if(w.status===200&&w.j&&w.j.e==='state')return x.done(STALE);
     go.disabled=yes.disabled=false;said.textContent=fail(w)})});
  })();
  return box}

@@ -42,7 +42,7 @@ def standin(log, st):
     reqs = st.setdefault('reqs', [dict(id='r-old', created_at='2026-11-29T08:00:00Z', scope_label=EVIL, subject='en', week='2026-11-29', pages=EVIL, files=2,
                                        status='check', message='<b>הכול</b> מוכן', can_cancel=False),
                                   dict(id='r-chk', created_at='2026-11-30T09:00:00Z', scope_label='ה׳1', subject='en', week='2026-11-29', pages='p. 7', files=1,
-                                       status='check', message=None, can_cancel=False, level=dict(id='lvl_test_words', ver=2))])
+                                       status='check', message=None, can_cancel=False, level=dict(id='lvl_test_words', ver=2, confirmed=False))])
 
     async def route(r):
         req = r.request; u = urllib.parse.urlparse(req.url)
@@ -81,8 +81,11 @@ def standin(log, st):
                 return await r.fulfill(status=200, headers=CORS, json=st.get('level', LEVEL) if body == {'p_id': 'lvl_test_words', 'p_ver': 2} else None)
             if u.path.endswith('teacher_level_fix') and st.get('no_fix'):
                 return await r.fulfill(status=404, headers=CORS, json={'code': 'PGRST202', 'message': 'not found'})
+            if st.get('stale'):                                   # a newer version came, or the request moved on
+                return await r.fulfill(status=200, headers=CORS, json=dict(ok=False, e='state'))
             q = next((x for x in reqs if x['id'] == 'r-chk'), None)
-            if q: q.update(status='building' if u.path.endswith('fix') else 'check', message='אישרת את המילים' if u.path.endswith('confirm') else None)
+            if q and u.path.endswith('fix'): q.update(status='new', level=None)                  # back to 'new' (docs/CONTENT_API.md)
+            if q and u.path.endswith('confirm'): q['level'] = dict(q['level'], confirmed=True)  # stays at check, confirmed
             return await r.fulfill(status=200, headers=CORS, json=dict(ok=True))
         if u.path == '/rest/v1/rpc/my_scopes':
             return await r.fulfill(status=200, headers=CORS, json=st.get('scopes', SCOPES))
@@ -271,21 +274,32 @@ async def run(b, w, h, tag):
         await pg.locator('#req .pv').scroll_into_view_if_needed(); await pg.screenshot(path=os.path.join(P.SHOTS, f'teacher-preview-{tag}.png'))
     # a fix: her note, sent with the level's id and version
     await pg.locator('#req .pv button', has_text='יש מה לתקן').click()
-    await pg.fill('#req .pv textarea', 'teacher = מורה, בלי הדגשה')
+    await pg.fill('#req .pv textarea', '  teacher =  מורה,\u200b בלי\tהדגשה ')
     await pg.locator('#req .pv button', has_text='שליחת התיקון').click()
     await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('קיבלנו את התיקון'))", timeout=5000)
-    check(f'[{tag}] preview: "יש מה לתקן" sends her note with the level\'s id and version', st['pv'][-1] == ('teacher_level_fix', {'p_id': 'lvl_test_words', 'p_ver': 2, 'p_note': 'teacher = מורה, בלי הדגשה'}), st['pv'][-1])
+    check(f'[{tag}] preview: "יש מה לתקן" sends her note (trimmed, single spaces, no invisible characters) with the level\'s id and version', st['pv'][-1] == ('teacher_level_fix', {'p_id': 'lvl_test_words', 'p_ver': 2, 'p_note': 'teacher = מורה, בלי הדגשה'}), st['pv'][-1])
     # back at 'check' (a new version would be; the stand-in keeps the same): confirm asks twice
-    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check')
+    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check', level=dict(id='lvl_test_words', ver=2, confirmed=False))
     await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
     await pg.locator('#req .rq button', has_text='לבדוק את השלב').click(); await pg.wait_for_selector('#req .pv table')
     n = len(st['pv'])
     await pg.locator('#req .pv button', has_text='המילים שלי נכונות').click(); once = len(st['pv']) - n
     await pg.locator('#req .pv button', has_text='לאשר?').click()
     await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('אישרת את המילים'))", timeout=5000)
-    check(f'[{tag}] preview: "המילים שלי נכונות" asks first (one tap sends nothing), then confirms that level and version', once == 0 and st['pv'][-1] == ('teacher_level_confirm', {'p_id': 'lvl_test_words', 'p_ver': 2}), [once, st['pv'][-1]])
+    await pg.wait_for_timeout(300)
+    ok_row = await pg.evaluate("[...document.querySelectorAll('#req .rq')].filter(c=>c.textContent.includes('p. 7')).map(c=>[!!c.querySelector('.rqok'),[...c.querySelectorAll('button')].some(b=>b.textContent==='לבדוק את השלב')])")
+    check(f'[{tag}] preview: "המילים שלי נכונות" asks first (one tap sends nothing), then confirms that level and version; the request then says it waits for release, no preview button',
+          once == 0 and st['pv'][-1] == ('teacher_level_confirm', {'p_id': 'lvl_test_words', 'p_ver': 2}) and ok_row == [[True, False]], [once, st['pv'][-1], ok_row])
+    # a page left open on an older version: 'state' refreshes the list
+    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(level=dict(id='lvl_test_words', ver=2, confirmed=False)); st['stale'] = True
+    await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
+    await pg.locator('#req .rq button', has_text='לבדוק את השלב').click(); await pg.wait_for_selector('#req .pv table')
+    await pg.locator('#req .pv button', has_text='המילים שלי נכונות').click(); await pg.locator('#req .pv button', has_text='לאשר?').click()
+    await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('הרשימה המעודכנת'))", timeout=5000)
+    check(f'[{tag}] preview: an older version (the server says state): she is told, and the list is refreshed', await pg.locator('#req .pv').count() == 0)
+    st.pop('stale')
     # a server without the fix call yet: she is told to write to the owner; a level that is not ready; a wrong level
-    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check'); st['no_fix'] = True
+    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check', level=dict(id='lvl_test_words', ver=2, confirmed=False)); st['no_fix'] = True
     await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
     await pg.locator('#req .rq button', has_text='לבדוק את השלב').click(); await pg.wait_for_selector('#req .pv table')
     await pg.locator('#req .pv button', has_text='יש מה לתקן').click(); await pg.fill('#req .pv textarea', 'x')

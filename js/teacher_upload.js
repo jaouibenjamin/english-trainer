@@ -124,7 +124,9 @@ export function mount(o){
   if(q.message)c.append(el('p','rqm',txt(q.message)));
   /* status 'check': the level built from it is ready for her to read and confirm (js/teacher_preview.js, loaded now) */
   const lv=q.level;
-  if(q.status==='check'&&lv&&typeof lv.id==='string'&&/^lvl_[a-z0-9_]{3,30}$/.test(lv.id)&&Number.isInteger(lv.ver)&&lv.ver>0){
+  /* level {id, ver, confirmed} (docs/CONTENT_API.md): confirmed, it waits for the owner to release it; not yet, she can check it */
+  if(q.status==='check'&&(!lv||lv.confirmed===true))c.append(el('p','rqok','אישרת את המילים. השלב ייפתח לכיתה כשמנהל המערכת ישחרר אותו.'));
+  else if(q.status==='check'&&lv&&typeof lv.id==='string'&&/^lvl_[a-z0-9_]{3,30}$/.test(lv.id)&&Number.isInteger(lv.ver)&&lv.ver>0){
    const b=el('button','small','לבדוק את השלב');b.type='button';let box=null;
    b.addEventListener('click',()=>{if(box&&box.isConnected){box.remove();box=null;b.textContent='לבדוק את השלב';return}
     const g=epoch;b.disabled=true;import('./teacher_preview.js').then(m=>{if(g!==epoch)return;b.disabled=false;b.textContent='לסגור את הבדיקה';
