@@ -294,6 +294,26 @@ try:
     holder.stdin.write('rollback;\n'); holder.stdin.close(); holder.wait(timeout=10)
     eq('and once the row is free it goes in', json.loads(one(f"select private.level_add($b${body}$b$::jsonb, '{lk}')::text")).get('ok'), True)
 
+    # ---- and the other way round: a version being added while she fixes or confirms the one before (review of #254, S1)
+    import threading as _th
+    for what in ('fix', 'confirm'):
+        rq = request(c5, status='seen')
+        lid = 'lvl_race_' + what
+        assert tool(['add', level_file(f'{lid}.v1.json', id=lid), '--request', rq, '--apply'], E).returncode == 0
+        with open(level_file(f'{lid}.v2.json', id=lid, ver=2), encoding='utf-8') as f:
+            body2 = f.read()
+        holder = subprocess.Popen([os.path.join(db.bin, 'psql'), '-X', '-q', '-h', db.sock, '-p', str(db.port), '-U', 'postgres', '-d', pg.DB],
+                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+        holder.stdin.write(f"begin; select private.level_add($b${body2}$b$::jsonb, '{rq}');\n"); holder.stdin.flush()
+        _t.sleep(1.0)
+        got = {}
+        call = (lambda: db.rpc(('authenticated', teacher), 'teacher_level_fix', dict(p_id=lid, p_ver=1, p_note='word 3'))) if what == 'fix' else \
+               (lambda: db.rpc(('authenticated', teacher), 'teacher_level_confirm', dict(p_id=lid, p_ver=1)))
+        th = _th.Thread(target=lambda: got.update(r=call())); th.start(); _t.sleep(1.0)
+        holder.stdin.write('commit;\n'); holder.stdin.close(); holder.wait(timeout=10); th.join(timeout=15)
+        eq(f'her {what} of v1 that waited while v2 was being added: refused once v2 is in (state), never against the old version',
+           (got.get('r') or [None])[0], {'ok': False, 'e': 'state'})
+
     # ------------------------------------------------------------------ the password is never printed
     pw = 'made-up-password-' + 'q7'
     r = tool(['list'], {'WI_DATABASE_URL': f'postgresql://nosuchrole:{pw}@/{pg.DB}?host={db.sock}&port={db.port}'})

@@ -3,14 +3,19 @@
 --   1. app.plain_text (her fix note, a decline's reason) also refuses the invisible filler letters (Hangul fillers,
 --      the Khmer inherent vowels, the Braille blank) and an address written without its scheme (the second review of
 --      #247, N2). They were shown only with textContent: this was look-alike text, never markup.
---   2. level_add locks the request row before it checks its status, as teacher_level_fix and teacher_level_confirm do,
---      so a version added while the teacher asks for a fix can no longer cross her fix (N5).
+--   2. level_add locks the request row before it checks its status, so a version added while the teacher asks for a
+--      fix can no longer cross her fix (N5); and teacher_level_fix and teacher_level_confirm read what they check in a
+--      statement after their lock, so a version added while they waited is seen (the review of #254, S1: in the
+--      same statement as the lock, the newest version came from the snapshot taken before the wait). request_set locks
+--      the row before it reads the status, as the others do.
+--   3. The address check also reads the text in its compatibility form (NFKC), so a fullwidth dot or a division
+--      slash does not get an address past it.
 
 create or replace function app.plain_text(p text, p_max int) returns boolean language sql immutable set search_path = '' as $$
   select p is not null and char_length(p) between 1 and p_max and app.text_problem(p) is null
      and p !~ '[\x01-\x1f\x7f-\x9f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff\ufff9-\ufffb\U000e0000-\U000e01ef\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0]'
      -- and no address without its scheme either ("x.com/abc"): a name with a dot and a letter-only ending, then a slash
-     and p !~* '[a-z0-9-]+\.[a-z]{2,}/' $$;
+     and normalize(p, NFKC) !~* '[a-z0-9-]+\.[a-z]{2,}/' $$;
 
 create or replace function private.level_add(p_body jsonb, p_request uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -38,7 +43,76 @@ begin
   return jsonb_build_object('ok', true, 'id', v_id, 'ver', v_ver);
 end $$;
 
+create or replace function public.teacher_level_fix(p_id text, p_ver int, p_note text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_req uuid; v_status text; v_confirmed timestamptz; v_newest int;
+begin
+  -- 1. the request row locked, in a statement of its own
+  select r.id into v_req
+    from private.content_level_versions v join private.content_levels l on l.id = v.level_id
+    join private.content_requests r on r.id = l.request_id
+   where v.level_id = p_id and v.ver = p_ver and app.teaches(r.class_id)
+   for update of r;
+  if v_req is null then return jsonb_build_object('ok', false, 'e', 'forbidden'); end if;
+  if not app.plain_text(p_note, 500) then return jsonb_build_object('ok', false, 'e', 'input'); end if;
+  -- 2. then what to check, in a new statement: it sees what a level_add that held the row has committed (a check in
+  --    the same statement as the lock reads the other tables as they were before the wait; docs/LESSONS.md 25)
+  select r.status, (select v.confirmed_at from private.content_level_versions v where v.level_id = p_id and v.ver = p_ver),
+         (select max(w.ver) from private.content_level_versions w where w.level_id = p_id)
+    into v_status, v_confirmed, v_newest from private.content_requests r where r.id = v_req;
+  if v_status <> 'check' or v_confirmed is not null or p_ver <> v_newest then
+    return jsonb_build_object('ok', false, 'e', 'state'); end if;
+  perform private.request_event(v_req, 'new', auth.uid(), null);
+  insert into private.content_request_events (request_id, by, status, message) values (v_req, auth.uid(), 'fix', p_note);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.teacher_level_confirm(p_id text, p_ver int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_req uuid; v_status text; v_newest int;
+begin
+  -- 1. the request row locked, in a statement of its own (as teacher_level_fix)
+  select r.id into v_req
+    from private.content_level_versions v join private.content_levels l on l.id = v.level_id
+    join private.content_requests r on r.id = l.request_id
+   where v.level_id = p_id and v.ver = p_ver and app.teaches(r.class_id)
+   for update of r;
+  if v_req is null then return jsonb_build_object('ok', false, 'e', 'forbidden'); end if;
+  -- 2. then its status and the newest version, in a new statement (docs/LESSONS.md 25)
+  select r.status, (select max(w.ver) from private.content_level_versions w where w.level_id = p_id)
+    into v_status, v_newest from private.content_requests r where r.id = v_req;
+  -- only the newest version, and only while it is hers to check (0020)
+  if v_status not in ('check', 'released', 'withdrawn') or p_ver <> v_newest then
+    return jsonb_build_object('ok', false, 'e', 'state'); end if;
+  update private.content_level_versions set confirmed_by = auth.uid(), confirmed_at = now()
+   where level_id = p_id and ver = p_ver and confirmed_at is null;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function private.request_set(p_id uuid, p_status text, p_message text, p_by uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_status not in ('new', 'declined') then return jsonb_build_object('ok', false, 'e', 'input'); end if;
+  -- the reason is shown to the teacher (with textContent): plain text, no control, direction or zero-width characters
+  if p_message is not null and not app.plain_text(p_message, 300) then
+    return jsonb_build_object('ok', false, 'e', 'input'); end if;
+  -- the row locked first, then its status read: a renew racing her cancel cannot reopen a cancelled request
+  perform 1 from private.content_requests where id = p_id for update;
+  if not exists (select 1 from private.content_requests where id = p_id and status in ('new', 'seen', 'building', 'check')) then
+    return jsonb_build_object('ok', false, 'e', 'state'); end if;
+  perform private.request_event(p_id, p_status, p_by, p_message);
+  if p_status = 'declined' then
+    update private.content_requests set purge_due = true where id = p_id and purged_at is null;
+    insert into private.content_sweep (prefix, request_id)
+    select pre || p_id || '/', p_id from unnest(array['incoming/', 'checked/']) pre
+    on conflict (prefix) do nothing;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 revoke all on all functions in schema private from public, anon, authenticated;
 grant execute on all functions in schema private to service_role;
 revoke all on function app.plain_text(text, int) from public, anon, authenticated;
 grant execute on function app.plain_text(text, int) to service_role;
+revoke all on function public.teacher_level_fix(text, int, text), public.teacher_level_confirm(text, int) from public, anon;
+grant execute on function public.teacher_level_fix(text, int, text), public.teacher_level_confirm(text, int) to authenticated;

@@ -281,7 +281,10 @@ async def run(b, w, h, tag):
     await pg.locator('#req .pv button', has_text='שליחת התיקון').click(); await pg.wait_for_timeout(300)
     check(f'[{tag}] preview: a web address in her note: she is told (no addresses), nothing is sent', len(st['pv']) == n_pv and 'כתובות אתרים' in await pg.inner_text('#req .pv .said'))
     # an iPhone emoji (U+FE0F), a zero-width joiner, a soft hyphen, a tab, spaces: cleaned as the server's app.plain_text takes it
-    await pg.fill('#req .pv textarea', '  teacher =  מורה ❤\ufe0f,\u200d בלי\tהד\u00adגשה ')
+    await pg.fill('#req .pv textarea', 'ראו example.org/x'); n_pv = len(st['pv'])
+    await pg.locator('#req .pv button', has_text='שליחת התיקון').click(); await pg.wait_for_timeout(300)
+    check(f'[{tag}] preview: an address without its scheme: she is told too, nothing is sent (as app.plain_text, 0022)', len(st['pv']) == n_pv and 'כתובות אתרים' in await pg.inner_text('#req .pv .said'))
+    await pg.fill('#req .pv textarea', '  teacher =  מורה ❤\ufe0f,\u200d בלי\tהד\u00adג\u3164\u034fשה ')
     await pg.locator('#req .pv button', has_text='שליחת התיקון').click()
     await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('קיבלנו את התיקון'))", timeout=5000)
     check(f'[{tag}] preview: "יש מה לתקן" sends her note (trimmed, single spaces, no invisible characters) with the level\'s id and version', st['pv'][-1] == ('teacher_level_fix', {'p_id': 'lvl_test_words', 'p_ver': 2, 'p_note': 'teacher = מורה ❤, בלי הדגשה'}), st['pv'][-1])
