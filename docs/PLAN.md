@@ -48,6 +48,15 @@ names a phase or an item of it.
 More classes and subjects as data, not code; a content engine from the teacher's material, with her review; an exam
 calendar per class; a game contract in a sandboxed iframe. Details in the archive, Phase 5.
 
+**Parked: a jump lost on the Beach Run's first frame** (found 2026-12-01 in #262; no code until the lead schedules it,
+because it changes the live class's game). `begin()` and `setPause(false)` set `last=0` in `js/run.js`, so the first
+frame after Start, "run again" or Resume has dt 0. A jump pressed before that frame sets `vy`, but `y` stays 0 and the
+physics step resets `vy` to 0, so the jump is lost. Lane keys are not affected. A pupil would see one ignored jump
+in the first ~16 ms, which is harmless but real. The fix would be one line: skip the physics step while dt is 0, or keep
+`vy` when `y` is 0 and dt is 0. It needs the flag-off A/B (`tests/flagoff_ab.py`) and `tests/run.py` green, and a
+check pressing Space in the same task as the Start click. Until then, `tests/run.py` waits for `G.dist > 0`
+before pressing keys.
+
 ## Done means
 
 Tests green on phone and laptop sizes, screenshots looked at, the security review passed where the change level
