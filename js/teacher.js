@@ -28,7 +28,7 @@ try{const q=new URLSearchParams(location.search).get('tsb');if(q==='1')localStor
 let ins=false;
 try{const q=new URLSearchParams(location.search).get('ins');if(q==='1')localStorage.setItem('wi_ins','1');else if(q==='0')localStorage.removeItem('wi_ins');ins=localStorage.getItem('wi_ins')==='1'}catch(e){}
 const INS={more:'כדאי לחזק',fine:'בדרך הנכונה',unknown:'עוד אין מספיק תרגול כדי לדעת',stronger:'מתחזק/ת',lesson:'כדאי לחזור על זה בכיתה',
- none:'עוד אין תרגול באנגלית בתקופה הזאת.',nomore:'אין כרגע מי שכדאי לחזק בנושא הזה.',err:'לא הצלחנו לטעון. נסו שוב.',pupils:'לפי תלמיד/ה',stronger_list:'מתחזקים:'};
+ none:'עוד אין תרגול באנגלית בתקופה הזאת.',nonemath:'עוד אין תרגול בשברים בתקופה הזאת.',slip:'הטעות הנפוצה:',nomore:'אין כרגע מי שכדאי לחזק בנושא הזה.',err:'לא הצלחנו לטעון. נסו שוב.',pupils:'לפי תלמיד/ה',stronger_list:'מתחזקים:'};
 /* a request for a new level and her requests (js/teacher_upload.js), behind a second switch on top of ?tsb=1: ?tup=1 gives
    it to this device, ?tup=0 takes it away. Without it the page is as before: the module is never fetched. */
 let tup=false;
@@ -48,7 +48,7 @@ function requests(){if(!tsb||!tup||!auth||!auth.signedIn()||REQ)return;const g=e
 const STATUS=r=>[r.locked_today>0?`ננעל היום ${r.locked_today} פעמים`:'',r.code_status==='waiting'?'מחכה לקוד חדש':'',r.recovery_status==='closed'?'השחזור סגור':r.recovery_status==='locked'?'השחזור נעול לזמן קצר':'',r.flags_week>0?'לבדיקה':''].filter(Boolean).join(' · ');
 const num=x=>Number.isFinite(+x)?String(Math.round(+x)):'0';
 const txt=x=>x==null?'':String(x);                          // a missing name is empty, never "null"
-function clearScreen(){const sc=$('#screen');if(!sc)return;sc.hidden=true;insLoading++;$('#ins-body').replaceChildren();$('#ins-load').textContent='';$('#ins').dataset.busy='';$('#ins').hidden=true;sc.classList.remove('show-ins');$('#tab-class').setAttribute('aria-pressed','true');$('#tab-ins').setAttribute('aria-pressed','false');$('main').classList.remove('wide');$('#class tbody').replaceChildren();$('#hard').replaceChildren();$('#roster').replaceChildren();$('#removed').replaceChildren();$('#health').hidden=true;$('#health').textContent='';$('#quota').textContent='';$('#load').textContent='';$('#act').textContent=''}
+function clearScreen(){const sc=$('#screen');if(!sc)return;sc.hidden=true;insLoading++;$('#ins-body').replaceChildren();$('#ins-load').textContent='';$('#ins').dataset.busy='';$('#ins').hidden=true;sc.classList.remove('show-ins');$('#tab-class').setAttribute('aria-pressed','true');$('#tab-ins').setAttribute('aria-pressed','false');insSub='en';for(const x of document.querySelectorAll('#ins .subj button'))x.setAttribute('aria-pressed',String(x.dataset.subject==='en'));$('main').classList.remove('wide');$('#class tbody').replaceChildren();$('#hard').replaceChildren();$('#roster').replaceChildren();$('#removed').replaceChildren();$('#health').hidden=true;$('#health').textContent='';$('#quota').textContent='';$('#load').textContent='';$('#act').textContent=''}
 function cell(tr,text,cls){const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td);return td}
 function btn(text,onClick,cls){const b=document.createElement('button');b.type='button';b.className='small act'+(cls?' '+cls:'');b.textContent=text;b.disabled=busy;b.addEventListener('click',onClick);return b}
 const byName=(a,b)=>txt(a).localeCompare(txt(b),'he');
@@ -109,16 +109,31 @@ async function load(){
  render(v.rows,i.rows,h.rows,c.rows,ro.rows,rm.rows)}
 
 /* ---- מה כדאי לחזק ---- */
-let insLoading=0,insDays=14;
+let insLoading=0,insDays=14,insSub='en';
+/* fractions (migration 0021): the topics are Fraction Bay's islands (their names as in js/mdata.js), the items its 14
+   skills, and `slip` the pupil's most frequent mistake tag of that island. The skill and tag labels are ours, for the
+   teacher's review (docs/TEACHER_REVIEW.md); a key without a label is shown as it is (a skill) or not at all (a tag) */
+const ISL={conv:'אי השלמים',add:'אי החיבור',sub:'אי החיסור'};
+const SKL={'m2i':'מספר מעורב לשבר גדול מהשלם','i2m':'שבר גדול מהשלם למספר מעורב',
+ 'add-ff':'שבר ועוד שבר','add-ff-c':'שבר ועוד שבר, עם מעבר לשלם','add-mf':'מספר מעורב ועוד שבר','add-mf-c':'מספר מעורב ועוד שבר, עם מעבר לשלם',
+ 'add-mm':'מספר מעורב ועוד מספר מעורב','add-mm-c':'מספר מעורב ועוד מספר מעורב, עם מעבר לשלם',
+ 'sub-ff':'שבר פחות שבר','sub-mf':'מספר מעורב פחות שבר','sub-mf-b':'מספר מעורב פחות שבר, עם פריטה','sub-mm':'מספר מעורב פחות מספר מעורב',
+ 'sub-mm-b':'מספר מעורב פחות מספר מעורב, עם פריטה','sub-wm':'שלם פחות מספר מעורב'};
+const SLIP={'add-dens':'מחברים גם את המכנים','carry-lost':'שוכחים להוסיף את השלם שיצא מהחלקים','w-count':'טעות בספירת השלמים','n-count':'טעות בחישוב המונים',
+ 'borrow-abs':'מחסרים את הקטן מהגדול במקום לפרוט שלם','borrow-keep-w':'פורטים שלם ולא מורידים אותו מהשלמים','den-change':'משנים את המכנה',
+ 'm2i-no-mult':'לא כופלים את השלמים במכנה','m2i-sub':'מורידים את החלקים במקום להוסיף אותם','m2i-mult-n':'כופלים את השלמים במונה במקום במכנה',
+ 'w-off':'טעות במספר השלמים','i2m-too-many-w':'לוקחים שלם אחד יותר מדי','i2m-too-few-w':'לוקחים שלם אחד פחות מדי',
+ 'i2m-rem-flip':'השארית יוצאת הפוכה (המכנה פחות השארית)','i2m-swap':'מתבלבלים בין השלמים לשארית','i2m-rem-off':'טעות בשארית'};
+const slipOf=r=>typeof r.slip==='string'&&Object.prototype.hasOwnProperty.call(SLIP,r.slip)?SLIP[r.slip]:'';
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const topicName=s=>{const m=/^part-([0-9]{1,2})$/.exec(txt(s));return m?`חלק ${m[1]}`:txt(s)};
+const topicName=s=>{if(insSub==='math')return Object.prototype.hasOwnProperty.call(ISL,txt(s))?ISL[txt(s)]:txt(s);const m=/^part-([0-9]{1,2})$/.exec(txt(s));return m?`חלק ${m[1]}`:txt(s)};
 const statusOf=r=>r.status==='more'||r.status==='fine'?r.status:'unknown';
 const wordsOf=r=>Array.isArray(r.items)?r.items.filter(x=>typeof x==='string').slice(0,4):[];
 function groupBy(rows,key){const m=new Map();for(const r of rows){const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return m}
-function words(list){const s=el('span','en');s.dir='ltr';s.textContent=list.join(', ');return s}
+function words(list){if(insSub==='math')return el('span','sk',list.map(k=>Object.prototype.hasOwnProperty.call(SKL,k)?SKL[k]:k).join(' · '));const s=el('span','en');s.dir='ltr';s.textContent=list.join(', ');return s}
 function renderIns(rows,classes){
  const box=$('#ins-body');box.replaceChildren();
- if(!rows.length){box.append(el('p','note',INS.none));return}
+ if(!rows.length){box.append(el('p','note',insSub==='math'?INS.nonemath:INS.none));return}
  const cname=new Map(classes.map(c=>[String(c.id),txt(c.name)])),byClass=groupBy(rows,r=>String(r.class_id));
  for(const[cid,cr]of[...byClass].sort((a,b)=>byName(cname.get(a[0]),cname.get(b[0])))){
   const sec=el('section','ins-cls');if(byClass.size>1)sec.append(el('h3',null,`הכיתה ${cname.get(cid)||''}`));
@@ -132,7 +147,7 @@ function renderIns(rows,classes){
    if(t.lesson)sum.append(el('span','lesson',INS.lesson));
    d.append(sum);
    if(t.more.length){const ul=el('ul','ins-pupils');for(const r of t.more){const li=el('li');li.append(el('b',null,txt(r.display_name)));
-     const w=wordsOf(r);if(w.length)li.append(document.createTextNode(' · '),words(w));if(r.stronger===true)li.append(el('span','up',INS.stronger));ul.append(li)}d.append(ul)}
+     const w=wordsOf(r);if(w.length)li.append(document.createTextNode(' · '),words(w));const sl=slipOf(r);if(sl)li.append(el('span','slip',`${INS.slip} ${sl}`));if(r.stronger===true)li.append(el('span','up',INS.stronger));ul.append(li)}d.append(ul)}
    else d.append(el('p','note',INS.nomore));
    const up=t.rs.filter(r=>statusOf(r)!=='more'&&r.stronger===true).map(r=>txt(r.display_name)).sort(byName);
    if(up.length)d.append(el('p','note',`${INS.stronger_list} ${up.join(', ')}`));
@@ -143,7 +158,7 @@ function renderIns(rows,classes){
    const li=el('li');li.append(el('b',null,txt(pr[0].display_name)));const tl=el('ul');
    for(const r of pr.slice().sort((a,b)=>txt(a.skill).localeCompare(txt(b.skill),'en'))){
     const st=statusOf(r),n=Math.round(+r.n)||0,rt=document.createElement('li');
-    rt.textContent=`${topicName(r.skill)}: ${INS[st]}`+(n>0?` (${num(r.right_first)} מתוך ${num(n)} נכונות בניסיון הראשון)`:'');
+    rt.textContent=`${topicName(r.skill)}: ${INS[st]}`+(n>0?` (${num(r.right_first)} מתוך ${num(n)} נכונות בניסיון הראשון)`:'')+(slipOf(r)?` · ${INS.slip} ${slipOf(r)}`:'');
     if(r.stronger===true)rt.append(el('span','up',INS.stronger));
     tl.append(rt)}
    li.append(tl);pl.append(li)}
@@ -151,7 +166,7 @@ function renderIns(rows,classes){
 async function loadIns(){
  if(!ins||!auth||!auth.signedIn())return;
  const my=++insLoading;$('#ins').dataset.busy='1';$('#ins-load').textContent='טוען…';
- const[r,c]=await Promise.all([auth.write('/rest/v1/rpc/teacher_insights',{p_subject:'en',p_days:insDays}),auth.read('/rest/v1/classes?select=id,name')]);
+ const[r,c]=await Promise.all([auth.write('/rest/v1/rpc/teacher_insights',{p_subject:insSub,p_days:insDays}),auth.read('/rest/v1/classes?select=id,name')]);
  if(my!==insLoading||!auth.signedIn()||!r||!c)return;     // signed out, left or another load since: nothing of it is shown
  $('#ins').dataset.busy='';
  if(r.status!==200||!Array.isArray(r.j)||c.error){$('#ins-load').textContent=INS.err;$('#ins-body').replaceChildren();return}
@@ -268,6 +283,7 @@ else{
  $('#out').addEventListener('click',()=>{auth.signOut('out')});
  $('#reload').addEventListener('click',()=>{load();if(!$('#ins').hidden)loadIns()});
  if(ins){$('#tabs').hidden=false;$('#tab-class').addEventListener('click',()=>showTab('class'));$('#tab-ins').addEventListener('click',()=>showTab('ins'));
+  for(const b of document.querySelectorAll('#ins .subj button'))b.addEventListener('click',()=>{insSub=b.dataset.subject==='math'?'math':'en';for(const x of document.querySelectorAll('#ins .subj button'))x.setAttribute('aria-pressed',String(x===b));loadIns()});
   for(const b of document.querySelectorAll('#ins .days button'))b.addEventListener('click',()=>{insDays=+b.dataset.days;for(const x of document.querySelectorAll('#ins .days button'))x.setAttribute('aria-pressed',String(x===b));loadIns()})}
  $('#ask-yes').addEventListener('click',()=>$('#ask').close('yes'));
  $('#ask-no').addEventListener('click',()=>$('#ask').close('no'));

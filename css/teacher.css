@@ -51,9 +51,9 @@ ul.gone li{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 button.danger{background:#7a2b18}
 #ask-type{min-height:44px;width:100%;margin:0 0 16px;padding:6px 12px;border:2px solid var(--line);border-radius:12px;font:inherit}
 /* "מה כדאי לחזק" (?ins=1): calm, no red, no ranking colours. With the tab on, the class's own parts step aside */
-.tabs,.days{display:flex;gap:8px;flex-wrap:wrap}
-.tabs button,.days button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
-.tabs button[aria-pressed=true],.days button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.tabs,.days,.subj{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button,.days button,.subj button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.tabs button[aria-pressed=true],.days button[aria-pressed=true],.subj button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 #screen.show-ins>:not(#tabs):not(#ins):not(#health){display:none}
 #ins{display:flex;flex-direction:column;gap:12px;text-align:start}
 #ins .ins-cls{display:flex;flex-direction:column;gap:8px}
@@ -66,6 +66,8 @@ button.danger{background:#7a2b18}
 #ins .ins-pupils{margin:8px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px}
 #ins .ins-pupils ul{margin:2px 0 6px;padding-inline-start:18px;font-size:15px}
 #ins .en{direction:ltr;unicode-bidi:isolate;font-weight:700}
+#ins .sk{font-weight:700}
+#ins .slip{display:block;font-size:14px}
 /* a request for a new level and her requests (js/teacher_upload.js, behind ?tup=1) */
 .req{display:flex;flex-direction:column;gap:14px;text-align:start;border-top:2px solid var(--line);padding-top:16px}
 .req .rule{font-size:16px}
