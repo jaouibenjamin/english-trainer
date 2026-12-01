@@ -39,6 +39,24 @@ export const HERO={
  'boy-curls':['boy-curls.hf_20261129_111349_fcc6ea86-3b69-4199-ae50-e7a1c3b3c07c.webp','boy-curls-loop.hf_20261129_112256_4a9bef4c-729b-45b5-8bd1-41171345f47c.mp4'],
  fox:['fox.hf_20261129_111348_bed02153-8225-47f7-a35d-ce68728be89d.webp','fox-loop.hf_20261129_111759_8af8256f-ab29-4330-a89c-fb05174ab6db.mp4'],
  cat:['cat.hf_20261129_111347_3a9b3543-653b-4579-b982-61cba265cb34.webp','cat-loop.hf_20261129_115134_e7e83ce8-d334-4530-b8c0-b2b27a237872.mp4']};
+/* the hero by the time of day (docs/HUB_TIME.md, the owner's ask): the device's own clock when the hub opens, nothing
+   sent or kept. 05-15 morning, 16-18 sunset, otherwise night (HERO above). Only the chosen set is fetched */
+export const HERO_TIME={
+ 'girl-braids':{day:['girl-braids-day.hf_20261130_044839_a22a5e07-d916-45b9-9050-e26304d96b59.webp','girl-braids-day-loop.hf_20261130_080116_6be7099b-75d8-42d4-8318-825d69821dec.mp4'],sunset:['girl-braids-sunset.hf_20261130_044838_c2c3b0bf-a087-4068-baa5-049826c28de5.webp','girl-braids-sunset-loop.hf_20261130_080118_e274ec9c-2cf5-4379-a8f6-03c45ea82d73.mp4']},
+ 'boy-cap':{day:['boy-cap-day.hf_20261130_074934_1a25b21a-4bb1-4b78-8435-ec12c095b5c6.webp','boy-cap-day-loop.hf_20261130_080014_7a65440f-a4d7-42a5-a8c4-b657bfc22261.mp4'],sunset:['boy-cap-sunset.hf_20261130_074927_a648e168-4360-445d-8040-0c670a0ea135.webp','boy-cap-sunset-loop.hf_20261130_080039_26faf1ff-e63f-4879-beef-28cb9e05a61e.mp4']},
+ 'girl-ponytail':{day:['girl-ponytail-day.hf_20261130_074928_085b1e61-a07f-487c-a188-a7e7439dc73f.webp','girl-ponytail-day-loop.hf_20261130_080041_4f3c5dca-633b-4591-8dfa-16168b47c12d.mp4'],sunset:['girl-ponytail-sunset.hf_20261130_074935_f55bdff5-9ea5-4e64-892e-448a8cb58c45.webp','girl-ponytail-sunset-loop.hf_20261130_080043_dcc242c2-a9a8-4f24-b45f-bf5c0f405ddc.mp4']},
+ 'girl-curls':{day:['girl-curls-day.hf_20261130_074930_74672794-ecb9-4a89-92d9-9282a5a38285.webp','girl-curls-day-loop.hf_20261130_080045_a96a095f-8610-42c0-8ca6-f5d6f2637121.mp4'],sunset:['girl-curls-sunset.hf_20261130_074933_5c97f62f-c98b-4a2f-b8d1-2e4d28d0e60d.webp','girl-curls-sunset-loop.hf_20261130_080047_1e74f502-9477-4a9c-a08b-7b26a8ba9292.mp4']},
+ 'girl-glasses':{day:['girl-glasses-day.hf_20261130_074932_276948eb-9366-46ea-8ba4-87daa9aa9bb8.webp','girl-glasses-day-loop.hf_20261130_080049_e23393e0-0eca-4969-a3d3-53171a8face9.mp4'],sunset:['girl-glasses-sunset.hf_20261130_074930_4480a638-be0f-4dde-9b77-b3f277856809.webp','girl-glasses-sunset-loop.hf_20261130_080051_566a7b63-ec4e-466e-938c-0e0b726907f1.mp4']},
+ 'boy-blond':{day:['boy-blond-day.hf_20261130_074931_dd19a7ea-3bc9-48cd-ae02-e0694b825392.webp','boy-blond-day-loop.hf_20261130_080053_d88855f9-bfbb-448c-b996-1b8e70096e6c.mp4'],sunset:['boy-blond-sunset.hf_20261130_074928_2a3791ca-7c1e-4cc2-a4fd-478290042776.webp','boy-blond-sunset-loop.hf_20261130_080054_f5362448-b6ad-4414-832d-a9f85be46f54.mp4']},
+ 'boy-scarf':{day:['boy-scarf-day.hf_20261130_074932_c5a82b31-c89b-4aea-ae77-03a4acd9e1a0.webp','boy-scarf-day-loop.hf_20261130_080056_f4110ce8-98f3-4088-8e6c-812dc0c3583e.mp4'],sunset:['boy-scarf-sunset.hf_20261130_074926_8464e706-c89a-4638-b661-fabb9ee47908.webp','boy-scarf-sunset-loop.hf_20261130_080057_a1ce0329-0dec-4401-b563-9ccdff23c608.mp4']},
+ 'boy-curls':{day:['boy-curls-day.hf_20261130_074938_6a0313fb-2c2f-4bc3-b44e-8fff526069ff.webp','boy-curls-day-loop.hf_20261130_080059_21f5ac5b-cd9a-486f-816e-23c531de7b2d.mp4'],sunset:['boy-curls-sunset.hf_20261130_074939_84e2a25a-97bf-4ef3-a4bb-5c68b7728b4a.webp','boy-curls-sunset-loop.hf_20261130_080101_bbadc00d-ee50-4fa8-93cd-6402d6e6a42e.mp4']},
+ fox:{day:['fox-day.hf_20261130_074939_691adb5b-2e3d-453e-b550-7d191f1768a0.webp','fox-day-loop.hf_20261130_080103_30bd64b4-3296-491d-b5d6-592f40030f4c.mp4'],sunset:['fox-sunset.hf_20261130_074937_4c46fde2-a599-4f26-8c26-8350b9b554f4.webp','fox-sunset-loop.hf_20261130_080107_4d4a32ac-93a3-408c-80b1-b0d9ae806e12.mp4']},
+ cat:{day:['cat-day.hf_20261130_074937_73fef092-4795-4e21-b2b9-ffcd539cb587.webp','cat-day-loop.hf_20261130_080110_9ac21c7d-ce95-4a9e-986d-c79e5fbc6040.mp4'],sunset:['cat-sunset.hf_20261130_074938_8d50a073-cbb3-4240-8e84-9ca8e5863021.webp','cat-sunset-loop.hf_20261130_080112_dd6903e4-76bb-4405-b87e-a6a3b1ef07c3.mp4']}};
+const NIGHT_LOOP={'girl-braids':'girl-braids-ball-loop.hf_20261130_080114_42c575ee-cda0-4f6c-92a1-a35870c38c13.mp4'};   // her new night loop (the ball juggled up into view)
+export const timeSet=(h=new Date().getHours())=>h>=5&&h<16?'day':h>=16&&h<19?'sunset':'night';
+/* [poster, loop] of a hero for a set */
+const heroArt=(av,set)=>{const n=HERO[av];if(!n)return null;const t=set!=='night'&&HERO_TIME[av]&&HERO_TIME[av][set];return t||[n[0],set==='night'&&NIGHT_LOOP[av]||n[1]]};
+
 
 const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
 const ltr=v=>{const b=el('bdi');b.dir='ltr';b.textContent=String(v);return b};   // a number inside Hebrew text
@@ -146,12 +164,12 @@ export async function draw(view,c){
 /* the backdrop: the hero poster over the whole screen (its loop comes later), else the character's still in a glow,
    else Pitzi; beside a hero, two other characters, faded */
 function hero(fig,info,ghosts){fig.replaceChildren();ghosts.replaceChildren();
- const av=info&&info.av,h=av&&Object.hasOwn(HERO,av)&&HERO[av];
- if(h){fig.className='hub__fig hub__fig--hero';fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];
+ const av=info&&info.av,set=timeSet(),h=av&&Object.hasOwn(HERO,av)&&heroArt(av,set);
+ if(h){fig.className='hub__fig hub__fig--hero';fig.dataset.time=set;fig.appendChild(img(H+h[0],'hub__hero','הדמות שלי'));fig.dataset.loop=H+h[1];
   /* the two faded figures are decoration (about 200 KB each): only once the page is idle, and not on data saver or a
      slow connection */
   const add=()=>{if(!ghosts.isConnected||still()==='data'||ghosts.childElementCount)return;
-   GHOSTS.filter(g=>g!==av).slice(0,2).forEach((g,k)=>ghosts.appendChild(img(H+HERO[g][0],'hub__ghost hub__ghost--'+(k?'b':'a'))))};
+   GHOSTS.filter(g=>g!==av).slice(0,2).forEach((g,k)=>ghosts.appendChild(img(H+heroArt(g,set)[0],'hub__ghost hub__ghost--'+(k?'b':'a'))))};
   if(typeof requestIdleCallback==='function')requestIdleCallback(add,{timeout:3000});else setTimeout(add,1200);return}
  /* the 640 px still (assets/al/avhero/, the same name as the 256 px one in assets/al/av/); the small one if it is missing */
  if(av&&info.art){fig.className='hub__fig hub__fig--still';const i=img(info.art.replace('/al/av/','/al/avhero/'),'hub__still','הדמות שלי');

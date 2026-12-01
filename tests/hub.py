@@ -58,8 +58,10 @@ def world(av, en=130):
     return json.dumps({'v': 1, 'p': {'local': {'av': av, 'en': en}}} if av else {'v': 1, 'p': {}})
 
 
-async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI, route=None, wait='.scr.hub .hub__fig img', motion='no-preference', init=''):
+async def page(b, w=390, h=844, av='girl-braids', query='?ds=1&hub=1', cfg=NOAPI, route=None, wait='.scr.hub .hub__fig img', motion='no-preference', init='', hour=21):
     c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=True, reduced_motion=motion)
+    if hour is not None:   # the hub's hero follows the device's hour (docs/HUB_TIME.md): every check runs at a known one, night by default
+        await c.add_init_script("(()=>{const R=Date,t=new R();t.setHours(%d,30,0,0);const off=t-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off)}static now(){return R.now()+off}}window.Date=D})()" % hour)
     if init:
         await c.add_init_script(init)
     hits = []
@@ -97,7 +99,21 @@ def over(a, b, pad=0):
     return a['l'] < b['r'] - pad and b['l'] < a['r'] - pad and a['t'] < b['b'] - pad and b['t'] < a['b'] - pad
 
 
+def time_files():
+    """js/hub.js HERO_TIME: every hero of HERO has a morning and a sunset set, and every file it names is in assets/al/hero"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(root, 'js/hub.js'), encoding='utf-8').read()
+    hero = set(re.findall(r"^ '?([a-z-]+)'?:\[", js.split('export const HERO={', 1)[1].split('};', 1)[0], re.M))
+    tbl = js.split('export const HERO_TIME={', 1)[1].split('};', 1)[0]
+    timed = set(re.findall(r"^ '?([a-z-]+)'?:\{day:", tbl, re.M))
+    names = re.findall(r"'([a-z-]+(?:-day|-sunset|-ball)(?:-loop)?\.hf_[^']+)'", js)
+    missing = [n for n in names if not os.path.exists(os.path.join(root, 'assets/al/hero', n))]
+    check('the hero by the time of day: all ten heroes have a morning and a sunset set', hero == timed and len(hero) == 10, sorted(hero ^ timed))
+    check('the hero by the time of day: every file named is in assets/al/hero (41: 20 posters, 20 loops, the night ball loop)', len(names) == 41 and not missing, (len(names), missing[:2]))
+
+
 async def main():
+    time_files()
     procs = P.start_servers(mock=True)   # the mock Sheet backend, for the hub in the Sheet's class
     try:
         async with async_playwright() as pw:
@@ -271,14 +287,32 @@ async def main():
                   + f'; then, once idle, the faded figures {ghost // 1024} KB (not on data saver or a slow line) and the loop {loop // 1024} KB (not with reduced motion, calm, data saver or a slow line)')
             await c.close()
 
+            # ---- the hero by the time of day (docs/HUB_TIME.md): 05-15 morning, 16-18 sunset, otherwise night; chosen when
+            # the hub opens, on the device's own clock; only the chosen set is fetched; the faded figures follow it
+            for hr, want in ((4, 'night'), (5, 'day'), (9, 'day'), (15, 'day'), (16, 'sunset'), (18, 'sunset'), (19, 'night'), (22, 'night')):
+                c, pg, hits, errs = await page(b, hour=hr)
+                m = await pg.evaluate("(()=>{const f=document.querySelector('.hub__fig');return {set:f.dataset.time||'',poster:(document.querySelector('.hub__hero')||{}).src||'',loop:f.dataset.loop||''}})()")
+                tag = {'day': '-day', 'sunset': '-sunset', 'night': ''}[want]
+                ok_art = f'/hero/girl-braids{tag}.hf_' in m['poster'] and (f'/hero/girl-braids{tag}-loop.hf_' in m['loop'] if want != 'night' else '/hero/girl-braids-ball-loop.hf_' in m['loop'])
+                other = [u for u in hits if '/assets/al/hero/' in u and (('-day' in u) != (want == 'day') or ('-sunset' in u) != (want == 'sunset'))]
+                check(f'{hr:02d}:30 on the device: the {want} set (poster and loop), and no art of another set fetched', m['set'] == want and ok_art and not other, (m, other[:2]))
+                await c.close()
+            c, pg, hits, errs = await page(b, hour=17)
+            for _ in range(40):
+                if await pg.evaluate("document.querySelectorAll('.hub__ghost').length") == 2: break
+                await pg.wait_for_timeout(150)
+            g = await pg.evaluate("[...document.querySelectorAll('.hub__ghost')].map(i=>i.src)")
+            check('17:30: the two faded figures in the same sunset set', len(g) == 2 and all('-sunset.hf_' in x for x in g), g)
+            await c.close()
+
             # ---- the hero's loop: after the poster is drawn and the page idle; muted, inline, looping; paused while hidden
             c, pg, hits, errs = await page(b)
             await pg.wait_for_selector('.hub__loop.on', timeout=15000)
             m = await pg.evaluate("""(()=>{const v=document.querySelector('.hub__loop'),t=performance.getEntriesByType('resource'),
-              p=t.find(e=>/\\/hero\\/girl-braids\\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\\/hero\\/girl-braids-loop\\..*mp4$/.test(e.name));
+              p=t.find(e=>/\\/hero\\/girl-braids\\.[^/]*webp$/.test(e.name)),l=t.find(e=>/\\/hero\\/girl-braids-ball-loop\\..*mp4$/.test(e.name));
               return {src:v.currentSrc,muted:v.muted,inline:v.playsInline,loop:v.loop,playing:!v.paused&&v.currentTime>0,after:!!(p&&l&&l.startTime>=p.responseEnd),poster:!!document.querySelector('.hub__hero')}})()""")
             check('the clip: fetched only after the poster arrived, muted, inline, NOT looping (the owner, 29.11); it plays over the poster (which stays under it)',
-                  '/hero/girl-braids-loop.' in m['src'] and m['muted'] and m['inline'] and not m['loop'] and m['playing'] and m['after'] and m['poster'], m)
+                  '/hero/girl-braids-ball-loop.' in m['src'] and m['muted'] and m['inline'] and not m['loop'] and m['playing'] and m['after'] and m['poster'], m)
             await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
             p1 = await pg.evaluate("document.querySelector('.hub__loop').paused")
             await pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))")
