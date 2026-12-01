@@ -318,6 +318,10 @@ async def play(b, w, h, tag, qs=''):
         check(not (st or {}).get('h'), f'{tag}: without the switch the run writes no history')
     # play again works
     await pg.click('[data-go="run"]'); await pg.wait_for_timeout(800)
+    # the new run's first frame has dt 0 (begin() sets last=0), and a frame with dt 0 cancels a jump started before it
+    # (y stays 0, so vy is reset). On a loaded runner that first frame can come after the key (the Actions run on ab4a38d:
+    # "space jumps" failed at 1366x640 while the lanes passed). So the keys wait until the new run has moved (dist > 0)
+    await pg.wait_for_function('__run.G()&&__run.G().dist>0', timeout=60000)
     check(await pg.evaluate('!__run.G().ended && __run.G().asked===0'), f'{tag}: run again starts fresh')
     # controls
     await pg.evaluate('__run.G().lane=1')
@@ -384,7 +388,7 @@ async def main():
             await b.close()
     finally:
         proc.terminate()
-    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED')
+    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED: ' + '; '.join(fails))
     sys.exit(1 if fails else 0)
 
 asyncio.run(main())
