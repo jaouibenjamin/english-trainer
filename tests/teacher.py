@@ -48,7 +48,9 @@ INS_ROWS = [dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='p
 MATH_ROWS = [dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='add', status='more', n=12, right_first=5, stronger=False, items=['add-mf-c', 'add-mm-c'], lesson=False, slip='carry-lost'),
              dict(class_id=C1, pupil_id=P2, display_name=EVIL, skill='add', status='more', n=9, right_first=3, stronger=True, items=['add-ff'], lesson=False, slip=EVIL),
              dict(class_id=C1, pupil_id=P3, display_name='אלמוני', skill='add', status='fine', n=10, right_first=8, stronger=False, items=[], lesson=False, slip=None),
-             dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='conv', status='unknown', n=3, right_first=1, stronger=False, items=['m2i'], lesson=False, slip='no-such-tag')]
+             dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill='conv', status='unknown', n=3, right_first=1, stronger=False, items=['m2i'], lesson=False, slip='no-such-tag'),
+             # an island and a skill the page has no name for, holding HTML: shown as the server's text, never markup (review of #251, nice-to-have 1)
+             dict(class_id=C1, pupil_id=P1, display_name='פלונית', skill=EVIL, status='more', n=8, right_first=2, stronger=False, items=[EVIL], lesson=False, slip=None)]
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type, prefer', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS'}
 
 
@@ -118,6 +120,8 @@ def standin(log, st):
         if u.path == '/rest/v1/rpc/teacher_insights':
             if st.get('ins_slow'):
                 await asyncio.sleep(st['ins_slow'])
+            if st.get('ins_slow_en') and body.get('p_subject') == 'en':      # English answers after a later fractions one
+                await asyncio.sleep(st['ins_slow_en'])
             if st.get('ins_fail'):
                 return await r.fulfill(status=500, headers=CORS, json={'message': 'boom'})
             return await r.fulfill(status=200, headers=CORS, json=MATH_ROWS if body.get('p_subject') == 'math' else INS_ROWS)
@@ -316,7 +320,11 @@ async def insights(b, w, h, tag):
     check(f'[{tag}] fractions: one call with math and the same window', [x['body'] for x in calls(n)] == [dict(p_subject='math', p_days=7)]
           and await pg.get_attribute('#ins .subj button[data-subject="math"]', 'aria-pressed') == 'true', [x['body'] for x in calls(n)])
     ms = await pg.eval_on_selector_all('#ins details.topic > summary > b', 'e=>e.map(x=>x.textContent)')
-    check(f'[{tag}] fractions: the islands by their game names, most to strengthen first', ms == ['אי החיבור', 'אי השלמים'], ms)
+    check(f'[{tag}] fractions: the islands by their game names, most to strengthen first; an unknown key as its own text', ms == ['אי החיבור', EVIL, 'אי השלמים'], ms)
+    await pg.click('#ins details.topic:nth-of-type(2) > summary')
+    odd = await pg.eval_on_selector_all('#ins details.topic:nth-of-type(2) .ins-pupils > li', 'e=>e.map(x=>x.textContent)')
+    check(f'[{tag}] fractions: an unknown island and skill holding HTML are text, nothing made of them, nothing ran (review of #251)',
+          any(x.startswith('פלונית') and EVIL in x for x in odd) and await pg.locator('#ins img').count() == 0 and await pg.evaluate('window.__pwned') is None, odd)
     await pg.click('#ins details.topic:nth-of-type(1) > summary')
     li = await pg.eval_on_selector_all('#ins details.topic:nth-of-type(1) .ins-pupils > li', 'e=>e.map(x=>x.textContent)')
     check(f'[{tag}] fractions: the skills in words, and the common slip in words', any(x.startswith('פלונית') and 'מספר מעורב ועוד שבר, עם מעבר לשלם · מספר מעורב ועוד מספר מעורב, עם מעבר לשלם' in x
@@ -329,6 +337,16 @@ async def insights(b, w, h, tag):
           any(x.startswith('פלונית') and 'אי החיבור: כדאי לחזק (5 מתוך 12 נכונות בניסיון הראשון) · הטעות הנפוצה: שוכחים' in x and 'no-such-tag' not in x for x in pp), pp)
     await P.shot(pg, f'teacher-insights-math-{tag}')
     await pg.click('#ins .subj button[data-subject="en"]'); await pg.wait_for_function("document.querySelector('#ins').dataset.busy !== '1'")
+    # the subject changed while an English load is still on its way: only the fractions answer is drawn (review of #251, nice-to-have 2)
+    st['ins_slow_en'] = 1.5
+    await pg.click('#ins .days button[data-days="14"]'); await pg.wait_for_function("document.querySelector('#ins').dataset.busy === '1'")
+    await pg.click('#ins .subj button[data-subject="math"]'); await pg.wait_for_timeout(3000)
+    st['ins_slow_en'] = 0
+    late = await pg.eval_on_selector_all('#ins details.topic > summary > b', 'e=>e.map(x=>x.textContent)')
+    check(f'[{tag}] a subject change while an English load is on its way: only the fractions answer is drawn, not busy', late[:1] == ['אי החיבור'] and not any(x.startswith('חלק') for x in late)
+          and await pg.evaluate("document.querySelector('#ins').dataset.busy||''") == '', late)
+    await pg.click('#ins .subj button[data-subject="en"]'); await pg.wait_for_function("document.querySelector('#ins').dataset.busy !== '1'")
+    await pg.click('#ins .days button[data-days="7"]'); await pg.wait_for_function("document.querySelector('#ins').dataset.busy !== '1'")
     st['ins_fail'] = True
     await pg.click('#ins .days button[data-days="28"]'); await pg.wait_for_function("document.querySelector('#ins-load').textContent === 'לא הצלחנו לטעון. נסו שוב.'")
     check(f'[{tag}] a server error: a plain line, nothing old left on the screen', await pg.locator('#ins details').count() == 0)
