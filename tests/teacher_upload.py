@@ -32,12 +32,17 @@ SCOPES = [dict(kind='class', id=C51, label='ה׳1', subjects=['en', 'math']), di
 PDF = b'%PDF-1.4\n%fake but with the right first bytes\n'
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 40
 NOT_PDF = b'hello, I am text\n'
+LEVEL = dict(v=1, id='lvl_test_words', ver=2, kind='words', grade=5, subject='en', week='2026-11-29', title='מילים לבדיקה',
+             items=[dict(id='i1', en='classroom', he='כיתה', ours=False), dict(id='i2', en='teacher', he='<b>מורה</b>', ours=False),
+                    dict(id='i3', en='school', he='בית ספר', sentence='I go to school.', ours=True), dict(id='i4', en='friend', he='חבר', ours=False)])
 
 
 def standin(log, st):
     base = T.standin(log, st)
     reqs = st.setdefault('reqs', [dict(id='r-old', created_at='2026-11-29T08:00:00Z', scope_label=EVIL, subject='en', week='2026-11-29', pages=EVIL, files=2,
-                                       status='check', message='<b>הכול</b> מוכן', can_cancel=False)])
+                                       status='check', message='<b>הכול</b> מוכן', can_cancel=False),
+                                  dict(id='r-chk', created_at='2026-11-30T09:00:00Z', scope_label='ה׳1', subject='en', week='2026-11-29', pages='p. 7', files=1,
+                                       status='check', message=None, can_cancel=False, level=dict(id='lvl_test_words', ver=2, confirmed=False))])
 
     async def route(r):
         req = r.request; u = urllib.parse.urlparse(req.url)
@@ -58,7 +63,7 @@ def standin(log, st):
             st.setdefault('puts', []).append(dict(path=u.path, query=u.query, type=req.headers.get('content-type', ''), apikey=req.headers.get('apikey', ''),
                                                     auth=req.headers.get('authorization', ''), body=req.post_data_buffer))
             return await r.fulfill(status=200, headers=CORS, json={'Key': u.path})
-        mine = u.path in ('/rest/v1/rpc/my_scopes', '/rest/v1/rpc/my_requests', '/rest/v1/rpc/request_cancel', '/functions/v1/request-upload', '/functions/v1/request-submit')
+        mine = u.path in ('/rest/v1/rpc/teacher_level', '/rest/v1/rpc/teacher_level_confirm', '/rest/v1/rpc/teacher_level_fix', '/rest/v1/rpc/my_scopes', '/rest/v1/rpc/my_requests', '/rest/v1/rpc/request_cancel', '/functions/v1/request-upload', '/functions/v1/request-submit')
         if not mine:
             return await base(r)
         tok = req.headers.get('authorization', '')
@@ -70,6 +75,18 @@ def standin(log, st):
         body = json.loads(req.post_data or 'null')
         if u.path.startswith('/rest/v1/rpc/') and (req.method != 'POST' or body is None):   # agreed: every RPC a POST with a JSON body
             return await r.fulfill(status=405, headers=CORS, json={'message': 'POST with a body'})
+        if u.path in ('/rest/v1/rpc/teacher_level', '/rest/v1/rpc/teacher_level_confirm', '/rest/v1/rpc/teacher_level_fix'):
+            st.setdefault('pv', []).append((u.path.rsplit('/', 1)[1], body))
+            if u.path.endswith('teacher_level'):
+                return await r.fulfill(status=200, headers=CORS, json=st.get('level', LEVEL) if body == {'p_id': 'lvl_test_words', 'p_ver': 2} else None)
+            if u.path.endswith('teacher_level_fix') and st.get('no_fix'):
+                return await r.fulfill(status=404, headers=CORS, json={'code': 'PGRST202', 'message': 'not found'})
+            if st.get('stale'):                                   # a newer version came, or the request moved on
+                return await r.fulfill(status=200, headers=CORS, json=dict(ok=False, e='state'))
+            q = next((x for x in reqs if x['id'] == 'r-chk'), None)
+            if q and u.path.endswith('fix'): q.update(status='new', level=None)                  # back to 'new' (docs/CONTENT_API.md)
+            if q and u.path.endswith('confirm'): q['level'] = dict(q['level'], confirmed=True)  # stays at check, confirmed
+            return await r.fulfill(status=200, headers=CORS, json=dict(ok=True))
         if u.path == '/rest/v1/rpc/my_scopes':
             return await r.fulfill(status=200, headers=CORS, json=st.get('scopes', SCOPES))
         if u.path == '/rest/v1/rpc/my_requests':
@@ -180,8 +197,8 @@ async def run(b, w, h, tag):
     puts = st.get('puts', [])
     check(f'[{tag}] each file\'s bytes go as they are to its own signed URL on the project (apikey, no session token), then submit',
           len(puts) == 2 and puts[0]['body'] == PDF and puts[0]['type'] == 'application/pdf' and puts[1]['body'] == PNG and puts[1]['type'] == 'image/png' and all(p['apikey'] == KEY and not p['auth'] for p in puts)
-          and [p['query'] for p in puts] == ['token=tok1', 'token=tok2'] and st.get('submits') == [{'request_id': 'r-1'}], [(p['path'], p['type'], len(p['body'] or b'')) for p in puts])
-    await pg.wait_for_function("document.querySelectorAll('#req .rq').length===2", timeout=5000)
+          and [p['query'] for p in puts] == ['token=tok1', 'token=tok2'] and len(st.get('submits', [])) == 1 and st['submits'][0]['request_id'] == puts[0]['path'].split('/')[-2], [(p['path'], p['type'], len(p['body'] or b'')) for p in puts])
+    await pg.wait_for_function("document.querySelectorAll('#req .rq').length===3", timeout=5000)
     form_clear = await pg.evaluate("[document.querySelectorAll('#req .files li').length,document.querySelector('#req-pages').value,document.querySelector('#req-ok').checked]")
     check(f'[{tag}] after sending: the form is cleared and the new request is first in her list', form_clear == [0, '', False] and 'נשלחה' in await pg.inner_text('#req .rq >> nth=0'), form_clear)
     if P.SHOTS:
@@ -241,6 +258,68 @@ async def run(b, w, h, tag):
     await pg.wait_for_function("document.querySelector('#req .said:last-of-type')&&[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('בוטלה'))", timeout=5000)
     sent = [json.loads(x['body']) for x in log if x['path'].endswith('request_cancel')]
     check(f'[{tag}] cancel asks first (one tap sends nothing), the second sends request_cancel', not first and len(sent) == 1 and sent[0].get('p_id', '').startswith('r-'), sent)
+    # the preview at 'check' (js/teacher_preview.js): only where a level is ready
+    await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
+    btns = await pg.evaluate("[...document.querySelectorAll('#req .rq')].map(c=>[!!c.querySelector('button')&&[...c.querySelectorAll('button')].some(b=>b.textContent==='לבדוק את השלב'),c.querySelector('.rqp')&&c.querySelector('.rqp').textContent])")
+    not_ready = await pg.evaluate("[...document.querySelectorAll('#req .rq')].filter(c=>c.textContent.includes('הכול')).map(c=>[c.textContent.includes('השלב עוד לא מוכן לבדיקה'),!!c.querySelector('.rqok')])")
+    check(f'[{tag}] a request at check with no level: "not ready yet", never "you confirmed" (review of #249, N1)', not_ready == [[True, False]], not_ready)
+    check(f'[{tag}] preview: offered only on a request whose level is ready (status check with a level)', [b for b, p_ in btns if b] == [True] and [p_ for b, p_ in btns if b] == ['p. 7'], btns)
+    await pg.locator('#req .rq button', has_text='לבדוק את השלב').click()
+    await pg.wait_for_selector('#req .pv table')
+    rows_ = await pg.evaluate("[...document.querySelectorAll('#req .pv tbody tr')].map(t=>[t.querySelector('.en b').textContent,t.querySelector('.he b').textContent,(t.querySelector('.sent')||{}).textContent||'',(t.querySelector('.mk')||{}).textContent||'',t.classList.contains('ours')])")
+    wide = await pg.evaluate("(()=>{const p=document.querySelector('#req .pv').getBoundingClientRect();return [Math.round(p.left),Math.round(p.right),innerWidth]})()")
+    check(f'[{tag}] preview: fits the screen (no wider than the page)', wide[0] >= 0 and wide[1] <= wide[2], wide)
+    check(f'[{tag}] preview: the level\'s title and every word in order, as text (markup shown, not run); our own line marked',
+          await pg.inner_text('#req .pv h3') == 'מילים לבדיקה' and rows_ == [['classroom', 'כיתה', '', '', False], ['teacher', '<b>מורה</b>', '', '', False], ['school', 'בית ספר', 'I go to school.', 'נכתב על ידינו', True], ['friend', 'חבר', '', '', False]]
+          and st['pv'][0] == ('teacher_level', {'p_id': 'lvl_test_words', 'p_ver': 2}), rows_)
+    if P.SHOTS:
+        await pg.locator('#req .pv').scroll_into_view_if_needed(); await pg.screenshot(path=os.path.join(P.SHOTS, f'teacher-preview-{tag}.png'))
+    # a fix: her note, sent with the level's id and version
+    await pg.locator('#req .pv button', has_text='יש מה לתקן').click()
+    # a web address gets its own words and is not sent (review of #249, S1)
+    await pg.fill('#req .pv textarea', 'ראו www.example.com'); n_pv = len(st['pv'])
+    await pg.locator('#req .pv button', has_text='שליחת התיקון').click(); await pg.wait_for_timeout(300)
+    check(f'[{tag}] preview: a web address in her note: she is told (no addresses), nothing is sent', len(st['pv']) == n_pv and 'כתובות אתרים' in await pg.inner_text('#req .pv .said'))
+    # an iPhone emoji (U+FE0F), a zero-width joiner, a soft hyphen, a tab, spaces: cleaned as the server's app.plain_text takes it
+    await pg.fill('#req .pv textarea', '  teacher =  מורה ❤\ufe0f,\u200d בלי\tהד\u00adגשה ')
+    await pg.locator('#req .pv button', has_text='שליחת התיקון').click()
+    await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('קיבלנו את התיקון'))", timeout=5000)
+    check(f'[{tag}] preview: "יש מה לתקן" sends her note (trimmed, single spaces, no invisible characters) with the level\'s id and version', st['pv'][-1] == ('teacher_level_fix', {'p_id': 'lvl_test_words', 'p_ver': 2, 'p_note': 'teacher = מורה ❤, בלי הדגשה'}), st['pv'][-1])
+    # back at 'check' (a new version would be; the stand-in keeps the same): confirm asks twice
+    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check', level=dict(id='lvl_test_words', ver=2, confirmed=False))
+    await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
+    await pg.locator('#req .rq button', has_text='לבדוק את השלב').click(); await pg.wait_for_selector('#req .pv table')
+    n = len(st['pv'])
+    await pg.locator('#req .pv button', has_text='המילים שלי נכונות').click(); once = len(st['pv']) - n
+    await pg.locator('#req .pv button', has_text='לאשר?').click()
+    await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('אישרת את המילים'))", timeout=5000)
+    await pg.wait_for_timeout(300)
+    ok_row = await pg.evaluate("[...document.querySelectorAll('#req .rq')].filter(c=>c.textContent.includes('p. 7')).map(c=>[!!c.querySelector('.rqok'),[...c.querySelectorAll('button')].some(b=>b.textContent==='לבדוק את השלב')])")
+    check(f'[{tag}] preview: "המילים שלי נכונות" asks first (one tap sends nothing), then confirms that level and version; the request then says it waits for release, no preview button',
+          once == 0 and st['pv'][-1] == ('teacher_level_confirm', {'p_id': 'lvl_test_words', 'p_ver': 2}) and ok_row == [[True, False]], [once, st['pv'][-1], ok_row])
+    # a page left open on an older version: 'state' refreshes the list
+    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(level=dict(id='lvl_test_words', ver=2, confirmed=False)); st['stale'] = True
+    await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
+    await pg.locator('#req .rq button', has_text='לבדוק את השלב').click(); await pg.wait_for_selector('#req .pv table')
+    await pg.locator('#req .pv button', has_text='המילים שלי נכונות').click(); await pg.locator('#req .pv button', has_text='לאשר?').click()
+    await pg.wait_for_function("[...document.querySelectorAll('#req .said')].some(e=>e.textContent.includes('הרשימה המעודכנת'))", timeout=5000)
+    check(f'[{tag}] preview: an older version (the server says state): she is told, and the list is refreshed', await pg.locator('#req .pv').count() == 0)
+    st.pop('stale')
+    # a server without the fix call yet: she is told to write to the owner; a level that is not ready; a wrong level
+    next(x for x in st['reqs'] if x['id'] == 'r-chk').update(status='check', level=dict(id='lvl_test_words', ver=2, confirmed=False)); st['no_fix'] = True
+    await pg.click('#req .bar button'); await pg.wait_for_timeout(400)
+    await pg.locator('#req .rq button', has_text='לבדוק את השלב').click(); await pg.wait_for_selector('#req .pv table')
+    await pg.locator('#req .pv button', has_text='יש מה לתקן').click(); await pg.fill('#req .pv textarea', 'x')
+    await pg.locator('#req .pv button', has_text='שליחת התיקון').click()
+    await pg.wait_for_function("[...document.querySelectorAll('#req .pv .said')].some(e=>e.textContent.includes('כתבו למנהל המערכת'))", timeout=5000)
+    check(f'[{tag}] preview: no fix call on the server yet: she is told to write to the owner, and can still confirm', not await pg.is_disabled('#req .pv button >> text=המילים שלי נכונות'))
+    for lvl, want in ((None, 'עוד לא מוכן'), (dict(LEVEL, id='lvl_other'), 'לא נטען')):
+        st['level'] = lvl
+        await pg.locator('#req .rq button', has_text='לסגור את הבדיקה').click()
+        await pg.locator('#req .rq button', has_text='לבדוק את השלב').click()
+        await pg.wait_for_function(f"document.querySelector('#req .pv')&&document.querySelector('#req .pv').textContent.includes('{want}')", timeout=5000)
+    check(f'[{tag}] preview: a level not ready yet, and a level that is not the one asked for, are said so and nothing of them is drawn', await pg.locator('#req .pv table').count() == 0)
+    st.pop('level'); st.pop('no_fix')
     # signing out takes it away; an answer that comes back afterwards changes nothing
     st['hold'] = ('/rest/v1/rpc/my_requests', 1.5)
     await pg.click('#req .bar button'); await pg.wait_for_timeout(200)
@@ -250,11 +329,11 @@ async def run(b, w, h, tag):
     # the one 500 is the dropped file this test makes on purpose (put_fail): the browser logs it; nothing else is allowed
     # the browser logs the three failures this test makes on purpose, once each: the dropped file (500), the lost answer
     # (failed request) and the retry told it already exists (400). Nothing else is allowed.
-    for mark in ('status of 500', 'net::ERR_FAILED', 'status of 400'):
+    for mark in ('status of 500', 'net::ERR_FAILED', 'status of 400', 'status of 404'):   # 404: the server without the fix call (no_fix)
         hits = [e for e in errs if mark in e]
         if len(hits) == 1:
             errs.remove(hits[0])
-    check(f'[{tag}] no page error, no console error (but the three failures this test makes)', not errs, errs[:4])
+    check(f'[{tag}] no page error, no console error (but the four failures this test makes)', not errs, errs[:4])
 
 
 async def main():
