@@ -1481,13 +1481,36 @@ def test_content(db):
        [['f', '10485760', '{application/pdf,image/jpeg,image/png}']])
 
 
+def test_key_parity(db):
+    """the teacher page's copy of app.name_key (js/teacher.js nameKey: the class list's key) gives the database's key for
+    the same names, so the two cannot drift again unnoticed (review of #267: a client copy of a database rule must be
+    pinned by a test). Invented names: final letters, Latin, accented, a hyphen, extra spaces, the digit form, NFD, and
+    the dotted capital I (JavaScript lower-cases it to i plus a dot above, the database to i)"""
+    import subprocess, shutil, unicodedata
+    print('\n== the class list\'s key: js/teacher.js nameKey against app.name_key ==')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(root, 'js/teacher.js'), encoding='utf-8').read().splitlines()
+    src = [l for l in js if l.startswith(('const clean=', 'const FINAL=', 'const nameKey='))]
+    names = ['פלוני ז.', 'זמזם כ.', 'פלונית ך.', 'זמזם צ2.', '  זמזם   ף. ', 'Zuzu K.', 'Éla B.', 'פלו-ני מ.', 'İzu K.',
+             unicodedata.normalize('NFD', 'Éla B.'), 'אלמונית ש']
+    node = shutil.which('node')
+    check('node is here (the page\'s function runs in it)', node is not None and len(src) == 3, (node, len(src)))
+    if not node or len(src) != 3:
+        return
+    out = subprocess.run([node, '-e', '\n'.join(src) + '\nconsole.log(JSON.stringify(' + json.dumps(names) + '.map(nameKey)))'], capture_output=True, text=True)
+    page = json.loads(out.stdout or 'null') or []
+    srv = [db.one(f"select app.name_key($n${unicodedata.normalize('NFC', n)}$n$)") for n in names]
+    bad = [(n, a, b) for n, a, b in zip(names, page, srv) if a != b]
+    check(f'the class list\'s key on the page is the database\'s for {len(names)} names (final letters, Latin, accents, NFD, İ)', len(page) == len(names) and not bad, bad or out.stderr[:200])
+
+
 def main():
     args = sys.argv[1:]
     db = pg.start()
     try:
         if '--load' not in args:
             fixture(db)
-            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db); test_content(db); test_insights(db); test_math(db)
+            test_catalogue(db); test_anon(db); test_pupil(db); test_points(db); test_teacher(db); test_removal(db); test_storage(db); test_grades(db); test_content(db); test_insights(db); test_key_parity(db); test_math(db)
         if '--no-load' not in args:
             test_load(db)
     finally:

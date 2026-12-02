@@ -99,8 +99,11 @@ def standin(log, st):
                 return await r.fulfill(status=200, headers=CORS, json=dict(ok=True))
             return await r.fulfill(status=200, headers=CORS, json=dict(ok=False, e='forbidden'))
         if u.path == '/rest/v1/roster' and req.method == 'POST':  # the database's rules: her class, the key, no repeat
-            if body.get('class_id') != C1 or body.get('name_key') != ' '.join(body.get('display_name', '').split()).lower():
-                return await r.fulfill(status=403 if body.get('class_id') != C1 else 400, headers=CORS, json={'code': '42501'})
+            key = ' '.join(body.get('display_name', '').split()).lower().translate(str.maketrans('ךםןףץ', 'כמנפצ'))   # app.name_key (0010)
+            if body.get('class_id') != C1 or body.get('name_key') != key:
+                return await r.fulfill(status=403 if body.get('class_id') != C1 else 400, headers=CORS, json={'code': '42501' if body.get('class_id') != C1 else '23514'})
+            if st.get('form_first') and re.search(r'[2-9]\.$', body.get('display_name', '')):   # a class of first names: no digit form (private.roster_form)
+                return await r.fulfill(status=400, headers=CORS, json={'code': '22023', 'message': 'the name is not in the form of this class'})
             if any(x['name_key'] == body['name_key'] for x in roster):
                 return await r.fulfill(status=409, headers=CORS, json={'code': '23505'})
             roster.append(dict(class_id=C1, name_key=body['name_key'], display_name=body['display_name']))
@@ -113,6 +116,8 @@ def standin(log, st):
             return await r.fulfill(status=200, headers=CORS, json=gone)
         if u.path == '/rest/v1/roster':
             return await r.fulfill(status=200, headers=CORS, json=roster)
+        if u.path == '/rest/v1/classes':   # her class, with its form of names (0010): first name and letter unless a test says otherwise
+            return await r.fulfill(status=200, headers=CORS, json=[dict(id=C1, name='ה׳1', name_form=st.get('cls_form', 'first_initial'))])
         # 0009: out of the class, back, delete for good (the stand-in moves the row as the database would)
         view = st.setdefault('view', [dict(x) for x in ROWS['teacher_view']]); gone = st.setdefault('gone', [])
         if u.path == '/rest/v1/teacher_view':
@@ -227,6 +232,11 @@ async def run(b, w, h, tag):
     check(f'[{tag}] without the switch (?tsb=0): "עוד לא פועל", no sign-in button, no screen, and no request to the project (review of #117)',
           await pg.is_hidden('#in') and await pg.is_hidden('#out') and await pg.is_hidden('#screen') and not [l for l in log[n0:] if l['path'].startswith('/auth/')], [l['path'] for l in log[n0:]])
     errs = [e for e in errs if 'status of 409' not in e]     # the browser's own line for the stand-in's "already on the list"
+    # and exactly one 400: the refusal of the digit form in a class of first names that the walk asks for (review of #267,
+    # should-fix 2: any other 400 stays an error)
+    k = next((i for i, e in enumerate(errs) if 'status of 400' in e), None)
+    if k is not None:
+        errs.pop(k)
     errs = [e for e in errs if 'ERR_NAME_NOT_RESOLVED' not in e]   # that keepalive revoke, to the stand-in's made-up host
     check(f'[{tag}] no error in the console', not errs, errs[:3])
     await c.close()
@@ -517,6 +527,53 @@ async def actions(pg, tag, log, said, st):
     dels = [x for x in log[n:] if x['method'] == 'DELETE']
     check(f'[{tag}] remove: one DELETE of exactly that name in that class, the rows asked back', len(dels) == 1 and dels[0]['path'] == f'/rest/v1/roster?class_id=eq.{C1}&name_key=eq.dana%20lee'
           and dels[0]['prefer'] == 'return=representation' and 'Dana Lee' not in await pg.eval_on_selector_all('#roster li span', 'e=>e.map(x=>x.textContent)'), dels)
+
+    # a first name with a final letter : the key with the plain letter, as app.name_key; added
+    n = len(log)
+    await drawn(pg)
+    await pg.fill(f'#add-{C1}', 'זמזם כ.')
+    await pg.get_by_role('button', name='הוספה לרשימה').click(); await answer(pg, True)
+    await pg.wait_for_function("[...document.querySelectorAll('#roster li span')].some(x=>x.textContent==='זמזם כ.')||/לא התקבל|לא בצורה/.test(document.querySelector('#act').textContent)")   # added, or refused: a named check either way
+    adds = [json.loads(x['body']) for x in log[n:] if x['path'] == '/rest/v1/roster' and x['method'] == 'POST']
+    check(f'[{tag}] a name with a final letter ("זמזם כ."): sent with the database\'s key ("זמזמ כ."), added', adds == [dict(class_id=C1, name_key='זמזמ כ.', display_name='זמזם כ.')]
+          and 'זמזם כ.' in await pg.eval_on_selector_all('#roster li span', 'e=>e.map(x=>x.textContent)'), (adds, await pg.text_content('#act')))
+    await drawn(pg)
+    await pg.fill(f'#add-{C1}', 'נועה כ2.')
+    await pg.get_by_role('button', name='הוספה לרשימה').click(); await answer(pg, True)
+    await pg.wait_for_function("[...document.querySelectorAll('#roster li span')].some(x=>x.textContent==='נועה כ2.')||/לא התקבל|לא בצורה/.test(document.querySelector('#act').textContent)")   # added, or refused: a named check either way
+    check(f'[{tag}] the digit form for two of one name and letter ("נועה כ2."): added', 'נועה כ2.' in await pg.eval_on_selector_all('#roster li span', 'e=>e.map(x=>x.textContent)'), await pg.text_content('#act'))
+    # a first name and letter typed: first name and letter WITHOUT the dot: given its dot, as the child's sign-in sends it
+    for typed, sent in (('פלוני ז', 'פלוני ז.'), ('פלוני ז3', 'פלוני ז3.')):
+        n = len(log)
+        await drawn(pg)
+        await pg.fill(f'#add-{C1}', typed)
+        await pg.get_by_role('button', name='הוספה לרשימה').click()
+        q = await pg.text_content('#ask-text'); await answer(pg, True)
+        await pg.wait_for_function("[...document.querySelectorAll('#roster li span')].some(x=>x.textContent===%s||x.textContent===%s)||/לא התקבל|לא בצורה/.test(document.querySelector('#act').textContent)" % (json.dumps(sent), json.dumps(typed)))
+        adds = [json.loads(x['body']) for x in log[n:] if x['path'] == '/rest/v1/roster' and x['method'] == 'POST']
+        check(f'[{tag}] "{typed}" without the dot: asked and sent as "{sent}" (the form, and what the child signs in with), added',
+              f'"{sent}"' in q and adds == [dict(class_id=C1, name_key=sent, display_name=sent)] and sent in await pg.eval_on_selector_all('#roster li span', 'e=>e.map(x=>x.textContent)'), (q, adds))
+    st['form_first'] = True
+    await drawn(pg)
+    await pg.fill(f'#add-{C1}', 'נועה כ3.')
+    await pg.get_by_role('button', name='הוספה לרשימה').click(); await answer(pg, True)
+    await pg.wait_for_function("document.querySelector('#act').textContent.includes('בצורה של הכיתה')")
+    check(f'[{tag}] a class of first names refuses the digit form: said as the class\'s form, not as "letters only"', 'ספרה אחרי האות' in await pg.text_content('#act') and 'אותיות בלבד' not in await pg.text_content('#act'))
+    st['form_first'] = False
+    # a class of first names ('first'): sign-in sends what was typed there ("פלוני ט" stays without a dot), so the list keeps
+    # the name as typed (review of #267, should-fix 1)
+    st['cls_form'] = 'first'
+    await pg.click('#reload'); await drawn(pg)
+    await pg.evaluate("document.querySelector('#act').textContent=''")   # the last step's refusal is still on the line
+    n = len(log)
+    await pg.fill(f'#add-{C1}', 'פלוני ט')
+    await pg.get_by_role('button', name='הוספה לרשימה').click()
+    q = await pg.text_content('#ask-text'); await answer(pg, True)
+    await pg.wait_for_function("[...document.querySelectorAll('#roster li span')].some(x=>x.textContent==='פלוני ט'||x.textContent==='פלוני ט.')||/לא התקבל|לא בצורה/.test(document.querySelector('#act').textContent)")
+    adds = [json.loads(x['body']) for x in log[n:] if x['path'] == '/rest/v1/roster' and x['method'] == 'POST']
+    check(f'[{tag}] a class of first names: "פלוני ט" is kept as typed, no dot (what sign-in sends there)', '"פלוני ט"' in q and adds == [dict(class_id=C1, name_key='פלוני ט', display_name='פלוני ט')], (q, adds))
+    st['cls_form'] = 'first_initial'
+    await pg.click('#reload'); await drawn(pg)
 
     st['reply'] = dict(ok=False, e='limit')
     await (await row_button(pg, 'פלונית', 'קוד חדש')).click(); await answer(pg, True)
