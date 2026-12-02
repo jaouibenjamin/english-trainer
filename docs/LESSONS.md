@@ -144,3 +144,9 @@ Each entry is a bug class that cost us more than one review round. An engineer r
 - **Rule:** take the lock in a statement of its own, then read what you check in a new statement: each statement gets a fresh snapshot after the wait. Every writer of one row takes the same lock first.
 - **How to test it:** hold the competing write open in a second session, start the call, then commit the write; the waiting call must answer as if the write had come first (here: `state`).
 
+
+## 26. A client copy of a database rule drifted (the class list's key, review of #267)
+
+- **What happened:** the teacher page sent the class list's `name_key` as its own copy of `app.name_key` (`toLowerCase()`). Migration 0010 changed the database's function (a Hebrew final letter is written as its plain one) and nobody changed the copy, so every name with a final letter was refused. The page also added the class's "<first> <letter>." dot in every class, while sign-in adds it only in a class of first name and letter.
+- **Rule:** a rule computed in two places drifts. Either the database computes it (the client sends what it must and the server derives the rest), or the client copy is pinned by a parity test that runs the client's own function and the database's on the same shared names, including the edge cases (final letters, NFD, accented capitals, the dotted capital I). A rule that differs by class (`name_form`) is read from the class, never assumed.
+- **How to test it:** `tests/db.py` `test_key_parity` runs `js/teacher.js` `nameKey` in node against `app.name_key` on shared invented names; removing one part of the copy fails it. `tests/teacher.py` adds a name in each class form and checks the exact request.

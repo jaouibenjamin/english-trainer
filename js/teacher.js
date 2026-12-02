@@ -83,7 +83,7 @@ function renderRoster(classes,roster){
    s.textContent=name;li.append(s,btn('הסרה',()=>remove(cid,cname,k,name)));ul.append(li)}
   const add=document.createElement('div'),inp=document.createElement('input'),lab=document.createElement('label');add.className='add';
   inp.type='text';inp.maxLength=20;inp.autocomplete='off';inp.spellcheck=false;inp.id='add-'+cid;lab.htmlFor=inp.id;lab.textContent='שם פרטי או כינוי:';
-  add.append(lab,inp,btn('הוספה לרשימה',()=>addName(cid,cname,inp)));
+  add.append(lab,inp,btn('הוספה לרשימה',()=>addName(cid,cname,inp,c.name_form)));
   sec.append(bar,ul,add);box.append(sec)}}
 /* pupils taken out of the class: back with one tap for 14 days, then deleted for good by the server; or deleted for
    good now (a parent's request), after she types the name */
@@ -102,7 +102,7 @@ async function load(){
  const my=++loading;$('#screen').dataset.busy='1';$('#screen').hidden=false;$('main').classList.add('wide');$('#load').textContent='טוען…';
  const[v,i,h,c,ro,rm]=await Promise.all([auth.read('/rest/v1/teacher_view?select=pupil_id,class_id,display_name,points,answers,error_pct,stars,locked_today,code_status,recovery_status,flags_week'),
   auth.read('/rest/v1/teacher_items?select=item_key,tries,wrong,error_pct&game=eq.en'),auth.read('/rest/v1/backend_health?select=warn,resets_day,resets_cap'),
-  auth.read('/rest/v1/classes?select=id,name'),auth.read('/rest/v1/roster?select=class_id,name_key,display_name'),auth.read('/rest/v1/rpc/teacher_removed')]);
+  auth.read('/rest/v1/classes?select=id,name,name_form'),auth.read('/rest/v1/roster?select=class_id,name_key,display_name'),auth.read('/rest/v1/rpc/teacher_removed')]);
  if(my!==loading||!auth.signedIn()||!v||!i||!h||!c||!ro||!rm)return;   // signed out, left or another load since: nothing of it is shown
  $('#screen').dataset.busy='';                                // drawn (the tests wait for this, not for a time)
  if(v.error||i.error||h.error||c.error||ro.error||rm.error){$('#load').textContent='לא הצלחנו לטעון. נסו שוב.';return}
@@ -249,14 +249,27 @@ const forGood=(id,name)=>act(`למחוק את ${name} לצמיתות? כל מה 
  if(r.status===200&&r.j===true){say(`${name} נמחק/ה לצמיתות.`);load()}else say(fail(r))},name);
 /* the class list, through the database's own rules: a name she adds or removes is checked there (her class only, a
    valid first name, the key the database computes the same way: trimmed, inner spaces squeezed, lower-cased) */
-const clean=n=>String(n).replace(/^ +| +$/g,'').replace(/\s+/g,' ');
-function addName(cid,cname,inp){
- const name=clean(inp.value);if(!name){say('כתבו שם קודם.');return}
+const clean=n=>String(n).normalize('NFC').replace(/^ +| +$/g,'').replace(/\s+/g,' ');   // NFC as js/signin.js normN
+/* the key exactly as the database computes it (app.name_key, 0010): trimmed, spaces squeezed, lower-cased, and a Hebrew
+   final letter as its plain one (ך ם ן ף ץ as כ מ נ פ צ). The roster's check refuses any other key: before this, every
+   name with a final letter ("זמזם כ.") was refused as "letters only" */
+const FINAL='ךםןףץ',PLAIN='כמנפצ';
+const nameKey=n=>clean(n).toLowerCase().replace(/i\u0307/g,'i').replace(/[ךםןףץ]/g,c=>PLAIN[FINAL.indexOf(c)]);   // İ: JS gives i + a dot above, the database plain i (tests/db.py parity)
+/* "<first> <one letter>" (or with its digit, "נועה כ2") without the dot gets it, ONLY in a class of first name and letter
+   (name_form 'first_initial', 0010): its form is "<first> <letter>.", and the pupil's sign-in sends the letter with its
+   dot there (js/signin.js whoName, fi). In a class of first names ('first') sign-in sends what was typed ("דנה ב"), so the
+   list keeps the name as typed (security review of #267, should-fix 1) */
+const withDot=n=>n.replace(/^(\S+) ([A-Za-zÀ-ÖØ-öø-žא-ת])([2-9]?)$/,'$1 $2$3.');
+function addName(cid,cname,inp,form){
+ const name=form==='first_initial'?withDot(clean(inp.value)):clean(inp.value);if(!name){say('כתבו שם קודם.');return}
  return act(`להוסיף את "${name}" לרשימת הכיתה ${cname}? רק שמות שברשימה יכולים להירשם למשחק.`,'כן, להוסיף',async e=>{
-  const r=await auth.write('/rest/v1/roster',{class_id:cid,name_key:name.toLowerCase(),display_name:name},'POST','return=minimal');
+  const r=await auth.write('/rest/v1/roster',{class_id:cid,name_key:nameKey(name),display_name:name},'POST','return=minimal');
   if(!r||e!==epoch)return;
   if(r.status===201){inp.value='';say(`"${name}" נוסף/ה לרשימה.`);load()}
-  else say(r.status===409?`"${name}" כבר ברשימה.`:r.status===400?'השם לא התקבל: רק אותיות (עברית או אנגלית), בלי ספרות וסימנים, עד 20 תווים.':r.status===403?ERR.forbidden:fail(r))})}
+  else say(r.status===409?`"${name}" כבר ברשימה.`:r.status===400&&r.j&&r.j.code==='22023'?SAY_FORM:r.status===400?SAY_CHARS:r.status===403?ERR.forbidden:fail(r))})}
+/* the two refusals of a name (the database's): its letters, or the class's form (0010, private.roster_form) */
+const SAY_CHARS='השם לא התקבל: אותיות בלבד (עברית או אנגלית), עד 20 תווים, ואפשר אות משם המשפחה ונקודה, כמו "נועה כ.".';
+const SAY_FORM='השם לא בצורה של הכיתה הזאת: שם פרטי, אות אחת משם המשפחה ונקודה, כמו "נועה כ.". ספרה אחרי האות ("נועה כ2.") רק לשני תלמידים עם אותו שם ואות.';
 const remove=(cid,cname,key,name)=>act(`להסיר את "${name}" מרשימת הכיתה ${cname}? מי שכבר נרשם/ה ממשיך/ה לשחק, אבל השם לא יוכל להירשם מחדש.`,'כן, להסיר',async e=>{
  const r=await auth.write('/rest/v1/roster?class_id=eq.'+encodeURIComponent(cid)+'&name_key=eq.'+encodeURIComponent(key),undefined,'DELETE','return=representation');
  if(!r||e!==epoch)return;
