@@ -376,17 +376,20 @@ async def insights(b, w, h, tag):
     await c.close()
 
 
-async def old_html(b, w, h, tag):
-    """the class's browser may hold the last ship's teacher.html (tests/cache_mix.py PREV_SHIP) next to this teacher.js:
-    no element of the insights tab on the page. Then, even with ?ins=1, the page signs in, draws the class, refreshes and
-    signs out with no page error, and shows no tab (review of the full run on bc7017e: clearScreen on #ins-body)"""
+NO_TAB_SHIP = '9cadbc5'   # the last ship whose teacher.html has no insights tab (a commit on main; CI fetches all history)
+
+
+async def old_html(b, w, h, tag, ref=NO_TAB_SHIP, no_tab=True):
+    """a browser may hold an older teacher.html next to this teacher.js. Two cases (main): a page with no element of the
+    insights tab at all (NO_TAB_SHIP, fixed, so the case does not move with PREV_SHIP: the full run on 1a75346), and the
+    last ship's page (tests/cache_mix.py PREV_SHIP, whatever it holds). Then, even with ?ins=1, the page signs in, draws
+    the class, refreshes and signs out with no page error (review of the full run on bc7017e: clearScreen on #ins-body)"""
     import subprocess
-    sys.path.insert(0, HERE_T)
-    import cache_mix
-    old = subprocess.run(['git', 'show', cache_mix.PREV_SHIP + ':teacher.html'], capture_output=True, text=True, cwd=os.path.dirname(HERE_T))
+    old = subprocess.run(['git', 'show', ref + ':teacher.html'], capture_output=True, text=True, cwd=os.path.dirname(HERE_T))
     if old.returncode != 0:
-        check(f'[{tag}] the last ship\'s teacher.html is in this clone (run: git fetch origin main)', False, old.stderr[:200]); return
-    check(f'[{tag}] the last ship\'s teacher.html has no insights tab (what this check is about)', 'id="ins-body"' not in old.stdout)
+        check(f'[{tag}] teacher.html of {ref} is in this clone (run: git fetch origin main)', False, old.stderr[:200]); return
+    if no_tab:
+        check(f'[{tag}] teacher.html of {ref} has no insights tab (what this case is about)', 'id="ins-body"' not in old.stdout)
     log, errs, st = [], [], {}
     c = await b.new_context(viewport={'width': w, 'height': h}, bypass_csp=True)
     await c.route('**/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=f"window.API_URL='';window.BACKEND={{url:'{SB}',key:'{KEY}'}};"))
@@ -399,8 +402,11 @@ async def old_html(b, w, h, tag):
     await pg.wait_for_selector('#class tbody tr'); await drawn(pg)
     await pg.click('#reload'); await drawn(pg); await pg.wait_for_timeout(300)
     await pg.click('#out'); await pg.wait_for_selector('#in:not([hidden])'); await pg.wait_for_timeout(300)
-    check(f'[{tag}] the last ship\'s teacher.html with this teacher.js and ?ins=1: signed in, refreshed, signed out, no page error, no insights call',
-          not errs and not any(x['path'] == '/rest/v1/rpc/teacher_insights' for x in log), errs[:3])
+    if no_tab:
+        check(f'[{tag}] teacher.html of {ref} (no tab) with this teacher.js and ?ins=1: signed in, refreshed, signed out, no page error, no insights call',
+              not errs and not any(x['path'] == '/rest/v1/rpc/teacher_insights' for x in log), errs[:3])
+    else:
+        check(f'[{tag}] teacher.html of the last ship ({ref}) with this teacher.js and ?ins=1: signed in, refreshed, signed out, no page error', not errs, errs[:3])
     await c.close()
 
 
@@ -611,10 +617,14 @@ async def main():
             await insights(b, 390, 844, 'phone')
             await insights(b, 1366, 768, 'laptop')
             await old_html(b, 390, 844, 'phone')
+            sys.path.insert(0, HERE_T)
+            import cache_mix
+            if cache_mix.PREV_SHIP != NO_TAB_SHIP:
+                await old_html(b, 390, 844, 'phone', cache_mix.PREV_SHIP, no_tab=False)
             await b.close()
     finally:
         for x in procs: x.terminate()
-    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED')
+    print('\nALL PASSED' if not fails else f'\n{len(fails)} FAILED: ' + '; '.join(fails))
     sys.exit(1 if fails else 0)
 
 
