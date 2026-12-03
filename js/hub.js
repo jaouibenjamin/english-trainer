@@ -30,8 +30,8 @@ const PIC={en:A+'map/island-english.hf_20261124_204630_98804c09-ff9f-4866-a58b-7
 const H=A+'hero/';
 export const HERO={
  'girl-braids':['girl-braids.hf_20261129_110430_21186e33-9231-469c-8384-32694b827026.webp','girl-braids-loop.hf_20261129_111912_b5a0bcdb-48e7-4f12-8682-3fdf6a9ab0e1.mp4'],
- 'boy-cap':['boy-cap.hf_20261129_110430_f3882256-a565-4854-9b96-8b3859498d0c.webp','boy-cap-loop.hf_20261129_110713_4351b937-b882-474b-adda-8e5aa61c0374.mp4'],
- 'girl-ponytail':['girl-ponytail.hf_20261129_111347_4d839c9e-b805-4648-a4d7-abde36be1cb8.webp','girl-ponytail-loop.hf_20261129_111915_8fdfae43-ed2a-4dd2-bed1-70e5460eb91a.mp4'],
+ 'boy-cap':['boy-cap.hf_20261129_110430_f3882256-a565-4854-9b96-8b3859498d0c.webp','boy-cap-loop.hf_20261203_103851_f9246e37-23a3-4da5-a438-af2d46b6d203.mp4'],
+ 'girl-ponytail':['girl-ponytail.hf_20261129_111347_4d839c9e-b805-4648-a4d7-abde36be1cb8.webp','girl-ponytail-loop.hf_20261203_103845_b52d289d-8013-44ae-9c5c-6acdcef468b1.mp4'],
  'girl-curls':['girl-curls.hf_20261129_111349_c286ab3c-31c4-4fe7-891e-c20724aba37e.webp','girl-curls-loop.hf_20261129_111820_fa5989d3-3b49-45f4-887f-899d598cba9c.mp4'],
  'girl-glasses':['girl-glasses.hf_20261129_111352_d4ff352f-006e-4fcc-83a2-99b144a7e0c2.webp','girl-glasses-loop.hf_20261129_111755_4c671a25-0eef-4794-9709-2429387e9ab7.mp4'],
  'boy-blond':['boy-blond.hf_20261129_111349_2bcbdbf3-08b6-4d32-a94a-c8eb0e5c86bf.webp','boy-blond-loop.hf_20261129_111756_272237bd-a61a-4278-b89c-b537ee311977.mp4'],
@@ -43,10 +43,10 @@ export const HERO={
    sent or kept. 05-15 morning, 16-18 sunset, otherwise night (HERO above). Only the chosen set is fetched */
 export const HERO_TIME={
  'girl-braids':{day:['girl-braids-day.hf_20261130_044839_a22a5e07-d916-45b9-9050-e26304d96b59.webp','girl-braids-day-loop.hf_20261130_080116_6be7099b-75d8-42d4-8318-825d69821dec.mp4'],sunset:['girl-braids-sunset.hf_20261130_044838_c2c3b0bf-a087-4068-baa5-049826c28de5.webp','girl-braids-sunset-loop.hf_20261130_080118_e274ec9c-2cf5-4379-a8f6-03c45ea82d73.mp4']},
- 'boy-cap':{day:['boy-cap-day.hf_20261130_074934_1a25b21a-4bb1-4b78-8435-ec12c095b5c6.webp','boy-cap-day-loop.hf_20261130_080014_7a65440f-a4d7-42a5-a8c4-b657bfc22261.mp4'],sunset:['boy-cap-sunset.hf_20261130_074927_a648e168-4360-445d-8040-0c670a0ea135.webp','boy-cap-sunset-loop.hf_20261130_080039_26faf1ff-e63f-4879-beef-28cb9e05a61e.mp4']},
+ 'boy-cap':{day:['boy-cap-day.hf_20261130_074934_1a25b21a-4bb1-4b78-8435-ec12c095b5c6.webp','boy-cap-day-loop.hf_20261203_103853_7389d01f-1df8-4e57-8d64-ee27fc10e03d.mp4'],sunset:['boy-cap-sunset.hf_20261130_074927_a648e168-4360-445d-8040-0c670a0ea135.webp','boy-cap-sunset-loop.hf_20261203_103855_e660993f-717a-43cc-b5cc-b0fd98bf9cc9.mp4']},
  'girl-ponytail':{day:['girl-ponytail-day.hf_20261130_074928_085b1e61-a07f-487c-a188-a7e7439dc73f.webp','girl-ponytail-day-loop.hf_20261130_080041_4f3c5dca-633b-4591-8dfa-16168b47c12d.mp4'],sunset:['girl-ponytail-sunset.hf_20261130_074935_f55bdff5-9ea5-4e64-892e-448a8cb58c45.webp','girl-ponytail-sunset-loop.hf_20261130_080043_dcc242c2-a9a8-4f24-b45f-bf5c0f405ddc.mp4']},
  'girl-curls':{day:['girl-curls-day.hf_20261130_074930_74672794-ecb9-4a89-92d9-9282a5a38285.webp','girl-curls-day-loop.hf_20261130_080045_a96a095f-8610-42c0-8ca6-f5d6f2637121.mp4'],sunset:['girl-curls-sunset.hf_20261130_074933_5c97f62f-c98b-4a2f-b8d1-2e4d28d0e60d.webp','girl-curls-sunset-loop.hf_20261130_080047_1e74f502-9477-4a9c-a08b-7b26a8ba9292.mp4']},
- 'girl-glasses':{day:['girl-glasses-day.hf_20261130_074932_276948eb-9366-46ea-8ba4-87daa9aa9bb8.webp','girl-glasses-day-loop.hf_20261130_080049_e23393e0-0eca-4969-a3d3-53171a8face9.mp4'],sunset:['girl-glasses-sunset.hf_20261130_074930_4480a638-be0f-4dde-9b77-b3f277856809.webp','girl-glasses-sunset-loop.hf_20261130_080051_566a7b63-ec4e-466e-938c-0e0b726907f1.mp4']},
+ 'girl-glasses':{day:['girl-glasses-day.hf_20261130_074932_276948eb-9366-46ea-8ba4-87daa9aa9bb8.webp','girl-glasses-day-loop.hf_20261203_103848_44323022-59d4-408c-a4b6-c1789cfbadd4.mp4'],sunset:['girl-glasses-sunset.hf_20261130_074930_4480a638-be0f-4dde-9b77-b3f277856809.webp','girl-glasses-sunset-loop.hf_20261130_080051_566a7b63-ec4e-466e-938c-0e0b726907f1.mp4']},
  'boy-blond':{day:['boy-blond-day.hf_20261130_074931_dd19a7ea-3bc9-48cd-ae02-e0694b825392.webp','boy-blond-day-loop.hf_20261130_080053_d88855f9-bfbb-448c-b996-1b8e70096e6c.mp4'],sunset:['boy-blond-sunset.hf_20261130_074928_2a3791ca-7c1e-4cc2-a4fd-478290042776.webp','boy-blond-sunset-loop.hf_20261130_080054_f5362448-b6ad-4414-832d-a9f85be46f54.mp4']},
  'boy-scarf':{day:['boy-scarf-day.hf_20261130_074932_c5a82b31-c89b-4aea-ae77-03a4acd9e1a0.webp','boy-scarf-day-loop.hf_20261130_080056_f4110ce8-98f3-4088-8e6c-812dc0c3583e.mp4'],sunset:['boy-scarf-sunset.hf_20261130_074926_8464e706-c89a-4638-b661-fabb9ee47908.webp','boy-scarf-sunset-loop.hf_20261130_080057_a1ce0329-0dec-4401-b563-9ccdff23c608.mp4']},
  'boy-curls':{day:['boy-curls-day.hf_20261130_074938_6a0313fb-2c2f-4bc3-b44e-8fff526069ff.webp','boy-curls-day-loop.hf_20261130_080059_21f5ac5b-cd9a-486f-816e-23c531de7b2d.mp4'],sunset:['boy-curls-sunset.hf_20261130_074939_84e2a25a-97bf-4ef3-a4bb-5c68b7728b4a.webp','boy-curls-sunset-loop.hf_20261130_080101_bbadc00d-ee50-4fa8-93cd-6402d6e6a42e.mp4']},
@@ -64,7 +64,7 @@ const img=(src,c,alt='')=>{const i=el('img',c);i.src=src;i.alt=alt;i.decoding='a
 function css(){if(document.querySelector('link[href="css/hub.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='css/hub.css';document.head.appendChild(l)}
 
 /* draws the hub into view. c (from main.js): go(route), live(), stars, max, cont {to, he} | null, en ("12/66": the
-   English stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
+   English stars), math ("3/45": Fraction Bay's stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
    are put in their own left-to-right runs here */
 /* the hub's own art (the designer's, #182; assets/al/sources.tsv): the two banners and the bar's tiles */
 const HA=A+'hub/',TJ='.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp';
@@ -108,7 +108,8 @@ export async function draw(view,c){
     round "ממשיכים" above them. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
  const fan=el('div','hub__fan');   // one row standing on the tab bar (the owner's pick, 30.11: docs/mock/hub8.html, "מחוברת לסרגל")
  const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
- const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
+ const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr'),ol('חשבון'));
+ bM.querySelector('.hub__pr').appendChild(c.math?ltr(c.math):document.createTextNode('שברים'));   // stars like English (X/Y); the old topic word only if main.js sent none
  const soon=(k,he)=>{const b=el('button','hub__ban hub__ban--soon hub__ban--'+k);b.type='button';b.dataset.hubSoon=k;b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',he+' · בקרוב');
   if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(el('span','hub__soon','בקרוב'),ol(he));return b};
  fan.append(soon('sci','מדעים'),bE,bM,soon('lang','שפה'));sec.appendChild(fan);   // from the right: Science, English, Fraction Bay, Language
