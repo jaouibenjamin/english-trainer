@@ -182,6 +182,20 @@ async def main():
             await pg.locator('.hub__card--pick').tap(); await until(pg, "location.hash==='#avatar'", 5000)
             check('the card opens the character picker', await pg.evaluate('location.hash') == '#avatar')
             await c.close()
+            # Fraction Bay's tile shows its stars like English's ("X/Y", an LTR run), from the pupil's real progress, none: 0/Y
+            for label, st in (('no math progress', {}), ('some math progress', {'1-pizza': 3, '1-sling': 2, '2-pizza': 1})):
+                c, pg, hits, errs = await page(b)
+                mmax = await pg.evaluate("import('./js/mdata.js').then(d=>d.M_MAX)")
+                if st:
+                    await pg.evaluate("st=>{const k='aam-unit1-v1',o=JSON.parse(localStorage.getItem(k)||'{}');o.m={st,plays:3};localStorage.setItem(k,JSON.stringify(o))}", st)
+                    await pg.reload(); await pg.wait_for_selector('.hub__ban--math', timeout=8000)
+                m = await pg.evaluate("""(()=>{const t=n=>document.querySelector('.hub__ban--'+n+' .hub__pr');const e=t('en'),a=t('math');
+                  return {en:e.textContent,math:a.textContent,mdir:(a.querySelector('bdi')||{}).dir,edir:(e.querySelector('bdi')||{}).dir,lab:document.querySelector('.hub__ban--math').getAttribute('aria-label'),elab:document.querySelector('.hub__ban--en').getAttribute('aria-label')}})()""")
+                want = f'{sum(st.values())}/{mmax}'
+                check(f'Fraction Bay tile, {label}: "{want}" in the same chip and LTR run as English ("{m["en"]}"), not the topic word', m['math'] == want and m['mdir'] == 'ltr' and m['edir'] == 'ltr' and m['lab'] == m['elab'], m)
+                if SHOTS:
+                    os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'hub-math-' + ('some' if st else 'none') + '.png'))
+                await c.close()
             # today's focus (the map's "המיקוד להיום"): a word of island 1 missed and not known yet
             c, pg, hits, errs = await page(b)
             await pg.evaluate("import('./js/data.js').then(d=>{const i=d.ISLANDS.find(x=>x.id===1),ps=new Set(i.levels.map(l=>l[1])),w=d.WORDS.find(x=>ps.has(x.p)&&x.p<6);const k='aam-unit1-v1',o=JSON.parse(localStorage.getItem(k)||'{}');o.st={[w.en]:[1,1]};localStorage.setItem(k,JSON.stringify(o))})")
