@@ -15,7 +15,7 @@
  if(!on)return;
  /* what the game page loads first: js/main.js and every module it imports (tests/weight.py keeps this list equal to the
     imports), the new world's modules (js/avatar.js and its own imports), and each first screen's background */
- var MODS=['main','data','state','help','audio','ui','sling','listen','read','bridge','math','mock','xdata','card','extra','voice','stretch','api','helpdata','mdata','mui','msling'];
+ var MODS=['main','data','state','help','audio','ui','sling','listen','read','bridge','math','mdata','mock','xdata','card','extra','voice','stretch','api','helpdata','mui','msling'];
  var WORLD=['avatar','world_art','world_data','avanim'];   // js/avatar.js and its imports (the island path's own code, js/islandpath.js with js/worldpath.js, is fetched by the map once it is in)
  var BG={title:'assets/al/bg/world.hf_20261124_204628_1e3550f7-2092-4fef-bb11-e3fd187d71bf.webp',login:'assets/al/bg/world.hf_20261124_204628_1e3550f7-2092-4fef-bb11-e3fd187d71bf.webp',
   map:'assets/al/bg/sea-details.hf_20261125_075052_17486f52-96ee-4372-9033-9dd45cfa5736.webp',math:'assets/al/bg/sea-details.hf_20261125_075052_17486f52-96ee-4372-9033-9dd45cfa5736.webp',
