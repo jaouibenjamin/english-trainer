@@ -64,7 +64,7 @@ const img=(src,c,alt='')=>{const i=el('img',c);i.src=src;i.alt=alt;i.decoding='a
 function css(){if(document.querySelector('link[href="css/hub.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='css/hub.css';document.head.appendChild(l)}
 
 /* draws the hub into view. c (from main.js): go(route), live(), stars, max, cont {to, he} | null, en ("12/66": the
-   English stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
+   English stars), math ("3/45": Fraction Bay's stars), mock (its small line), board (a signed-in pupil: the class board exists). Plain text only: numbers
    are put in their own left-to-right runs here */
 /* the hub's own art (the designer's, #182; assets/al/sources.tsv): the two banners and the bar's tiles */
 const HA=A+'hub/',TJ='.hf_20261129_144911_a6b441a1-c89c-4bd7-a203-3db9d6d1c07b.webp';
@@ -108,7 +108,8 @@ export async function draw(view,c){
     round "ממשיכים" above them. A locked one is a button named "{subject} · בקרוב", aria-disabled: a tap says SOON_LINE and goes nowhere */
  const fan=el('div','hub__fan');   // one row standing on the tab bar (the owner's pick, 30.11: docs/mock/hub8.html, "מחוברת לסרגל")
  const bE=btn('hub__ban hub__ban--en'+(c.cont?' hub__ban--cur':''),'map');bE.append(img(ART4.en,'hub__art'),el('span','hub__pr'),ol('אנגלית'));bE.querySelector('.hub__pr').appendChild(ltr(c.en));
- const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr','שברים'),ol('חשבון'));
+ const bM=btn('hub__ban hub__ban--math','math');bM.append(img(ART4.math,'hub__art'),el('span','hub__pr'),ol('חשבון'));
+ bM.querySelector('.hub__pr').appendChild(c.math?ltr(c.math):document.createTextNode('שברים'));   // stars like English (X/Y); the old topic word only if main.js sent none
  const soon=(k,he)=>{const b=el('button','hub__ban hub__ban--soon hub__ban--'+k);b.type='button';b.dataset.hubSoon=k;b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',he+' · בקרוב');
   if(ART4[k])b.appendChild(img(ART4[k],'hub__art'));b.append(el('span','hub__soon','בקרוב'),ol(he));return b};
  fan.append(soon('sci','מדעים'),bE,bM,soon('lang','שפה'));sec.appendChild(fan);   // from the right: Science, English, Fraction Bay, Language

@@ -18,6 +18,7 @@ import * as listen from './listen.js';
 import * as read from './read.js';
 import * as bridge from './bridge.js';
 import * as M from './math.js';
+import {M_MAX} from './mdata.js';
 import * as X from './mock.js';
 import {XSKILL,XORDER} from './xdata.js';
 import {cardOn,initCard,cardScreen,cardSave,cardShare} from './card.js';
@@ -71,7 +72,7 @@ function hub(){setBg('title','bottom');const my=navId,tot=totalStars();
  const cur=ISLANDS.filter(i=>isOpen(i)&&islandStars(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;   // the map's own "continue here" island
  const d=Math.ceil((new Date(2026,10,25)-new Date())/864e5);
  import('./hub.js').then(m=>{HUBM=m;if(my!==navId)return;if(typeof m.draw!=='function')throw 0;
-  return m.draw(view,{go,live:()=>my===navId,stars:tot,max:MAX_STARS,en:tot+'/'+MAX_STARS,board:!!(API&&S.u),
+  return m.draw(view,{go,live:()=>my===navId,stars:tot,max:MAX_STARS,en:tot+'/'+MAX_STARS,math:M.mTotal()+'/'+M_MAX,board:!!(API&&S.u),
    cont:cur?{to:'island/'+cur.id,he:cur.he,en:true}:null,who:API&&S.u&&!(ST.NEW??false)?{n:String(S.u.n||''),pts:Math.max(0,Math.floor(+S.pts||0))}:null,mock:d>0&&d<60?`בעוד ${d} ימים`:''})}).then(()=>{if(my===navId)whoChip()})
   .catch(()=>{if(my!==navId)return;hubFail=true;title()})}
 function title(){if(hubOn())return hub();setBg('title','bottom');
