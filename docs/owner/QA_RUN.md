@@ -70,7 +70,7 @@ Add one more for yourself: **`בודק ב.`** (for 1.5).
 insert into public.roster (class_id, name_key, display_name)
 select c.id, app.name_key(n), n
 from public.classes c, unnest(array['בודק ב.', 'נועה כ.']) n    -- your list here
-where c.name = 'QA' and c.kind = 'class';
+where lower(c.name) = 'qa' and c.kind = 'class';
 ```
 
 ### 1.5 A rehearsal on your own phone (20 minutes)
@@ -141,7 +141,7 @@ select row_number() over (order by p.created_at) as row,
                  where g.pupil_id = p.id), 0) as played,
        (select count(*) from public.answers a where a.pupil_id = p.id) as counted
 from public.pupils p
-where p.class_id = (select id from public.classes where name = 'QA' and kind = 'class');
+where p.class_id = (select id from public.classes where lower(name) = 'qa' and kind = 'class');
 ```
 
 - `today` is how many answers each child gave today: does it match what they say they played?
@@ -170,13 +170,13 @@ grade. Supabase → SQL editor, **as one piece**:
 ```sql
 begin;
 select private.delete_pupil(p.id, p.class_id, null) from public.pupils p
- where p.class_id = (select id from public.classes where name = 'QA' and kind = 'class')
+ where p.class_id = (select id from public.classes where lower(name) = 'qa' and kind = 'class')
     or p.class_id in (select limbo_id from private.limbo
-                      where class_id = (select id from public.classes where name = 'QA' and kind = 'class'));
+                      where class_id = (select id from public.classes where lower(name) = 'qa' and kind = 'class'));
 delete from public.classes
- where id = (select id from public.classes where name = 'QA' and kind = 'class')
+ where id = (select id from public.classes where lower(name) = 'qa' and kind = 'class')
     or id in (select limbo_id from private.limbo
-              where class_id = (select id from public.classes where name = 'QA' and kind = 'class'));
+              where class_id = (select id from public.classes where lower(name) = 'qa' and kind = 'class'));
 delete from private.grades g
  where g.label = 'בדיקה' and not exists (select 1 from public.classes c where c.grade_id = g.id);
 commit;
