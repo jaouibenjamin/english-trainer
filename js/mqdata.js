@@ -77,6 +77,8 @@ const C=[
  (f,b)=>[`עברו ${b} קילומטרים מהדרך, וזה ${f} מכל הדרך. מה אורך הדרך כולה בקילומטרים?`],
  (f,b)=>[`בקופת החיסכון יש ${b} שקלים. זה ${f} מהסכום שצריך כדי לקנות משחק. כמה שקלים עולה המשחק?`]];
 
+/* the largest amount a story can have (a class of 100 children is not a story a child believes); default 100 */
+const CAP_B=[100,100,40,40,40];
 const FRAC_A=[[1,2],[1,3],[1,4],[1,5],[1,10],[2,3],[3,4],[2,5],[3,5],[3,10],[7,10]];
 /* word problems are about everyday amounts: the whole is at least 20 */
 const kmin=d=>Math.max(2,Math.ceil(20/d));
@@ -87,7 +89,7 @@ export function word(t=pick(['a','a','b','b','c','c']),i=-1){
   return pack({kind:'word',skill:'q-word',t,tpl:A.indexOf(tpl),hint:n===1?`חלק אחד: ${N} ÷ ${d}`:'',q:tpl(f,N)[0],short:`בעיה מילולית: ${f} מ־${N}`,ask:'כמה?',ans,
    steps:[`חלק אחד: ${N} ÷ ${d} = ${k}`,...(n>1?[`${n} חלקים: ${k} × ${n} = ${ans}`]:[]),`התשובה: ${ans}`]},
    [[n>1?k:0,`מצאתם חלק אחד (${k}). צריך ${n} חלקים: ${k} × ${n}`,'q-one-part'],[N-ans,`${N-ans} הוא מה שנשאר. השאלה על החלק עצמו`,'q-rest']])}
- if(t==='b'){const [n,d]=fracFor(Math.random()<.4),k=R(kmin(d),Math.min(12,Math.floor(100/d))),N=d*k,part=n*k,ans=N-part,f=fx(n,d),tpl=B[i<0?R(0,B.length-1):i];
+ if(t==='b'){const ti=i<0?R(0,B.length-1):i,[n,d]=fracFor(Math.random()<.4),k=R(kmin(d),Math.min(12,Math.floor(CAP_B[ti]/d))),N=d*k,part=n*k,ans=N-part,f=fx(n,d),tpl=B[ti];
   return pack({kind:'word',skill:'q-word',t,tpl:B.indexOf(tpl),hint:n===1?`חלק אחד: ${N} ÷ ${d}`:'',q:tpl(f,N)[0],short:`בעיה מילולית: ${f} מ־${N}`,ask:'כמה?',ans,
    steps:[`חלק אחד: ${N} ÷ ${d} = ${k}`,...(n>1?[`${n} חלקים: ${k} × ${n} = ${part}`]:[]),`ממה שנשאר: ${N} − ${part} = ${ans}`]},
    [[part,`${part} הוא החלק של ${f}. השאלה על מה שנשאר: ${N} − ${part}`,'q-stopped-early'],[n>1?k:0,`${k} הוא חלק אחד בלבד. צריך ${n} חלקים, ואז להוריד מ־${N}`,'q-one-part']])}
@@ -97,14 +99,16 @@ export function word(t=pick(['a','a','b','b','c','c']),i=-1){
   [[b,`${b} הוא רק החלק. הכמות כולה גדולה יותר`,'q-part-only'],[n>1?k:0,`${k} הוא חלק אחד בלבד. כל הכמות היא ${d} חלקים`,'q-part-only']])}
 
 /* a fresh exercise of the same kind as p (the item "comes back" with new numbers) */
-export function again(p){return p.kind==='one'?one():p.kind==='many'?many():p.kind==='whole'?(p.q.startsWith('1/')?whole():whole(pick([3,4,5,6,8,10]),pick([2,3]))):word(p.t,p.tpl)}
+/* n/d of a number is b, n at least 2 and n/d in simplest form (never 2/4 or 3/3) */
+const wholeMany=()=>{const d=pick([3,4,5,6,8,10]),ns=[];for(let x=2;x<d;x++)if(gcd(x,d)===1)ns.push(x);return whole(d,pick(ns))};
+export function again(p){return p.kind==='one'?one():p.kind==='many'?many():p.kind==='whole'?(p.q.startsWith('1/')?whole():wholeMany()):word(p.t,p.tpl)}
 
 /* a set for a level, no two with the same question */
 export function qset(type,n){
  const out=[],seen=new Set();
  const mk={
   qpart:i=>i<3?one():many(),
-  qwhole:i=>i<4?whole():(()=>{const d=pick([3,4,5,6,8,10]),ns=[];for(let x=2;x<d;x++)if(gcd(x,d)===1)ns.push(x);return whole(d,pick(ns))})(),
+  qwhole:i=>i<4?whole():wholeMany(),
   qword:i=>i<2?word('a'):i<4?word('b'):word('c')}[type];
  if(!mk)return out;
  for(let k=0;k<n*30&&out.length<n;k++){const p=mk(out.length);if(!seen.has(p.q)){seen.add(p.q);out.push(p)}}

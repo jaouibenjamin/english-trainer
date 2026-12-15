@@ -61,7 +61,7 @@ export function island(id,go){const i=isl(id);if(!i||!isOpen(i))return go('math'
   <div class="ihero">${spr('isl_'+i.art,'pic')}<p class="chips"><span class="chip">${star()}${num(got+' / '+i.levels.length*3)}</span></p></div>
   <div class="lvlist">${i.levels.map((t,k)=>{const L=M_LEVEL[t],s=mStars(i.id,t);
    return `<button class="lvrow p${k%4}" data-a="nav" data-to="mplay/${i.id}/${t}"><span class="lic">${ICON[L.icon]()}</span><span class="lt"><b>${L.name}</b>${stars(s)}<small>${subOf(i,t)}</small></span></button>`}).join('')}</div>
-  <div class="guide">${spr('crab_wave','bob')}<p class="label">${got?'אפשר לחזור לכל שלב ולאסוף עוד כוכבים':i.mode==='exam'?'כמו במבחן: כל הנושאים ביחד':'מתחילים בפיצרייה: שם רואים את השברים'}</p></div>
+  <div class="guide">${spr('crab_wave','bob')}<p class="label">${got?'אפשר לחזור לכל שלב ולאסוף עוד כוכבים':i.mode==='exam'?'כמו במבחן: כל הנושאים ביחד':i.mode==='qty'?'מתחילים בחלק מכמות: קודם מוצאים חלק אחד':'מתחילים בפיצרייה: שם רואים את השברים'}</p></div>
  </section>`}
 
 /* ---------- play + result ---------- */

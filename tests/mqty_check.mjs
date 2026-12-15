@@ -26,6 +26,9 @@ for(const [k,f] of Object.entries(gen))for(let i=0;i<30000;i++){const p=f();
   const n=+f[1],d=+f[2],x=nums[0];
   const want=p.t==='a'?x*n/d:p.t==='b'?x-x*n/d:x*d/n;if(want!==p.ans)fail('word answer '+p.q+' '+p.ans+' want '+want)}}
 for(const t of ['qpart','qwhole','qword'])for(let i=0;i<500;i++){const s=qset(t,Q_COUNT[t]);if(s.length!==Q_COUNT[t]||new Set(s.map(p=>p.q)).size!==s.length)fail('set '+t)}
-for(let i=0;i<2000;i++){const p=gen[Object.keys(gen)[i%7]](),a=again(p);if(a.kind!==p.kind||a.skill!==p.skill)fail('again '+p.q)}
+for(let i=0;i<20000;i++){const p=gen[Object.keys(gen)[i%7]](),a=again(p);if(a.kind!==p.kind||a.skill!==p.skill||a.t!==p.t)fail('again '+p.q)
+ const f=/^(\d+)\/(\d+)/.exec(a.q);if(a.kind==='whole'&&f&&(+f[1]>=+f[2]||(+f[1]>1&&gcd(+f[1],+f[2])!==1)||(p.q.startsWith('1/')!==a.q.startsWith('1/'))))fail('again whole not simplest or not the same kind '+a.q)}
+/* a story stays believable: a class, a vase and a plate hold at most 40 */
+for(let i=0;i<5000;i++)for(const ti of [2,3,4]){const p=word('b',ti),N=+[...p.q.replace(/\d+\/\d+/,'').matchAll(/\d+/g)][0][0];if(N>40)fail('word b '+ti+' amount '+N+': '+p.q)}
 if(PART_ON||M_ISLANDS.length!==4||M_MAX!==33)fail('flag off: the island must not exist, M_MAX '+M_MAX);
 console.log(bad?bad+' FAILED':'mqty_check: generators ok');process.exit(bad?1:0)
