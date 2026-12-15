@@ -33,9 +33,9 @@ export async function start(host,cfg,api){
  function round(){const p=q[pos];tries=0;shown=false;g.wrongNow=0;g.ib=g.tag=0;val='';
   $('#qn').textContent=p.retry?'עוד פעם, עם מספרים חדשים':`תרגיל ${g.i+1} מתוך ${N}`;
   const long=p.kind==='word'||p.kind==='whole';
-  $('#qtx').className='qtx'+(long?' long':'');$('#qtx').innerHTML=mtext(p.q);
+  $('#qtx').className='qtx'+(long?' long':'');$('#qtx').innerHTML=mtext(p.kind==='one'||p.kind==='many'?p.ask:p.q);
   $('#ask').textContent=p.kind==='one'||p.kind==='many'?'כמה זה? כתבו את התשובה':'כתבו את התשובה';
-  $('#ask').hidden=long;fb.className='mfb';fb.innerHTML='';$('#pad').classList.remove('off');slot();hudUp()}
+  $('#ask').hidden=true;fb.className='mfb';fb.innerHTML='';$('#pad').classList.remove('off');slot();hudUp()}
  /* what the exercise leaves behind: for the stars, the review chips, the history and a returning exercise */
  function closeItem(p,solved){
   if(!p.retry){if(solved&&!g.wrongNow)g.first++;if(g.wrongNow)g.review.push({rv:mtext(p.short||p.q)})}

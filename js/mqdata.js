@@ -22,9 +22,9 @@ function pack(o,cands){
  return{...o,alts}}
 
 /* 1/d of N */
-export function one(d=pick([2,3,4,5,6,8,10]),k=R(2,Math.min(12,Math.floor(100/d)))){
+export function one(d=pick([2,3,4,5,6,8,10]),k=R(3,Math.min(12,Math.floor(100/d)))){
  const N=d*k;
- return pack({kind:'one',skill:'q-one',hint:`כדי לקבל חלק אחד מחלקים ל־${d} חלקים שווים: ${N} ÷ ${d}`,q:`${fx(1,d)} מ־${N}`,ask:'כמה זה?',ans:k,N,
+ return pack({kind:'one',skill:'q-one',hint:`כדי לקבל חלק אחד מחלקים ל־${d} חלקים שווים: ${N} ÷ ${d}`,q:`${fx(1,d)} מ־${N}`,ask:`כמה הם ${fx(1,d)} מ־${N}?`,ans:k,N,
   steps:[`מחלקים את ${N} ל־${d} חלקים שווים: ${N} ÷ ${d} = ${k}`,`חלק אחד הוא ${k}, אז ${fx(1,d)} מ־${N} הם ${k}`]},
   [[N-k,`${N-k} הוא מה שנשאר. מבקשים חלק אחד מתוך ${d}: ${N} ÷ ${d}`,'q-rest'],
    [N*d,`לא כופלים במכנה. כדי לקבל חלק אחד מחלקים: ${N} ÷ ${d}`,'q-mult-den'],
@@ -33,9 +33,9 @@ export function one(d=pick([2,3,4,5,6,8,10]),k=R(2,Math.min(12,Math.floor(100/d)
 /* n/d of N, n at least 2 and not a multiple of a common factor, so the fraction is already in its simplest form */
 export function many(d=pick([3,4,5,6,8,10]),n=0,k=0){
  if(!n){const ns=[];for(let x=2;x<d;x++)if(gcd(x,d)===1)ns.push(x);n=pick(ns)}
- if(!k)k=R(2,Math.min(12,Math.floor(120/d)));
+ if(!k)k=R(3,Math.min(12,Math.floor(120/d)));
  const N=d*k,ans=k*n;
- return pack({kind:'many',skill:'q-many',q:`${fx(n,d)} מ־${N}`,ask:'כמה זה?',ans,N,
+ return pack({kind:'many',skill:'q-many',q:`${fx(n,d)} מ־${N}`,ask:`כמה הם ${fx(n,d)} מ־${N}?`,ans,N,
   steps:[`קודם מוצאים חלק אחד: ${N} ÷ ${d} = ${k}`,`ואז לוקחים ${n} חלקים: ${k} × ${n} = ${ans}`]},
   [[k,`מצאתם חלק אחד בלבד (${k}). צריך ${n} חלקים: ${k} × ${n}`,'q-one-part'],
    [N-ans,`${N-ans} הוא מה שנשאר. מבקשים ${n} חלקים מתוך ${d}: ${k} × ${n}`,'q-rest'],
@@ -44,14 +44,14 @@ export function many(d=pick([3,4,5,6,8,10]),n=0,k=0){
 
 /* the number when a part of it is known. unit: 1/d of it is k. several: n/d of it is n*k */
 export function whole(d=pick([2,3,4,5,6,8,10]),n=1,k=0){
- if(!k)k=n===1?R(2,Math.min(12,Math.floor(100/d))):R(2,Math.min(10,Math.floor(100/d)));
+ if(!k)k=n===1?R(3,Math.min(12,Math.floor(100/d))):R(3,Math.min(10,Math.floor(100/d)));
  const N=d*k,b=n*k;
- if(n===1)return pack({kind:'whole',skill:'q-whole',q:`${fx(1,d)} ממספר מסוים שווה ל־${b}. מהו המספר?`,ask:'מהו המספר?',ans:N,short:`${fx(1,d)} ממספר = ${b}`,
+ if(n===1)return pack({kind:'whole',skill:'q-whole',q:`${fx(1,d)} מהמספר הוא ${b}. מהו המספר?`,ask:'מהו המספר?',ans:N,short:`${fx(1,d)} ממספר = ${b}`,
   steps:[`${b} הוא חלק אחד מתוך ${d} חלקים שווים`,`לכן כל המספר הוא ${b} × ${d} = ${N}`]},
   [[b%d===0?b/d:0,`החלק קטן מהמספר כולו, אז המספר גדול מ־${b}. כופלים ב־${d}`,'q-whole-div'],
    [b,`${b} הוא רק חלק אחד. כל המספר הוא ${d} חלקים כאלה`,'q-part-only'],
    [b+d,`לא מחברים. ${d} חלקים שווים ל־${b} כל אחד: ${b} × ${d}`,'q-whole-add']]);
- return pack({kind:'whole',skill:'q-whole',q:`${fx(n,d)} ממספר מסוים שווה ל־${b}. מהו המספר?`,ask:'מהו המספר?',ans:N,short:`${fx(n,d)} ממספר = ${b}`,
+ return pack({kind:'whole',skill:'q-whole',q:`${fx(n,d)} מהמספר הוא ${b}. מהו המספר?`,ask:'מהו המספר?',ans:N,short:`${fx(n,d)} ממספר = ${b}`,
   steps:[`${n} חלקים הם ${b}, אז חלק אחד הוא ${b} ÷ ${n} = ${k}`,`כל המספר הוא ${d} חלקים: ${k} × ${d} = ${N}`]},
   [[k,`${k} הוא חלק אחד בלבד. כל המספר הוא ${d} חלקים: ${k} × ${d}`,'q-part-only'],
    [b*d,`קודם מוצאים חלק אחד: ${b} ÷ ${n}, ואז כופלים ב־${d}`,'q-whole-mult-all']])}
@@ -74,14 +74,14 @@ const B=[
 const C=[
  (f,b)=>[`בשקית יש גולות. ${f} מהגולות הן כחולות, ויש ${b} גולות כחולות. כמה גולות יש בשקית?`],
  (f,b)=>[`${b} תלמידים משתתפים בחוג ציור. הם ${f} מכל תלמידי השכבה. כמה תלמידים יש בשכבה?`],
- (f,b)=>[`עברו ${b} קילומטרים מהדרך, וזה ${f} מכל הדרך. מה אורך הדרך כולה בקילומטרים?`],
+ (f,b)=>[`עברנו ${b} קילומטרים מהדרך, וזה ${f} מכל הדרך. מה אורך הדרך כולה בקילומטרים?`],
  (f,b)=>[`בקופת החיסכון יש ${b} שקלים. זה ${f} מהסכום שצריך כדי לקנות משחק. כמה שקלים עולה המשחק?`]];
 
 /* the largest amount a story can have (a class of 100 children is not a story a child believes); default 100 */
 const CAP_B=[100,100,40,40,40];
 const FRAC_A=[[1,2],[1,3],[1,4],[1,5],[1,10],[2,3],[3,4],[2,5],[3,5],[3,10],[7,10]];
 /* word problems are about everyday amounts: the whole is at least 20 */
-const kmin=d=>Math.max(2,Math.ceil(20/d));
+const kmin=d=>Math.max(3,Math.ceil(20/d));
 const fracFor=unit=>{const l=FRAC_A.filter(([n])=>unit?n===1:n>1);return pick(l)};
 
 export function word(t=pick(['a','a','b','b','c','c']),i=-1){

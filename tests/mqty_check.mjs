@@ -19,8 +19,8 @@ for(const [k,f] of Object.entries(gen))for(let i=0;i<30000;i++){const p=f();
  if(new Set(p.alts.map(a=>a.v)).size!==p.alts.length)fail(k+' duplicate alt values '+p.q);
  arith(p);
  let m;
- if(p.kind==='one'||p.kind==='many'){m=/^(\d+)\/(\d+) מ־(\d+)$/.exec(p.q);if(!m||+m[3]*+m[1]/+m[2]!==p.ans)fail(k+' parse '+p.q);if(p.kind==='many'&&(+m[1]<2||gcd(+m[1],+m[2])!==1))fail('many not simplest '+p.q);if(p.kind==='one'&&+m[1]!==1)fail('one numerator '+p.q)}
- if(p.kind==='whole'){m=/^(\d+)\/(\d+) ממספר מסוים שווה ל־(\d+)\. מהו המספר\?$/.exec(p.q);if(!m||+m[3]*+m[2]/+m[1]!==p.ans)fail(k+' parse '+p.q)}
+ if(p.kind==='one'||p.kind==='many'){if(p.ask!==`כמה הם ${p.q}?`||+/מ־(\d+)$/.exec(p.q)[1]/ +/\/(\d+)/.exec(p.q)[1]<3)fail('ask/k '+p.q);m=/^(\d+)\/(\d+) מ־(\d+)$/.exec(p.q);if(!m||+m[3]*+m[1]/+m[2]!==p.ans)fail(k+' parse '+p.q);if(p.kind==='many'&&(+m[1]<2||gcd(+m[1],+m[2])!==1))fail('many not simplest '+p.q);if(p.kind==='one'&&+m[1]!==1)fail('one numerator '+p.q)}
+ if(p.kind==='whole'){m=/^(\d+)\/(\d+) מהמספר הוא (\d+)\. מהו המספר\?$/.exec(p.q);if(!m||+m[3]*+m[2]/+m[1]!==p.ans)fail(k+' parse '+p.q)}
  if(p.kind==='word'){if(/[A-Za-z]/.test(p.q))fail('latin in '+p.q);
   const f=/(\d+)\/(\d+)/.exec(p.q),nums=[...p.q.replace(/\d+\/\d+/,'').matchAll(/\d+/g)].map(x=>+x[0]);if(!f||nums.length!==1)fail('word numbers '+p.q);
   const n=+f[1],d=+f[2],x=nums[0];

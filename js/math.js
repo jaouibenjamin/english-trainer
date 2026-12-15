@@ -34,7 +34,7 @@ export function map(){setBg('map','center');const tot=mTotal(),W=stage.clientWid
  const iw=Math.min(W*.4,160,H*.21),cell=iw*.76+48,rowH=(H-mt-cell-18)/(M_ISLANDS.length-1);
  const curI=M_ISLANDS.filter(i=>i.mode!=='qty'&&isOpen(i)&&islSt(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;
  const place=M_ISLANDS.map(i=>{const r=M_ISLANDS.length-i.id;return{i,x:r%2?70:30,y:mt+rowH*r}});
- const yp=p=>((p.y+iw*.36)/H*100).toFixed(2),seq=[...place].sort((a,b)=>a.i.id-b.i.id);
+ const yp=p=>((p.y+iw*.36)/H*100).toFixed(2),seq=[...place].filter(p=>p.i.mode!=='qty').sort((a,b)=>a.i.id-b.i.id);
  const path=seq.map((p,k)=>{if(!k)return`M${p.x} ${yp(p)}`;const q=seq[k-1];return`C${q.x} ${((+yp(q)+ +yp(p))/2-2).toFixed(2)} ${p.x} ${((+yp(q)+ +yp(p))/2+2).toFixed(2)} ${p.x} ${yp(p)}`}).join('');
  const d=daysToExam();
  view.innerHTML=`<section class="scr map mmap" style="--iw:${iw.toFixed(1)}px">
