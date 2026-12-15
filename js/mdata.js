@@ -109,5 +109,17 @@ export const M_ISLANDS=[
  {id:2,he:'אי החיבור',sub:'חיבור שברים ומספרים מעורבים',need:3,bg:'sling3',art:3,mode:'add',levels:['pizza','sling','sheet']},
  {id:3,he:'אי החיסור',sub:'חיסור עם פריטה',need:7,bg:'sling4',art:4,mode:'sub',levels:['pizza','sling','sheet']},
  {id:4,he:'אי המבחן',sub:'הכול ביחד, כמו במבחן',need:12,bg:'sling5',art:6,mode:'exam',levels:['sheet','sling']}];
+export const M_COUNT={pizza:4,sling:6,sheet:6,examSheet:8,qpart:6,qwhole:6,qword:6};
+
+/* The quantity island (אי הכמויות, "השבר כחלק מכמות", js/mqdata.js, js/mqty.js), behind a device switch: ?part=1 turns it on for
+   this device and remembers it (localStorage wi_part), ?part=0 turns it off again. Off: nothing is added, nothing is
+   written to storage, no extra file is requested, and the maps, the totals and M_MAX are exactly as before. */
+export const PART_ON=(()=>{try{const v=new URLSearchParams(location.search).get('part');if(v==='1')localStorage.setItem('wi_part','1');else if(v==='0')localStorage.removeItem('wi_part');return localStorage.getItem('wi_part')==='1'}catch(e){return false}})();
+if(PART_ON){
+ Object.assign(M_LEVEL,{
+  qpart:{name:'חלק מכמות',sub:'חצי, רבע, שלושה רבעים של מספר',icon:'sheet'},
+  qwhole:{name:'מוצאים את השלם',sub:'ידוע החלק, מה המספר כולו?',icon:'sheet'},
+  qword:{name:'בעיות מילוליות',sub:'סיפורים קצרים עם שברים',icon:'sheet'}});
+ M_ISLANDS.push({id:5,he:'אי הכמויות',sub:'שבר כחלק מכמות',need:0,bg:'sling2',art:5,mode:'qty',levels:['qpart','qwhole','qword']});
+}
 export const M_MAX=M_ISLANDS.reduce((a,i)=>a+i.levels.length*3,0);
-export const M_COUNT={pizza:4,sling:6,sheet:6,examSheet:8};
