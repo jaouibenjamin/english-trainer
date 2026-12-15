@@ -31,10 +31,10 @@ export const daysToExam=()=>Math.ceil((MATH_EXAM-new Date())/864e5);
 
 /* ---------- map ---------- */
 export function map(){setBg('map','center');const tot=mTotal(),W=stage.clientWidth,H=stage.clientHeight,mt=H<700?130:132;   // the islands start below the bay's name
- const iw=Math.min(W*.4,160,H*.21),cell=iw*.76+48,rowH=(H-mt-cell-18)/3;
- const curI=M_ISLANDS.filter(i=>isOpen(i)&&islSt(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;
- const place=M_ISLANDS.map(i=>{const r=4-i.id;return{i,x:r%2?70:30,y:mt+rowH*r}});
- const yp=p=>((p.y+iw*.36)/H*100).toFixed(2),seq=[...place].sort((a,b)=>a.i.id-b.i.id);
+ const iw=Math.min(W*.4,160,H*.21),cell=iw*.76+48,rowH=(H-mt-cell-18)/(M_ISLANDS.length-1);
+ const curI=M_ISLANDS.filter(i=>i.mode!=='qty'&&isOpen(i)&&islSt(i)<i.levels.length*3).sort((a,b)=>b.id-a.id)[0]||null;
+ const place=M_ISLANDS.map(i=>{const r=M_ISLANDS.length-i.id;return{i,x:r%2?70:30,y:mt+rowH*r}});
+ const yp=p=>((p.y+iw*.36)/H*100).toFixed(2),seq=[...place].filter(p=>p.i.mode!=='qty').sort((a,b)=>a.i.id-b.i.id);
  const path=seq.map((p,k)=>{if(!k)return`M${p.x} ${yp(p)}`;const q=seq[k-1];return`C${q.x} ${((+yp(q)+ +yp(p))/2-2).toFixed(2)} ${p.x} ${((+yp(q)+ +yp(p))/2+2).toFixed(2)} ${p.x} ${yp(p)}`}).join('');
  const d=daysToExam();
  view.innerHTML=`<section class="scr map mmap" style="--iw:${iw.toFixed(1)}px">
@@ -61,17 +61,26 @@ export function island(id,go){const i=isl(id);if(!i||!isOpen(i))return go('math'
   <div class="ihero">${spr('isl_'+i.art,'pic')}<p class="chips"><span class="chip">${star()}${num(got+' / '+i.levels.length*3)}</span></p></div>
   <div class="lvlist">${i.levels.map((t,k)=>{const L=M_LEVEL[t],s=mStars(i.id,t);
    return `<button class="lvrow p${k%4}" data-a="nav" data-to="mplay/${i.id}/${t}"><span class="lic">${ICON[L.icon]()}</span><span class="lt"><b>${L.name}</b>${stars(s)}<small>${subOf(i,t)}</small></span></button>`}).join('')}</div>
-  <div class="guide">${spr('crab_wave','bob')}<p class="label">${got?'אפשר לחזור לכל שלב ולאסוף עוד כוכבים':i.mode==='exam'?'כמו במבחן: כל הנושאים ביחד':'מתחילים בפיצרייה: שם רואים את השברים'}</p></div>
+  <div class="guide">${spr('crab_wave','bob')}<p class="label">${got?'אפשר לחזור לכל שלב ולאסוף עוד כוכבים':i.mode==='exam'?'כמו במבחן: כל הנושאים ביחד':i.mode==='qty'?'מתחילים בחלק מכמות: קודם מוצאים חלק אחד':'מתחילים בפיצרייה: שם רואים את השברים'}</p></div>
  </section>`}
 
 /* ---------- play + result ---------- */
 const LEVELS={sling:msling,pizza:{start:pizzaLevel},sheet:{start:sheetLevel}};
 export async function play(id,type,ctx){const i=isl(id);if(!i||!i.levels.includes(type)||!isOpen(i))return ctx.go('math');
+ if(i.mode==='qty')return playQty(i,type,ctx);   // the quantity island, only with ?part=1 (js/mdata.js PART_ON)
  const bg=type==='sling'?i.bg:'paper';await preload([BG(bg),...CORE]);if(!ctx.live())return;
  setBg(bg,type==='sling'?'bottom':'center');hudReset();
  const n=type==='pizza'?M_COUNT.pizza:type==='sheet'&&i.mode==='exam'?M_COUNT.examSheet:M_COUNT[type];
  const items=type==='pizza'?pizzaSet(i.mode,n):set(i.mode,n);
  const l=await LEVELS[type].start(view,{island:i,type,items},{done:r=>result(i,type,r,ctx)});
+ if(!ctx.live()){l.destroy();return}ctx.setLevel(l)}
+
+/* the quantity island's levels: their code is fetched only when one is played (never on a device without ?part=1) */
+async function playQty(i,type,ctx){
+ let m;try{m=await import('./mqty.js')}catch(e){toast('לא הצלחנו לפתוח את השלב. בדקו את החיבור ונסו שוב');return ctx.go('misland/'+i.id)}
+ await preload([BG('paper'),...CORE]);if(!ctx.live())return;
+ setBg('paper','center');hudReset();
+ const l=await m.start(view,{island:i,type},{done:r=>result(i,type,r,ctx)});
  if(!ctx.live()){l.destroy();return}ctx.setLevel(l)}
 
 function result(i,type,r,ctx){ctx.setLevel(null);clearFx();hush();
@@ -84,7 +93,7 @@ function result(i,type,r,ctx){ctx.setLevel(null);clearFx();hush();
  const tot=mTotal(),lockedI=M_ISLANDS.find(o=>!isOpen(o));
  const rv=(r.review||[]).slice(0,2);
  const extra=opened.length?`<p class="unlock">${spr('isl_'+opened[0].art,'ui')}<span><i>נפתח אי חדש!</i><b>${esc(opened[0].he)}</b></span></p>`
-  :rv.length?`<div class="review mrev"><small>כדאי לחזור על</small>${rv.map(p=>`<span class="rv">${eqn(p)}</span>`).join('')}</div>`
+  :rv.length?`<div class="review mrev"><small>כדאי לחזור על</small>${rv.map(p=>`<span class="rv">${p.rv||eqn(p)}</span>`).join('')}</div>`
   :lockedI?`<p class="unlock goal">${spr('isl_'+lockedI.art,'ui')}<span><i>עוד ${nst(lockedI.need-tot)} ונפתח</i><b>${esc(lockedI.he)}</b></span></p>`
   :`<p class="unlock goal">${spr('trophy','ui')}<span><i>כל האיים פתוחים!</i><b>${star()}${num(tot+' / '+M_MAX)}</b></span></p>`;
  stage.dataset.scr='result';setBg(i.bg,'bottom');
