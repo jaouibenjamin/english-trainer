@@ -23,10 +23,23 @@ the plan in `docs/PLAN.md`, the learning track in `docs/LEARNING.md`. Delete thi
 In-session subagents: `engineer` (Sonnet), `security-reviewer` (Opus, sensitive level only), the designers.
 
 ## Shipping
-- `main` is live (GitHub Pages). Work lands on `game`. Ship = merge a PINNED sha of `game` into `main` with
-  `--no-ff` in a separate worktree, the tree must equal the candidate's tree, `config.js` unchanged, the `security`
-  workflow green on that sha; push; wait for Pages; compare the live files' hashes with the shipped tree.
-- After each ship: `PREV_SHIP` in `tests/cache_mix.py` = the new `main` commit.
+- `main` is live (GitHub Pages). Work lands on `game`. **A direct push to `main` is refused, by design:** a GitHub
+  ruleset the owner turns on allows changes only through a pull request (0 approvals), with the checks `secrets`,
+  `personal-data`, `own-assets` and `full` green, no force-push, no deletion. `R` = `repos/jaouibenjamin/english-trainer`.
+  1. Pin the sha: `git fetch origin && SHA=$(git rev-parse origin/game)`.
+  2. All four checks are `success` on it: `gh api "R/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[]|[.name,.status,.conclusion]|@tsv'`.
+  3. `git diff origin/main $SHA -- config.js` is empty, and the merge adds nothing of its own:
+     `git merge-tree --write-tree origin/main $SHA` prints the same id as `git rev-parse $SHA^{tree}`.
+  4. Open the PR: `gh api -X POST R/pulls -f head=game -f base=main -f title="Ship N" -f body="game $SHA"`.
+     Opening it starts the `security` checks again; wait for them.
+  5. Merge: `gh api -X PUT R/pulls/<number>/merge -f merge_method=merge -f sha=$SHA`. If `game` has moved since step 1
+     this is refused: close nothing, start again from step 1 with the new sha (the same PR serves).
+  6. Wait for Pages, then compare the live files' hashes with the shipped tree (`curl` with a cache-buster such as
+     `?v=$SHA`). The Pages build API is refused by the proxy here: do not use it.
+  7. `PREV_SHIP` in `tests/cache_mix.py` = the new `main` merge commit (`git fetch origin && git rev-parse --short origin/main`);
+     commit and push that to `game`.
+- **Emergency only (the owner's hands):** GitHub, Settings, Rules, Rulesets, set the ruleset's enforcement to
+  Disabled, and set it back to Active straight after.
 - A standing daily ship task exists (evening, Sun to Thu) with the owner's conditions in its prompt; when `game` has
   nothing beyond `main`, it does nothing and says nothing.
 - Being built now: `tests/flagoff_ab.py` (the live version against the candidate with no flags: screens, requests,
