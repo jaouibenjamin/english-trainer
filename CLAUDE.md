@@ -8,7 +8,7 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
 
 ## Who works on this
 
-- **Lead (main session, Fable):** owns the plan, splits the work, reviews every change, talks to the owner (Benji).
+- **Lead (main session, Opus):** owns the plan, splits the work, reviews every change, talks to the owner (Benji).
 - **Subagents** in `.claude/agents/`:
   - `engineer` (Sonnet): code, backend, tests, and a privacy/reliability/cost self-check.
   - `security-reviewer` (Opus): the security code review. Only at the sensitive level (below).
@@ -20,7 +20,8 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
 
 ## Token rules (owner's, 2026-11-30)
 
-- **Lead (Fable) plans, briefs and decides.** It does not read files over 20 KB, run tests, or review small diffs itself; subagents do and return a summary of a few lines.
+- **Lead (Opus) plans, briefs and decides.** It does not read files over 20 KB, run tests, or review small diffs itself; subagents do and return a summary of a few lines.
+- **Effort and handoff:** from the next fresh lead, the lead runs on Opus 5.6 at medium effort. When its context passes about 200K tokens or a milestone closes, whichever comes first, it rewrites `docs/HANDOFF.md` with the current state and a fresh lead takes over.
 - **Files over 20 KB: search, then read a range, never the whole file.** Code: `js/main.js`, `js/api.js`, `js/signin.js`, `js/state.js`, `css/game.css`, `css/ds-game.css`. Tests: `tests/play.py`, `tests/world.py`, `tests/db.py`, `tests/signin.py`, `tests/api_check.mjs`, `supabase/functions/tests/auth.test.ts`. Docs: `docs/PHASE4.md`, `docs/LEARNING_BRIEF.md`, `docs/TEACHER_REVIEW.md`, `docs/DESIGN.md`, `docs/ART_LEDGER.md`, `assets/CREDITS.md`, `assets/**/sources.tsv`. `docs/BACKEND.md` is an index: open one file of `docs/backend/`.
 - **Never read** `vendor/`, `.glb`, audio or video (denied in `.claude/settings.json`). Images only when the task is about that art.
 - **Change levels:**
@@ -30,6 +31,12 @@ Read this file, `docs/PLAN.md` and `docs/LESSONS.md` before changing anything.
 - **Ship-readiness for small and medium changes:** a green `python3 tests/flagoff_ab.py` (the live version and this one side by side, no flags: screens, files requested, save bodies, storage keys) replaces the agent's ship-readiness review; run it in-session until `tests.yml` has been green twice, then read it in Actions. The sensitive level keeps the `security-reviewer`.
 - A difference the change makes on purpose goes in the `EXPECTED` table at the top of `tests/flagoff_ab.py`, with its PR; it is removed with the next ship.
 - **Heavy tests:** `.github/workflows/tests.yml` runs the full suite on every push to `game`. Until two runs of it are green, test in-session as today (the Tests section). After two green runs: in-session `--quick` only, the full suite in Actions, and agents read only its pass/fail line and the screenshots of the changed screens.
+- **Testing cap:** run the tests for what you changed once, and the full suite once at the end (the Actions run on `game` counts as that run). Don't re-run tests that passed unless the code changed since; after a failure, re-run only what failed.
+
+## When to stop, and how to report
+
+- **Stop rule:** when a step doesn't need Benji, keep going. Stop only when blocked, or before anything that costs money, changes what the live class sees, or touches live class data or how kids sign in. The standing daily ship keeps its own conditions.
+- **End every report with three headings:** Blocked on Benji, Changed, Found. Write "none" under an empty one. This sets how a report ends, not when to send one.
 
 ## Hard rules (owner's, do not relax)
 
