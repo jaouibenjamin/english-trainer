@@ -86,6 +86,17 @@ def scan(text, test=False):
     return out
 
 
+def scan_file(path, raw):
+    """One file's findings by its path in the repo and its bytes. Also used by .claude/hooks/scan_git.py."""
+    if path.startswith('vendor/'):
+        return []
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        text = raw.decode('latin-1')      # never skipped: a key is ASCII whatever the rest of the file is
+    return scan(text, test=path.startswith('tests/') or '/tests/' in path)
+
+
 def self_test():
     b = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
     tok = lambda role: '.'.join([b({'alg': 'HS256', 'typ': 'JWT'}), b({'iss': 'supabase', 'role': role, 'iat': 1700000000}), 'x' * 43])
@@ -141,12 +152,8 @@ def main():
             raw = open(f, 'rb').read()
         except (FileNotFoundError, IsADirectoryError):
             continue
-        try:
-            text = raw.decode('utf-8')
-        except UnicodeDecodeError:
-            text = raw.decode('latin-1')      # never skipped: a key is ASCII whatever the rest of the file is
         n += 1
-        for what in scan(text, test=f.startswith('tests/') or '/tests/' in f):
+        for what in scan_file(f, raw):
             bad += 1
             print(f'SECRET? {f}: {what}')
     print(f'secret_guard: {n} files scanned, {bad} findings')
